@@ -110,11 +110,14 @@ test("geoint workspace: mouse wheel over the map scrolls the page", async ({ pag
   const mainTop = async () => main.evaluate((el) => el.scrollTop);
   const before = await mainTop();
   await page.mouse.move(box.x + box.width / 2, Math.min(box.y + box.height / 2, 540));
-  for (let i = 0; i < 4; i += 1) {
-    await page.mouse.wheel(0, 400);
-    await page.waitForTimeout(100);
+  // A real user wheels repeatedly until the page has moved; Chromium
+  // applies each discrete wheel event in small increments, so drive
+  // the wheel until the scroll position proves it (bounded).
+  for (let i = 0; i < 24 && (await mainTop()) < before + 300; i += 1) {
+    await page.mouse.wheel(0, 300);
+    await page.waitForTimeout(60);
   }
-  await expect.poll(mainTop, { timeout: 15_000 }).toBeGreaterThan(before + 300);
+  expect(await mainTop()).toBeGreaterThan(before + 300);
 
   // Content below the map (the events drawer head) entered the
   // viewport by ordinary wheel scrolling.
