@@ -107,17 +107,20 @@ test("geoint workspace: mouse wheel over the map scrolls the page", async ({ pag
   const canvas = page.locator(".ws-map-canvas");
   const box = await canvas.boundingBox();
   expect(box).not.toBeNull();
-  const mainTop = async () => main.evaluate((el) => el.scrollTop);
+  const mainTop = () => main.evaluate((el) => el.scrollTop);
   const before = await mainTop();
   await page.mouse.move(box.x + box.width / 2, Math.min(box.y + box.height / 2, 540));
-  // A real user wheels repeatedly until the page has moved; Chromium
-  // applies each discrete wheel event in small increments, so drive
-  // the wheel until the scroll position proves it (bounded).
-  for (let i = 0; i < 24 && (await mainTop()) < before + 300; i += 1) {
-    await page.mouse.wheel(0, 300);
-    await page.waitForTimeout(60);
-  }
-  expect(await mainTop()).toBeGreaterThan(before + 300);
+  // Wheel downward over the canvas. Note the expected magnitude: the
+  // canvas is viewport-sized by design, so the page's total scroll
+  // range here is only a few hundred pixels - a firm, sustained
+  // movement (not thousands of pixels) is what proves the wheel is
+  // not trapped by the globe. Chromium also applies each discrete
+  // wheel event in small increments, hence repeated wheels + a
+  // patient poll instead of hammering evaluate().
+  for (let i = 0; i < 8; i += 1) await page.mouse.wheel(0, 300);
+  await expect
+    .poll(mainTop, { timeout: 20_000, intervals: [500, 1000, 2000] })
+    .toBeGreaterThan(before + 120);
 
   // Content below the map (the events drawer head) entered the
   // viewport by ordinary wheel scrolling.
@@ -127,11 +130,10 @@ test("geoint workspace: mouse wheel over the map scrolls the page", async ({ pag
   expect(drawerTop).toBeLessThan(560);
 
   // And scrolling back up works over the canvas too.
-  for (let i = 0; i < 24 && (await mainTop()) >= 120; i += 1) {
-    await page.mouse.wheel(0, -300);
-    await page.waitForTimeout(60);
-  }
-  expect(await mainTop()).toBeLessThan(120);
+  for (let i = 0; i < 8; i += 1) await page.mouse.wheel(0, -300);
+  await expect
+    .poll(mainTop, { timeout: 20_000, intervals: [500, 1000, 2000] })
+    .toBeLessThan(80);
 
   // The intelligence panel keeps its own independent scroll.
   const aside = page.locator(".ws-map-aside");
