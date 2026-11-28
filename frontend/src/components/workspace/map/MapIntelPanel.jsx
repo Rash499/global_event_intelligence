@@ -7,6 +7,7 @@ import { getCountryRisk } from "../../../services/api.jsx";
 import { formatCount, formatNumber, severityColour, severityBand } from "../../../services/format.jsx";
 import { formatDateTime } from "../../../services/dateFormat.jsx";
 import { Badge, Empty, ErrorState, Loading, Panel, SourceNote } from "../primitives.jsx";
+import { ConfidenceExplanation } from "../EventInvestigation.jsx";
 
 const LEGEND = [
   { label: "Critical ≥ 8.5", value: 9 },
@@ -289,8 +290,15 @@ export default function MapIntelPanel({
               colour="#57e0ae"
             />
           </div>
+          {/* The backend stores confidence_explanation as a structured
+              object ({summary, corroboration_level, …}) and serializes
+              it back to that object - rendering it directly crashes
+              React ("Objects are not valid as a React child"). Use the
+              same safe renderer as the investigation page. */}
           {detailEvent?.confidence_explanation && (
-            <p className="ws-muted ws-small">{detailEvent.confidence_explanation}</p>
+            <div className="ws-confidence-note">
+              <ConfidenceExplanation explanation={detailEvent.confidence_explanation} />
+            </div>
           )}
 
           <div className="ws-info-list">
@@ -327,13 +335,16 @@ export default function MapIntelPanel({
           {(detailLoading || !detailEvent) && !detailError && <Loading label="Loading event intelligence…" />}
           {detailError && <ErrorState error={detailError} onRetry={onRetryDetail} title="Event detail unavailable" />}
 
-          {detailEvent?.summary && (
+          {/* summary/ai_assessment are stored as plain text, but guard
+              on type anyway: one non-string payload must never crash
+              the panel (see the confidence_explanation fix above). */}
+          {typeof detailEvent?.summary === "string" && detailEvent.summary && (
             <>
               <SectionTitle icon="reports">Summary</SectionTitle>
               <p className="ws-small">{detailEvent.summary}</p>
             </>
           )}
-          {detailEvent?.ai_assessment && (
+          {typeof detailEvent?.ai_assessment === "string" && detailEvent.ai_assessment && (
             <>
               <SectionTitle icon="assistant">AI assessment</SectionTitle>
               <p className="ws-small">

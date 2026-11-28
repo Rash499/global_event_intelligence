@@ -649,6 +649,8 @@
 .ws-entity-chip { border: 1px solid #26374f; border-radius: 999px; background: #101d31; padding: 4px 9px; font-size: 11.5px; color: #d9e9fb; }
 .ws-entity-chip span { margin-left: 5px; font-size: 9.5px; text-transform: uppercase; letter-spacing: .05em; color: #7fa1c7; }
 .ws-heading-icon { display: inline-flex; margin-right: 6px; vertical-align: -3px; color: #67e8f9; }
+.ws-confidence-note { margin: 2px 0 8px; }
+.ws-confidence-note .ws-body-text { font-size: 12px; line-height: 1.5; margin: 0 0 4px; color: #8ea8c7; }
 .ws-band-bar { display: flex; height: 8px; margin: 8px 0; border-radius: var(--radius-pill); overflow: hidden; background: rgba(255, 255, 255, 0.06); }
 .ws-band-bar > span { display: block; height: 100%; }
 .ws-sev-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
