@@ -56,7 +56,11 @@ export function useGlobeInit(containerRef, globeRef) {
     controls.minDistance = 160;
     controls.maxDistance = 520;
 
-    globe.pointOfView({ lat: 18, lng: 20, altitude: 2.15 }, 0);
+    // Altitude 1.95: the globe disc fills noticeably more of the canvas
+    // than the old 2.15 while the full world stays framed (no limb
+    // cropping, no excessive zoom). Resizing is handled by the
+    // ResizeObserver below - this instance is never recreated for size.
+    globe.pointOfView({ lat: 18, lng: 20, altitude: 1.95 }, 0);
 
     let resumeTimer;
     const pauseRotation = () => {

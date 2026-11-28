@@ -9,6 +9,8 @@
  * already aggregates); callers pass only true pins.
  */
 
+import { pointImportance } from "./mapPoints.jsx";
+
 export const DEFAULT_CLUSTER_CELL_DEGREES = 5;
 
 function cellKey(latitude, longitude, cellDegrees) {
@@ -48,9 +50,10 @@ export function clusterMapPoints(points, options = {}) {
       members.reduce((sum, event) => sum + Number(event.latitude), 0) / members.length;
     const longitude =
       members.reduce((sum, event) => sum + Number(event.longitude), 0) / members.length;
-    const importance = Math.max(
-      ...members.map((event) => Number(event.importance ?? event.severity ?? 0) || 0)
-    );
+    // Cluster size follows the most important member. Canonical
+    // importance only: severity must never inflate a cluster marker
+    // (an un-scored severe event is not thereby "important").
+    const importance = Math.max(...members.map((event) => pointImportance(event)));
     const names = [...new Set(members.map((event) => event.country).filter(Boolean))];
     result.push({
       id: `map-cluster-${key}`,

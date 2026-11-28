@@ -69,6 +69,39 @@ const DIMENSION_LABELS = {
 
 const COVERAGE_TONE = { none: "danger", sparse: "warn", partial: "warn", good: "ok" };
 
+/** Canonical severity bands for the distribution (sample = a severity
+ * value inside the band, used only to pick the band's colour). */
+const SEVERITY_DISTRIBUTION_ROWS = [
+  { key: "critical", label: "Critical", sample: 9 },
+  { key: "high", label: "High", sample: 7 },
+  { key: "moderate", label: "Moderate", sample: 5 },
+  { key: "low", label: "Low", sample: 3 },
+  { key: "minimal", label: "Minimal", sample: 1 },
+  { key: "unassessed", label: "Unassessed", sample: null },
+];
+
+/**
+ * Normalize any supported country selection shape to the canonical
+ * uppercase ISO code the API expects: a bare code ("UA"), or an object
+ * carrying `country` / `code` / `country_code` (map polygons, palette
+ * and navigation all use slightly different shapes). Anything else is
+ * not a selection. Without this, an object without a usable code was
+ * passed whole to the API ("[object Object]") and lowercase codes
+ * bypassed the API's canonical form.
+ */
+export function resolveCountryCode(selection) {
+  if (!selection) return null;
+  if (typeof selection === "string") {
+    const code = selection.trim().toUpperCase();
+    return code || null;
+  }
+  if (typeof selection === "object") {
+    const raw = selection.country ?? selection.code ?? selection.country_code;
+    if (typeof raw === "string" && raw.trim()) return raw.trim().toUpperCase();
+  }
+  return null;
+}
+
 /**
  * Country intelligence.
  *
@@ -76,7 +109,15 @@ const COVERAGE_TONE = { none: "danger", sparse: "warn", partial: "warn", good: "
  * dimensions and coverage caveat; the score is descriptive, not predictive.
  */
 export default function CountriesView({ initialSelection, onSelectEvent }) {
-  const [selected, setSelected] = useState(initialSelection?.country ? initialSelection.country : initialSelection || null);
+  const initialCode = resolveCountryCode(initialSelection);
+  const [selected, setSelected] = useState(initialCode);
+  // Adopt a new externally-driven selection (map click, palette) when
+  // it changes, without overriding the user's in-page picks otherwise.
+  const [adoptedCode, setAdoptedCode] = useState(initialCode);
+  if (initialCode !== adoptedCode) {
+    setAdoptedCode(initialCode);
+    if (initialCode) setSelected(initialCode);
+  }
   const [days, setDays] = useState(30);
 
   const summary = useApiResource(() => getCountriesSummary(days), [days]);
@@ -177,7 +218,13 @@ export default function CountriesView({ initialSelection, onSelectEvent }) {
             <Empty title="Select a country">Pick a country from the table to see its indicator breakdown.</Empty>
           ) : risk.error ? (
             <ErrorState error={risk.error} onRetry={risk.reload} title="Country indicators unavailable" />
-          ) : risk.loading && !risk.data ? (
+          ) : !risk.data || risk.data.country_code !== selected ? (
+            /* No data yet for THIS country: the fetch effect flips
+               `loading` only after this render, and the hook retains
+               the previous country's payload while the next loads.
+               Dereferencing risk.data here used to throw and blank
+               the whole app; showing the previous country under a new
+               selection would be stale data presented as current. */
             <Loading label="Loading country indicators" />
           ) : (
             <>
@@ -201,6 +248,23 @@ export default function CountriesView({ initialSelection, onSelectEvent }) {
                   <strong>Coverage: {coverage?.level || "unknown"}.</strong> {coverage?.note}
                 </p>
               </Panel>
+
+              {risk.data.severity_distribution && (
+                <Panel title="Severity distribution" eyebrow="EVERY STORED EVENT IN THIS PERIOD">
+                  <ul className="ws-chip-row ws-signal-chips">
+                    {SEVERITY_DISTRIBUTION_ROWS.map((row) => (
+                      <li key={row.key} className="ws-signal-chip">
+                        <i style={{ background: severityColour(row.sample) }} aria-hidden="true" />
+                        {row.label} · {formatNumber(risk.data.severity_distribution[row.key] ?? 0)}
+                      </li>
+                    ))}
+                  </ul>
+                  <SourceNote>
+                    Unassessed means no severity was recorded for the event. It is
+                    counted separately — never treated as low severity.
+                  </SourceNote>
+                </Panel>
+              )}
 
               {risk.data.risk_score && (
                 <Panel title="Instability score" eyebrow={risk.data.risk_score.level?.toUpperCase()}>

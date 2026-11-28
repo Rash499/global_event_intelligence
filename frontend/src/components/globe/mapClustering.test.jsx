@@ -35,6 +35,17 @@ describe("clusterMapPoints", () => {
     expect(points[0].importance).toBe(9);
   });
 
+  it("never substitutes severity for missing importance in cluster sizing", () => {
+    const points = clusterMapPoints([
+      pin(1, 35.0, 139.0, { severity: 9.8, importance: null }),
+      pin(2, 35.4, 139.4, { severity: 9.1, importance: null }),
+    ]);
+    const cluster = points.find((point) => point.is_cluster);
+    // Both members are severe but unscored for importance: the
+    // cluster marker stays at the baseline size.
+    expect(cluster.importance).toBe(0);
+  });
+
   it("passes single pins and empty input through unchanged", () => {
     expect(clusterMapPoints([])).toEqual([]);
     const single = [pin(1, 10, 20)];

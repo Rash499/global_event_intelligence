@@ -161,6 +161,36 @@ def test_country_risk_explains_methodology_and_coverage(client, seeded):
     assert dimensions["natural_disasters"]["event_count"] == 1
 
 
+def test_country_risk_severity_distribution_counts_unassessed(client, seeded):
+    body = client.get("/api/countries/JP/risk").json()
+    distribution = body["severity_distribution"]
+    # The seeded earthquake (severity 9.1) is the only JP event.
+    assert distribution == {
+        "critical": 1, "high": 0, "moderate": 0,
+        "low": 0, "minimal": 0, "unassessed": 0,
+    }
+    assert sum(distribution.values()) == body["total_events"]
+
+    # An event with no recorded severity is unassessed - never folded
+    # into a low band, which would claim knowledge we do not have.
+    seeded.execute(
+        """
+        INSERT INTO events (title, category, country, country_code, severity, occurred_at, created_at)
+        VALUES (?, ?, ?, ?, NULL, ?, ?)
+        """,
+        ("Unscored report from Japan", "protest_unrest", "Japan", "JP", _iso(1), _iso(1)),
+    )
+    seeded.commit()
+    from app.intelligence.digest_cache import invalidate_snapshots
+
+    invalidate_snapshots()
+    body = client.get("/api/countries/JP/risk").json()
+    assert body["total_events"] == 2
+    assert body["severity_distribution"]["unassessed"] == 1
+    assert body["severity_distribution"]["low"] == 0
+    assert sum(body["severity_distribution"].values()) == body["total_events"]
+
+
 def test_country_risk_reports_movement_timeline_and_signals(client, seeded):
     body = client.get("/api/countries/JP/risk").json()
 

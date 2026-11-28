@@ -32,7 +32,7 @@
 .app-root.is-map .app-page {
   height: 100%;
   max-width: none;
-  padding: 8px;
+  padding: 6px;
   /* The legacy `pageIn` entrance animation on .app-page keeps a
      keyframe transform forever via `both` fill mode, which turns the
      page container into a containing block for the mobile sheet's

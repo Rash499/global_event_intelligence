@@ -448,6 +448,12 @@
 }
 .ws-segmented button.is-active { background: rgba(66, 201, 255, 0.16); color: var(--cyan-soft); }
 .ws-segmented-small button { padding: 4px 9px; font-size: 10px; }
+/* Segmented groups inside the wrapping map bars must never force
+   horizontal overflow on narrow screens (a 362px group overflowed
+   375px phones by 8px): their buttons wrap to a second row instead,
+   keeping every label fully readable. */
+.ws-filter-bar .ws-segmented,
+.ws-timeline-bar .ws-segmented { min-width: 0; max-width: 100%; flex-wrap: wrap; }
 
 /* ------------------------------------------------------------------ */
 /* Chips                                                               */
@@ -1071,16 +1077,31 @@
 /* canvas flexes; the panel is fixed-width and collapsible, and the    */
 /* map expands automatically when it is collapsed.                     */
 /* ------------------------------------------------------------------ */
-.ws-map-view { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; }
+.ws-map-view {
+  display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0;
+  /* The map screen's shell is height-locked, so the workspace view is
+     the page-level scroll region: when the header, wrapped filter bar,
+     timeline and events drawer together exceed the viewport, the view
+     scrolls vertically instead of clipping content behind the shell's
+     overflow: hidden. The map canvas keeps a usable minimum height
+     (below), the intelligence panel and the events drawer keep their
+     own internal scroll, and horizontal overflow is never allowed. */
+  overflow-y: auto;
+  overflow-x: hidden;
+}
 .ws-map-grid {
+  /* Fill the screen (flex-basis 0, so tall panel content can never
+     inflate the layout), but never shrink below the map column's
+     floor - canvas minimum + timeline + drawer head. Past that
+     floor the workspace view scrolls instead of crushing the map. */
   flex: 1;
-  min-height: 0;
+  min-height: 440px;
   grid-template-columns: minmax(0, 1fr) minmax(288px, 316px);
   align-items: stretch;
 }
 .ws-map-grid.is-panel-collapsed { grid-template-columns: minmax(0, 1fr); }
 .ws-map-main { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; min-height: 0; }
-.ws-map-canvas { flex: 1; min-height: 0; }
+.ws-map-canvas { flex: 1; min-height: 320px; }
 /* Inside the workspace the canvas owns the height: the legacy 880px /
    520px minimums from the old dashboard would overflow laptop
    viewports, so both surfaces fill the canvas instead. */
@@ -1099,7 +1120,7 @@
 /* Compact filter bar above the map */
 .ws-filter-bar {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-  padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-md);
+  padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius-md);
   background: var(--surface);
 }
 .ws-filter-bar .ws-segmented { margin: 0; }
@@ -1231,12 +1252,13 @@
   .ws-filter-bar { gap: 6px; padding: 7px 8px; }
 }
 
-/* Mobile: selected-event panel becomes a bottom sheet over the map. */
-@media (max-width: 640px) {
+/* Mobile/small tablet: contextual panel becomes a bottom sheet. */
+@media (max-width: 860px) {
   .ws-map-canvas { min-height: 360px; }
-  .ws-map-grid { position: relative; }
-  /* Selected event: the intelligence panel becomes a bottom sheet so the
-     map stays visible; the sheet scrolls independently. `top: auto` and
+  .ws-map-grid { position: relative; min-height: 480px; }
+  /* Any contextual selection (event, cluster or country): the
+     intelligence panel becomes a bottom sheet so the map stays
+     visible; the sheet scrolls independently. `top: auto` and
      full width explicitly override the ≤1180px overlay rules above,
      which otherwise leave `top: 0` active and pin the sheet to the top. */
   .ws-map-aside.is-sheet {

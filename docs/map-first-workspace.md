@@ -137,6 +137,52 @@ stays in the `workspaceNav` reducer):
   overlay's `top: 0` (`top: auto`, full width, 72dvh max, safe-area
   padding).
 
+## Refinement pass 3 (scrolling, country repair, semantics)
+
+- **GEOINT workspace scrolling**: the map screen's shell stays
+  height-locked, but `.ws-map-view` is now the workspace scroll
+  region (`overflow-y: auto`) and the map grid no longer shrinks
+  below its content (`flex: 1 0 auto`, canvas minimum height). When
+  the header, wrapped filter bar, timeline and events drawer exceed
+  a short viewport, the page scrolls instead of clipping content
+  behind `overflow: hidden` ancestors. The intelligence panel and
+  the events drawer keep their own independent internal scroll.
+- **Country Intelligence blank page (root cause)**: clicking a
+  country rendered the detail branch while `risk.data` was still
+  `null` — the fetch effect flips `loading` only *after* that render
+  — and dereferencing `risk.data.country` threw. With no error
+  boundary anywhere, React unmounted the whole app. Fixes: the view
+  shows Loading until data *for the selected country* exists (which
+  also stops the previous country rendering under a new selection),
+  selections are normalized to canonical uppercase ISO codes from
+  any supported shape (`resolveCountryCode`), and a route-level
+  `ViewErrorBoundary` guarantees no view failure can blank the app
+  again. The risk API now also returns `severity_distribution`
+  (all six bands including an explicit `unassessed` count, computed
+  over every event in the window), rendered on the country page.
+- **Importance/priority separation (completed)**: the advanced
+  "Min importance" filter and the events-drawer row both read
+  `priority_score` while claiming importance; both now use the
+  canonical accessors in `mapPoints.jsx` (`pointImportanceScore`,
+  `pointPriorityScore`), as do cluster sizing (severity no longer
+  inflates cluster markers) and the panel's priority-ranked lists
+  (no importance fallback). Missing importance in the investigation
+  metrics is "—", not 0.
+- **Unassessed severity**: country shading for events with no
+  assessed severity is neutral grey rather than low-severity blue;
+  cluster severity mixes, panel country/global counts and both
+  legends carry an explicit unassessed category. Missing severity
+  is never coerced to 0 or "low" anywhere.
+- **Panel data states**: source counts no longer read "0 articles"
+  while the detail is loading; a loaded-but-empty source list is
+  distinguished from a record with no source list; the panel's
+  country figures only render when they belong to the selected
+  country.
+- **Map presence**: default globe altitude 1.95 (larger disc, full
+  world still framed); on tablet portrait and phones the
+  intelligence panel starts collapsed and any contextual selection
+  (event, cluster or country) opens as the bottom sheet (≤860px).
+
 ## Honesty boundaries (unchanged)
 
 No fabricated coordinates or statistics; country dots disclosed as

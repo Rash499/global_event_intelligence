@@ -29,6 +29,9 @@ vi.mock("../../services/api.jsx", () => ({
           location_precision: "country",
           severity: 6.4,
           importance: 6,
+          // Deliberately higher than the importance: any code that
+          // reads priority while labelling it "importance" fails.
+          priority_score: 9.5,
           occurred_at: new Date().toISOString(),
         },
         {
@@ -41,6 +44,7 @@ vi.mock("../../services/api.jsx", () => ({
           location_precision: "approximate",
           severity: 9.1,
           importance: 9,
+          priority_score: 4.0,
           occurred_at: new Date().toISOString(),
         },
       ],
@@ -285,6 +289,19 @@ describe("MapView", () => {
     await waitFor(() => expect(screen.getByText(/1 event in view/)).toBeInTheDocument());
     expect(globeProps.mock.calls.at(-1)[0].events).toHaveLength(1);
     expect(screen.getByText(/Importance ≥ 8/)).toBeInTheDocument();
+  });
+
+  it("events drawer shows importance and priority as separate canonical fields", async () => {
+    render(<MapView mode="events" />);
+    await waitFor(() => expect(floodTitleVisible()).toBe(true));
+
+    fireEvent.click(screen.getByRole("button", { name: /Events in this view/ }));
+
+    // The flood event: importance 6, priority 9.5. The row must show
+    // each under its own label (priority used to be printed as "imp").
+    expect(screen.getByText(/imp 6\.0 · pri 9\.5/)).toBeInTheDocument();
+    expect(screen.getByText(/imp 9\.0 · pri 4\.0/)).toBeInTheDocument();
+    expect(screen.queryByText(/imp 9\.5/)).not.toBeInTheDocument();
   });
 
   it("zoom controls send a zoom signal to the active surface", async () => {

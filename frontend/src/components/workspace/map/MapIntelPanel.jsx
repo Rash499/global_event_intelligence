@@ -1,4 +1,5 @@
 import useApiResource from "../../../hooks/useApiResource";
+import { pointPriorityScore, pointSeverity } from "../../globe/mapPoints.jsx";
 import { getCountryRisk } from "../../../services/api.jsx";
 import { formatCount, formatNumber, severityColour, severityBand } from "../../../services/format.jsx";
 import { formatDateTime } from "../../../services/dateFormat.jsx";
@@ -10,6 +11,8 @@ const LEGEND = [
   { label: "Moderate ≥ 4.5", value: 5 },
   { label: "Low ≥ 2.5", value: 3 },
   { label: "Minimal", value: 1 },
+  // severityColour(null) is the neutral grey: unknown is not "minimal".
+  { label: "Unassessed — no severity reported", value: null },
 ];
 
 /**
@@ -79,6 +82,12 @@ export default function MapIntelPanel({
         : Promise.resolve(null),
     [selectedCountry?.code, days]
   );
+  // The hook retains the previous country's payload while the next
+  // loads: only render figures that belong to the selected country.
+  const countryRiskData =
+    risk.data && selectedCountry?.code && risk.data.country_code === selectedCountry.code
+      ? risk.data
+      : null;
 
   // Related intelligence for the selected event, from data already on
   // screen: other events in the same country within the current
@@ -87,12 +96,18 @@ export default function MapIntelPanel({
   const relatedInCountry = selected
     ? visibleItems
         .filter((event) => event.id !== selected.id && event.country_code && event.country_code === selectedCountryCode)
-        .sort((a, b) => (b.priority_score ?? 0) - (a.priority_score ?? 0))
+        .sort((a, b) => (pointPriorityScore(b) ?? -1) - (pointPriorityScore(a) ?? -1))
         .slice(0, 4)
     : [];
 
   // Country-state derivations from the actual in-view events.
-  const countryHighSeverity = countryEvents.filter((event) => (event.severity ?? 0) >= 6.5).length;
+  // Missing severity is never coerced to 0 for these counts.
+  const countryHighSeverity = countryEvents.filter((event) => {
+    const severity = pointSeverity(event);
+    return severity !== null && severity >= 6.5;
+  }).length;
+  const countryUnassessed = countryEvents.filter((event) => pointSeverity(event) === null).length;
+  const globalUnassessed = visibleItems.filter((event) => pointSeverity(event) === null).length;
   const countryCategories = (() => {
     const counts = new Map();
     for (const event of countryEvents) {
@@ -117,13 +132,13 @@ export default function MapIntelPanel({
     return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4);
   })();
   const clusterSeverityBands = (() => {
-    const bands = { critical: 0, high: 0, moderate: 0, low: 0 };
+    // Missing severity is unassessed, counted separately - it used to
+    // fall into "low" via `?? 0`, presenting unknown as known-mild.
+    const bands = { critical: 0, high: 0, moderate: 0, low: 0, minimal: 0, unassessed: 0 };
     for (const event of clusterMembers) {
-      const severity = event.severity ?? 0;
-      if (severity >= 8.5) bands.critical += 1;
-      else if (severity >= 6.5) bands.high += 1;
-      else if (severity >= 4.5) bands.moderate += 1;
-      else bands.low += 1;
+      const band = severityBand(pointSeverity(event));
+      if (!band) bands.unassessed += 1;
+      else bands[band.key] += 1;
     }
     return bands;
   })();
@@ -152,7 +167,7 @@ export default function MapIntelPanel({
             <div><dt>Occurred</dt><dd>{formatDateTime(detailEvent?.occurred_at || selected.occurred_at)}</dd></div>
             <div><dt>First observed</dt><dd>{formatDateTime(detailEvent?.first_seen_at || selected.first_seen_at)}</dd></div>
             <div><dt>Last update</dt><dd>{formatDateTime(detailEvent?.updated_at || selected.updated_at || selected.last_seen_at)}</dd></div>
-            <div><dt>Reporting</dt><dd>{formatCount(detailEvent?.sources?.length ?? 0, "article")} · {formatCount(detailEvent?.independent_source_count ?? 0, "independent source")} · {formatCount(detailEvent?.syndicated_source_count ?? 0, "syndicated copy", "syndicated copies")}</dd></div>
+            <div><dt>Reporting</dt><dd>{detailEvent ? `${formatCount(detailEvent.sources?.length ?? 0, "article")} · ${formatCount(detailEvent.independent_source_count ?? 0, "independent source")} · ${formatCount(detailEvent.syndicated_source_count ?? 0, "syndicated copy", "syndicated copies")}` : "loading…"}</dd></div>
           </dl>
           {/* Until detail for THIS event arrives, show loading - never
               the previous event's summary under a new title. */}
@@ -193,6 +208,16 @@ export default function MapIntelPanel({
               </ul>
               <p className="ws-muted ws-small">Independent reporting is counted separately from syndicated copies; duplicates never count as verification.</p>
             </>
+          )}
+          {detailEvent && (detailEvent.sources?.length ?? 0) === 0 && (
+            /* Detail has arrived, so this is a confirmed state rather
+               than a loading artefact: distinguish "no sources were
+               recorded" from "the record carries no source list". */
+            <p className="ws-muted ws-small">
+              {Array.isArray(detailEvent.sources)
+                ? "No source articles are recorded for this event yet."
+                : "The source list was not included in this event record."}
+            </p>
           )}
           {(detailEvent?.relationships || []).length > 0 && (
             <>
@@ -244,7 +269,7 @@ export default function MapIntelPanel({
             not itself an event location.
           </p>
           <dl className="ws-definition-list">
-            <div><dt>Severity mix</dt><dd>{clusterSeverityBands.critical} critical · {clusterSeverityBands.high} high · {clusterSeverityBands.moderate} moderate · {clusterSeverityBands.low} low</dd></div>
+            <div><dt>Severity mix</dt><dd>{clusterSeverityBands.critical} critical · {clusterSeverityBands.high} high · {clusterSeverityBands.moderate} moderate · {clusterSeverityBands.low} low · {clusterSeverityBands.minimal} minimal · {clusterSeverityBands.unassessed} unassessed</dd></div>
             {clusterCategories.length > 0 && (
               <div><dt>Categories</dt><dd>{clusterCategories.map(([name, count]) => `${name.replace(/_/g, " ")} (${count})`).join(" · ")}</dd></div>
             )}
@@ -276,6 +301,7 @@ export default function MapIntelPanel({
           <dl className="ws-definition-list">
             <div><dt>Events in view</dt><dd>{formatNumber(countryEvents.length)} in the current filtered window</dd></div>
             <div><dt>High severity (≥ 6.5)</dt><dd>{formatNumber(countryHighSeverity)} in view</dd></div>
+            <div><dt>Unassessed severity</dt><dd>{formatNumber(countryUnassessed)} in view — no severity reported, not counted as low</dd></div>
             <div><dt>Located precisely</dt><dd>{formatNumber(countryLocated)} of {formatNumber(countryEvents.length)} have reported coordinates; the rest are country-level</dd></div>
             {countryCategories.length > 0 && (
               <div><dt>Main categories</dt><dd>{countryCategories.map(([name, count]) => `${name.replace(/_/g, " ")} (${count})`).join(" · ")}</dd></div>
@@ -283,16 +309,16 @@ export default function MapIntelPanel({
             {shadingRow?.max_severity != null && (
               <div><dt>Highest severity</dt><dd>{formatNumber(shadingRow.max_severity, 1)} / 10</dd></div>
             )}
-            {risk.data && (
+            {countryRiskData && (
               <>
-                <div><dt>Stored events · {risk.data.period_days ?? days}d</dt><dd>{formatNumber(risk.data.total_events)}</dd></div>
-                <div><dt>Articles</dt><dd>{formatNumber(risk.data.articles)}</dd></div>
-                <div><dt>Publishers</dt><dd>{formatNumber(risk.data.publishers)}</dd></div>
-                <div><dt>Events · 24h / 7d</dt><dd>{formatNumber(risk.data.movement?.events_24h)} / {formatNumber(risk.data.movement?.events_7d)}</dd></div>
+                <div><dt>Stored events · {countryRiskData.period_days ?? days}d</dt><dd>{formatNumber(countryRiskData.total_events)}</dd></div>
+                <div><dt>Articles</dt><dd>{formatNumber(countryRiskData.articles)}</dd></div>
+                <div><dt>Publishers</dt><dd>{formatNumber(countryRiskData.publishers)}</dd></div>
+                <div><dt>Events · 24h / 7d</dt><dd>{formatNumber(countryRiskData.movement?.events_24h)} / {formatNumber(countryRiskData.movement?.events_7d)}</dd></div>
               </>
             )}
           </dl>
-          {risk.loading && <Loading label="Loading country intelligence…" />}
+          {selectedCountry && !countryRiskData && !risk.error && <Loading label="Loading country intelligence…" />}
           {risk.error && <ErrorState error={risk.error} onRetry={risk.reload} title="Country intelligence unavailable" />}
           <p className="ws-muted ws-small">
             Country-level events are summarised for the whole country; their dots sit at a
@@ -329,7 +355,8 @@ export default function MapIntelPanel({
             <dl className="ws-definition-list">
               <div><dt>Events</dt><dd>{formatNumber(visibleItems.length)} in window · {formatNumber(plottableCount)} pins · {formatNumber(countryPointsCount)} country dots</dd></div>
               <div><dt>With usable locations</dt><dd>{formatNumber(plottableCount + countryPointsCount)} of {formatNumber(visibleItems.length)} (pins at reported coordinates, country dots at display anchors)</dd></div>
-              <div><dt>High severity (≥ 6.5)</dt><dd>{formatNumber(visibleItems.filter((event) => (event.severity ?? 0) >= 6.5).length)}</dd></div>
+              <div><dt>High severity (≥ 6.5)</dt><dd>{formatNumber(visibleItems.filter((event) => { const severity = pointSeverity(event); return severity !== null && severity >= 6.5; }).length)}</dd></div>
+              <div><dt>Unassessed severity</dt><dd>{formatNumber(globalUnassessed)} — no severity reported (neutral markers, not low severity)</dd></div>
               <div><dt>Active countries</dt><dd>{formatNumber(topCountries.length)}</dd></div>
               <div><dt>Unlocated</dt><dd>{formatNumber(unknownLocationCount)} reported without a usable location (lists only, never plotted)</dd></div>
               <div><dt>Window</dt><dd>Last {days} day{days === 1 ? "" : "s"}{replayActive ? " · replaying" : ""}</dd></div>
@@ -352,7 +379,7 @@ export default function MapIntelPanel({
             <h3 className="ws-panel-subtitle">Latest significant events</h3>
             <ul className="ws-rank-list">
               {[...visibleItems]
-                .sort((a, b) => (b.priority_score ?? b.importance_score ?? 0) - (a.priority_score ?? a.importance_score ?? 0))
+                .sort((a, b) => (pointPriorityScore(b) ?? -1) - (pointPriorityScore(a) ?? -1))
                 .slice(0, 5)
                 .map((event) => (
                   <li key={event.id}>

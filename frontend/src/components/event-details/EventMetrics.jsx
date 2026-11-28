@@ -12,7 +12,8 @@ export default function EventMetrics({ details, sourceCount }) {
       <div className="detail-metric">
         <span>Importance</span>
         <strong className={`metric-value metric-${importanceLabel.toLowerCase()}`}>
-          {details.importance ?? 0}<small>/10</small>
+          {/* Missing importance is "not scored", never a displayed 0. */}
+          {details.importance ?? "—"}{details.importance != null && <small>/10</small>}
         </strong>
         <em>{importanceLabel} impact</em>
       </div>

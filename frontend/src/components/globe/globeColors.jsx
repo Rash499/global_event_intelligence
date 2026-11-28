@@ -36,6 +36,9 @@ export function getPolygonCapColor(
     .filter((value) => value !== null);
   const maxSeverity = severities.length ? Math.max(...severities) : null;
 
+  // Events exist but none has an assessed severity: neutral grey,
+  // never the low-severity blue below. "Unknown" must not look calm.
+  if (maxSeverity === null) return "rgba(125, 147, 168, 0.28)";
   if (maxSeverity !== null && maxSeverity >= 8.5) return "rgba(255, 93, 122, 0.45)";
   if (maxSeverity !== null && maxSeverity >= 6.5) return "rgba(255, 159, 67, 0.40)";
   if (maxSeverity !== null && maxSeverity >= 4.5) return "rgba(255, 209, 102, 0.34)";
