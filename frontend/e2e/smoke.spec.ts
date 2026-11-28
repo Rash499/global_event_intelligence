@@ -81,7 +81,7 @@ test("map dominates the workspace and expands when the panel collapses", async (
   expect(withPanel.height).toBeGreaterThan(viewport.height * 0.45);
 
   await page.getByRole("button", { name: "Collapse intelligence panel" }).click();
-  await expect(page.getByRole("button", { name: /Intelligence/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Intelligence", exact: true })).toBeVisible();
   const collapsed = await canvas.boundingBox();
   expect(collapsed.width).toBeGreaterThan(withPanel.width + 200);
 });
@@ -106,8 +106,12 @@ test("mobile: selecting an event opens a bottom sheet, not a top panel", async (
   await expect(sheet).toBeVisible();
   const box = await sheet.boundingBox();
   expect(box).not.toBeNull();
+  const diag = await sheet.evaluate((el) => {
+    const cs = getComputedStyle(el);
+    return { position: cs.position, top: cs.top, bottom: cs.bottom, maxHeight: cs.maxHeight, width: cs.width };
+  });
   // Bottom sheet: anchored to the bottom of the viewport, not the top.
-  expect(Math.abs(box.y + box.height - 844)).toBeLessThan(24);
+  expect(Math.abs(box.y + box.height - 844), `sheet box=${JSON.stringify(box)} computed=${JSON.stringify(diag)}`).toBeLessThan(24);
   expect(box.y).toBeGreaterThan(200);
   expect(box.height).toBeLessThan(844 * 0.75);
 });
