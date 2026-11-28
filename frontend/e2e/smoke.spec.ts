@@ -110,7 +110,22 @@ test("mobile: selecting an event opens a bottom sheet, not a top panel", async (
   const rect = await sheet.evaluate((el) => {
     const r = el.getBoundingClientRect();
     const cs = getComputedStyle(el);
-    return { top: r.top, bottom: r.bottom, height: r.height, position: cs.position };
+    // Which ancestor creates the containing block for a fixed element?
+    const chain = [];
+    let node = el.parentElement;
+    while (node) {
+      const s = getComputedStyle(node);
+      const flags = [
+        s.transform !== "none" && `transform=${s.transform}`,
+        s.filter !== "none" && `filter=${s.filter}`,
+        s.backdropFilter !== "none" && "backdropFilter",
+        s.willChange && s.willChange !== "auto" && `willChange=${s.willChange}`,
+        s.contain !== "none" && `contain=${s.contain}`,
+      ].filter(Boolean);
+      chain.push(`${node.tagName}.${node.className}${node.id ? "#" + node.id : ""}${flags.length ? " [" + flags.join(" ") + "]" : ""} rectTop=${node.getBoundingClientRect().top} scrollTop=${node.scrollTop}`);
+      node = node.parentElement;
+    }
+    return { top: r.top, bottom: r.bottom, height: r.height, position: cs.position, bodyScroll: document.body.scrollTop, docScroll: document.documentElement.scrollTop, chain };
   });
   expect(rect.position, `sheet rect=${JSON.stringify(rect)}`).toBe("fixed");
   // Bottom sheet: anchored to the bottom of the viewport, not the top.
