@@ -127,6 +127,49 @@ def test_unknown_location_is_reported_as_unknown():
     assert result.latitude is None
 
 
+def test_demonym_headlines_geolocate_to_their_country():
+    """Wire copy names the actor ("Israeli strike"), not the country.
+
+    Without demonyms such reporting got no location at all, so it could
+    never appear on the world map - not even as a country aggregate.
+    """
+    cases = {
+        "Israeli airstrikes hit Rafah overnight": "IL",
+        "Ukrainian forces advance in the east": "UA",
+        "Indian election commission announces polling dates": "IN",
+        "Brazilian senate passes the budget bill": "BR",
+    }
+    for text, code in cases.items():
+        result = extract_location(text)
+        assert result.country_code == code, text
+        # A demonym yields country precision only: no invented point.
+        assert result.precision == "country"
+        assert result.latitude is None and result.longitude is None
+
+
+def test_aliased_countries_missing_from_registry_still_resolve():
+    """Ivory Coast / Gambia / Cabo Verde / Eswatini / Vatican aliases used
+    to resolve to None (codes absent from the registry), silently
+    dropping the location."""
+    cases = {
+        "Flooding worsens in Ivory Coast villages": "CI",
+        "Election observers arrive in the Gambia": "GM",
+        "Storm batters Cape Verde islands": "CV",
+        "Drought declared in Eswatini": "SZ",
+    }
+    for text, code in cases.items():
+        result = extract_location(text)
+        assert result.country_code == code, text
+        assert result.precision == "country"
+
+
+def test_every_name_alias_resolves_to_a_registered_country():
+    from app.intelligence.geolocation import COUNTRY_BY_CODE, NAME_ALIASES
+
+    dangling = {alias: code for alias, code in NAME_ALIASES.items() if code not in COUNTRY_BY_CODE}
+    assert dangling == {}
+
+
 # ----------------------------------------------------------------------
 # Severity
 # ----------------------------------------------------------------------
