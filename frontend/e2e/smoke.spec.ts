@@ -88,7 +88,9 @@ test("geoint workspace scrolls when content exceeds the viewport", async ({ page
   await page.setViewportSize({ width: 1366, height: 560 });
   await loginAndOpen(page, request);
 
-  const view = page.locator(".ws-map-view");
+  // The workspace view itself is the page-level scroll region.
+  const viewOverflow = await page.locator(".ws-map-view").evaluate((el) => getComputedStyle(el).overflowY);
+  expect(viewOverflow).toBe("auto");
   await expect(page.locator(".ws-map-canvas")).toBeVisible();
   const drawerHead = page.getByRole("button", { name: /Events in this view/ });
   await expect(drawerHead).toBeVisible();
