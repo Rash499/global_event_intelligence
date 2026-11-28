@@ -40,6 +40,7 @@
 @import "./assistant/composer.css";
 @import "./assistant/responsive.css";
 @import "./app-shell.css";
+@import "./shell.css";
 @import "./historical-intelligence.css";
 @import "./motion.css";
 @import "./refresh.css";

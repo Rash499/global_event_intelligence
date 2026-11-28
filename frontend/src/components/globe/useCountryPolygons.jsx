@@ -13,6 +13,9 @@ export function useCountryPolygons({
   mode,
   onSelectCountry,
   selectedCountryCode,
+  // Country boundary polygons can be hidden (boundaries toggle); the
+  // geometry effect then clears the layer and restores it on re-enable.
+  boundaries = true,
 }) {
   const [countries, setCountries] = useState([]);
 
@@ -44,6 +47,11 @@ export function useCountryPolygons({
     const globe = globeRef.current;
     if (!globe || !countries.length) return;
 
+    if (!boundaries) {
+      globe.polygonsData([]);
+      return;
+    }
+
     globe
       // No altitude animation when data (re)sets: borders must be static.
       // Set this *before* polygonsData so even the first load never animates.
@@ -57,7 +65,7 @@ export function useCountryPolygons({
       // over the night texture (the original, stable configuration).
       .polygonStrokeColor(() => "rgba(0, 0, 0, 0)")
       .polygonAltitude(0.008);
-  }, [countries, globeRef]);
+  }, [countries, globeRef, boundaries]);
 
   // Colours, labels and clicks are accessors: updating them re-styles the
   // existing polygons without touching geometry, so event/weather refreshes

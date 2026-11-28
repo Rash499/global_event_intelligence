@@ -27,6 +27,12 @@ export default function Globe({
   focusEvent = null,
   // Increment to fly back to the global view (no instance recreation).
   resetSignal = 0,
+  // Selected event id: its marker is highlighted (white, larger).
+  selectedId = null,
+  // Show country boundary polygons + shading.
+  boundaries = true,
+  // {dir: "in"|"out", nonce}: step the camera altitude.
+  zoomSignal = null,
 }) {
   const containerRef = useRef(null);
   const globeRef = useRef(null);
@@ -40,6 +46,7 @@ export default function Globe({
     mode,
     onSelectCountry,
     selectedCountryCode,
+    boundaries,
   });
 
   useEventPoints({
@@ -47,6 +54,7 @@ export default function Globe({
     events: mode === "events" ? events : [],
     enabled: mode === "events" && !heatmap,
     onSelectEvent,
+    selectedId,
   });
 
   useEventHeatmap({
@@ -62,6 +70,16 @@ export default function Globe({
     const globe = globeRef.current;
     if (globe) globe.pointOfView({ lat: 20, lng: 10, altitude: 2.3 }, 900);
   }, [resetSignal]);
+
+  useEffect(() => {
+    if (!zoomSignal) return;
+    const globe = globeRef.current;
+    if (!globe) return;
+    const current = globe.pointOfView();
+    const factor = zoomSignal.dir === "in" ? 0.62 : 1.6;
+    const altitude = Math.min(2.6, Math.max(0.45, (current?.altitude ?? 2.15) * factor));
+    globe.pointOfView({ ...(current || { lat: 18, lng: 20 }), altitude }, 450);
+  }, [zoomSignal]);
 
   useEventRings({
     globeRef,

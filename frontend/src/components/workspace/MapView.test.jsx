@@ -130,9 +130,11 @@ describe("MapView", () => {
       expect(floodTitleVisible()).toBe(true)
     );
 
-    // All seven registry layers are offered, plus the clustering toggle.
+    // All seven registry layers live in the toolbar's "More" popover;
+    // clustering is a primary toolbar toggle.
+    fireEvent.click(screen.getByRole("button", { name: /More/ }));
     expect(screen.getByText("Map layers")).toBeInTheDocument();
-    expect(screen.getByLabelText(/Cluster nearby pins/)).toBeChecked();
+    expect(screen.getByRole("button", { name: /Cluster/ })).toHaveAttribute("aria-pressed", "true");
 
     fireEvent.click(screen.getByRole("button", { name: /Politics & unrest/ }));
 
@@ -242,6 +244,67 @@ describe("MapView", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Pause/ }));
     expect(screen.getByRole("button", { name: /Play/ })).toBeInTheDocument();
+  });
+
+  it("collapses the intelligence panel and reopens it from the canvas", async () => {
+    render(<MapView mode="events" />);
+    await waitFor(() => expect(floodTitleVisible()).toBe(true));
+    expect(screen.getByText("Global situation")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Collapse intelligence panel" }));
+    expect(screen.queryByText("Global situation")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Intelligence/ }));
+    expect(screen.getByText("Global situation")).toBeInTheDocument();
+  });
+
+  it("selecting a country in the panel context opens the country state", async () => {
+    render(<MapView mode="events" />);
+    await waitFor(() => expect(floodTitleVisible()).toBe(true));
+
+    // "Most active countries" rows select the geographic context locally.
+    fireEvent.click(screen.getAllByRole("button", { name: "Sri Lanka" })[0]);
+    await waitFor(() =>
+      expect(screen.getByText(/SELECTED AREA/)).toBeInTheDocument()
+    );
+    expect(screen.queryByText("Global situation")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Back to global situation/ }));
+    expect(screen.getByText("Global situation")).toBeInTheDocument();
+  });
+
+  it("advanced importance filter narrows markers, list and counts together", async () => {
+    render(<MapView mode="events" />);
+    await waitFor(() => expect(floodTitleVisible()).toBe(true));
+    expect(screen.getByText(/2 events in view/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Advanced filters/ }));
+    fireEvent.change(screen.getByLabelText(/Min importance/), { target: { value: "8" } });
+
+    // Only the importance-9 earthquake remains, everywhere at once.
+    await waitFor(() => expect(screen.getByText(/1 event in view/)).toBeInTheDocument());
+    expect(globeProps.mock.calls.at(-1)[0].events).toHaveLength(1);
+    expect(screen.getByText(/Importance ≥ 8/)).toBeInTheDocument();
+  });
+
+  it("zoom controls send a zoom signal to the active surface", async () => {
+    render(<MapView mode="events" />);
+    await waitFor(() => expect(floodTitleVisible()).toBe(true));
+    expect(globeProps.mock.calls.at(-1)[0].zoomSignal).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    expect(globeProps.mock.calls.at(-1)[0].zoomSignal.dir).toBe("in");
+    fireEvent.click(screen.getByRole("button", { name: "Zoom out" }));
+    expect(globeProps.mock.calls.at(-1)[0].zoomSignal.dir).toBe("out");
+  });
+
+  it("events drawer collapses without losing the shared filter state", async () => {
+    render(<MapView mode="events" />);
+    await waitFor(() => expect(floodTitleVisible()).toBe(true));
+
+    fireEvent.click(screen.getByRole("button", { name: /Events in this view/ }));
+    // Drawer closed: the drawer list hides, the map keeps both events.
+    expect(globeProps.mock.calls.at(-1)[0].events).toHaveLength(2);
   });
 
   it("draws one country dot per country-level event, spread around the anchor", async () => {

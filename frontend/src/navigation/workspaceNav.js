@@ -23,15 +23,15 @@
  */
 
 export const workspaceSections = [
-  { id: "map", label: "Map", icon: "◍", group: "Monitor" },
+  { id: "map", label: "Global Map", icon: "◍", group: "Monitor" },
   { id: "overview", label: "Overview", icon: "◎", group: "Monitor" },
   { id: "events", label: "Events", icon: "≡", group: "Monitor" },
   { id: "alerts", label: "Alerts", icon: "⚠", group: "Monitor" },
   { id: "countries", label: "Countries", icon: "◭", group: "Analyse" },
   { id: "entities", label: "Entities", icon: "◇", group: "Analyse" },
-  { id: "historical", label: "History", icon: "⏱", group: "Analyse" },
-  { id: "reports", label: "Reports", icon: "▤", group: "Deliver" },
-  { id: "assistant", label: "Assistant", icon: "✦", group: "Deliver" },
+  { id: "historical", label: "Historical Intelligence", icon: "⏱", group: "Analyse" },
+  { id: "assistant", label: "AI Assistant", icon: "✦", group: "Intelligence" },
+  { id: "reports", label: "Reports", icon: "▤", group: "Intelligence" },
   { id: "providers", label: "Providers", icon: "⇉", group: "Operate" },
   { id: "system", label: "System", icon: "⚙", group: "Operate" },
 ];

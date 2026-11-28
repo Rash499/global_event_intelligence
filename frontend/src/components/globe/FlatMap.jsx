@@ -38,6 +38,12 @@ export default function FlatMap({
   focusPoint = null,
   // Increment to return to the global view (controlled reset).
   resetSignal = 0,
+  // Selected event id: its marker is highlighted.
+  selectedId = null,
+  // Show country boundary shapes.
+  boundaries = true,
+  // {dir: "in"|"out", nonce}: step the zoom.
+  zoomSignal = null,
 }) {
   const [features, setFeatures] = useState([]);
   const [loadError, setLoadError] = useState(false);
@@ -54,6 +60,15 @@ export default function FlatMap({
   useEffect(() => {
     if (resetSignal) setView({ scale: 1, tx: 0, ty: 0 });
   }, [resetSignal]);
+
+  useEffect(() => {
+    if (!zoomSignal) return;
+    setView((current) => {
+      const factor = zoomSignal.dir === "in" ? 1.4 : 1 / 1.4;
+      const scale = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, current.scale * factor));
+      return scale === 1 ? { scale: 1, tx: 0, ty: 0 } : { ...current, scale };
+    });
+  }, [zoomSignal]);
 
   useEffect(() => {
     let cancelled = false;
@@ -172,7 +187,14 @@ export default function FlatMap({
                   onSelectEvent?.(point);
                 }}
               >
-                <circle cx={x} cy={y} r={radius} fill={getPointColor(point)} />
+                <circle
+                  cx={x}
+                  cy={y}
+                  r={point.id === selectedId ? radius + 2 : radius}
+                  fill={point.id === selectedId ? "#ffffff" : getPointColor(point)}
+                  stroke={point.id === selectedId ? "#42c9ff" : "none"}
+                  strokeWidth={point.id === selectedId ? 1.6 : 0}
+                />
                 {(point.is_cluster || point.is_country_aggregate) && (
                   <text x={x} y={y + 3} className="flatmap-point-count">
                     {point.cluster_count ?? point.aggregate_count ?? ""}

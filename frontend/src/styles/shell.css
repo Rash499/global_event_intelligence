@@ -1,0 +1,236 @@
+/* ------------------------------------------------------------------ */
+/* Application shell: compact header + navigation rail + main column   */
+/*                                                                     */
+/* The root is a 100dvh column: 52px header, then a row of rail +      */
+/* main. The main column scrolls for content pages; on the map         */
+/* workspace it is locked (`.is-map`) so the map owns the viewport.    */
+/* ------------------------------------------------------------------ */
+
+.app-root {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.app-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.app-main {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+.app-main .app { flex: 1 0 auto; width: 100%; }
+
+.app-root.is-map .app-main { overflow: hidden; }
+.app-root.is-map .app-page {
+  height: 100%;
+  max-width: none;
+  padding: 10px 12px 12px;
+}
+
+/* ------------------------------ Header ---------------------------- */
+.ws-header {
+  flex: 0 0 52px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(4, 14, 25, 0.94);
+  backdrop-filter: blur(14px);
+  position: relative;
+  z-index: 120;
+}
+.ws-header-brand { min-width: 0; padding: 4px 6px; }
+.ws-header-brand strong { font-size: 14px; letter-spacing: 0.01em; }
+.ws-header-brand small { font-size: 8.5px; }
+.ws-header-spacer { flex: 1; }
+.ws-header-burger {
+  display: none;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 7px 10px;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ws-header-search { height: 36px; }
+.ws-header-alerts {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  border-radius: 999px;
+  padding: 6px 11px;
+  background: rgba(245, 158, 11, 0.10);
+  color: #fcd9a0;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ws-header .account-menu { top: calc(100% + 6px); }
+
+/* ------------------------------- Rail ----------------------------- */
+.ws-rail {
+  flex: 0 0 68px;
+  width: 68px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 8px;
+  border-right: 1px solid var(--line);
+  background: rgba(4, 14, 25, 0.9);
+  transition: flex-basis 180ms ease, width 180ms ease;
+  overflow-y: auto;
+  overflow-x: hidden;
+  z-index: 110;
+}
+.ws-rail.is-expanded { flex-basis: 218px; width: 218px; }
+
+.ws-rail-groups { display: flex; flex-direction: column; gap: 14px; flex: 1; }
+.ws-rail-group { display: flex; flex-direction: column; gap: 2px; }
+.ws-rail-group-label {
+  padding: 4px 10px 5px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #54708c;
+  white-space: nowrap;
+}
+.ws-rail:not(.is-expanded) .ws-rail-group-label {
+  /* Keep group separation visible without text in the icon strip. */
+  padding: 4px 0 5px;
+  text-align: center;
+  font-size: 0;
+}
+.ws-rail:not(.is-expanded) .ws-rail-group-label::after {
+  content: "";
+  display: block;
+  height: 1px;
+  margin: 0 12px;
+  background: var(--line);
+}
+
+.ws-rail-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #8299ae;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 140ms ease, color 140ms ease;
+}
+.ws-rail-link svg { flex: 0 0 auto; }
+.ws-rail-link:hover { color: #effaff; background: rgba(66, 201, 255, 0.08); }
+.ws-rail-link.is-active { color: #effaff; background: rgba(66, 201, 255, 0.13); }
+.ws-rail-link.is-active::before {
+  content: "";
+  position: absolute;
+  left: -8px;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--cyan);
+  box-shadow: 0 0 10px rgba(66, 201, 255, 0.7);
+}
+/* The Global Map is the primary workspace: always visually anchored. */
+.ws-rail-link.is-primary { color: #bfeaff; }
+.ws-rail-link.is-primary:not(.is-active) { background: rgba(66, 201, 255, 0.06); }
+
+.ws-rail-count {
+  margin-left: auto;
+  min-width: 19px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.22);
+  color: #fcd9a0;
+  font-size: 10.5px;
+  font-weight: 800;
+  text-align: center;
+}
+.ws-rail:not(.is-expanded) .ws-rail-count {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  margin: 0;
+  min-width: 15px;
+  font-size: 9px;
+  padding: 0 3px;
+}
+
+.ws-rail-toggle {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: #8299ae;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ws-rail-toggle:hover { color: #effaff; border-color: var(--line-strong); }
+
+.ws-rail-link:focus-visible,
+.ws-rail-toggle:focus-visible,
+.ws-header button:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+/* ------------------------- Responsive shell ----------------------- */
+@media (max-width: 1180px) {
+  .ws-header-brand small { display: none; }
+  .navbar-search-text, .ws-header-search kbd { display: none; }
+}
+
+@media (max-width: 860px) {
+  .ws-header-burger { display: inline-flex; }
+  .ws-header-brand span:last-child { display: none; }
+  .ws-header-health { display: none; }
+  .ws-rail {
+    position: fixed;
+    top: 52px;
+    left: 0;
+    bottom: 0;
+    width: 232px;
+    flex-basis: 232px;
+    transform: translateX(-105%);
+    transition: transform 200ms ease;
+    box-shadow: var(--shadow);
+  }
+  .ws-rail.is-mobile-open { transform: translateX(0); }
+  /* In the drawer, labels are always visible (it is a menu, not a strip). */
+  .ws-rail .ws-rail-text { position: static !important; width: auto !important; height: auto !important; clip: auto !important; clip-path: none !important; overflow: visible !important; }
+  .ws-rail .ws-rail-group-label { font-size: 9.5px; text-align: left; padding: 4px 10px 5px; }
+  .ws-rail .ws-rail-group-label::after { display: none; }
+  .ws-rail-toggle { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-rail, .ws-rail-link { transition: none; }
+}

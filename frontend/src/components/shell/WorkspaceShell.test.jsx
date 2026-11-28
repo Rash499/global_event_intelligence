@@ -1,24 +1,51 @@
-import { act, render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe, toHaveNoViolations } from "jest-axe";
 import { describe, expect, it, vi } from "vitest";
 
-import Navbar from "./Navbar";
-import { workspaceSections } from "../navigation/workspaceNav";
+import NavigationRail from "./NavigationRail.jsx";
+import WorkspaceHeader from "./WorkspaceHeader.jsx";
+import { workspaceSections } from "../../navigation/workspaceNav";
 
 expect.extend(toHaveNoViolations);
 
+function Shell({ handlers, railProps = {}, headerProps = {} }) {
+  const [mobileOpen, setMobileOpen] = useState(false);
+  return (
+    <>
+      <WorkspaceHeader
+        user={{ display_name: "Rashmika", email: "r@example.com" }}
+        onToggleMobileNav={() => setMobileOpen((value) => !value)}
+        mobileNavOpen={mobileOpen}
+        {...handlers}
+        {...headerProps}
+      />
+      <NavigationRail
+        onCloseMobile={() => setMobileOpen(false)}
+        mobileOpen={mobileOpen}
+        {...handlers}
+        {...railProps}
+      />
+    </>
+  );
+}
+
 const setup = (props = {}) => {
   const handlers = {
-    onNavigate: vi.fn(), onOverview: vi.fn(), onOpenSearch: vi.fn(), onCollect: vi.fn(), onLogout: vi.fn(),
+    onNavigate: vi.fn(),
+    onOverview: vi.fn(),
+    onOpenSearch: vi.fn(),
+    onCollect: vi.fn(),
+    onLogout: vi.fn(),
   };
   const user = userEvent.setup();
-  const utils = render(<Navbar user={{ display_name: "Rashmika", email: "r@example.com" }} {...handlers} {...props} />);
+  const utils = render(<Shell handlers={handlers} {...props} />);
   return { user, ...handlers, ...utils };
 };
 
-describe("Navbar", () => {
-  it("renders every workspace section once", () => {
+describe("Workspace shell (header + rail)", () => {
+  it("renders every workspace section once in the rail", () => {
     setup();
     for (const section of workspaceSections) {
       expect(screen.getAllByRole("button", { name: new RegExp(section.label) })).toHaveLength(1);
@@ -35,31 +62,56 @@ describe("Navbar", () => {
     expect(onNavigate).toHaveBeenCalledWith("system");
   });
 
-  it("the brand button goes home", async () => {
-    const { user, onOverview } = setup();
+  it("the brand button returns to the global map", async () => {
+    const { user, onNavigate } = setup();
     await user.click(screen.getByRole("button", { name: /Global Intelligence/ }));
-    expect(onOverview).toHaveBeenCalled();
+    expect(onNavigate).toHaveBeenCalledWith("map");
   });
 
-  it("marks exactly the active item with aria-current", () => {
-    setup({ activeView: "alerts" });
-    const current = screen.getAllByRole("button").filter((b) => b.getAttribute("aria-current") === "page");
+  it("marks exactly the active rail item with aria-current", () => {
+    setup({ railProps: { activeView: "alerts" } });
+    const current = screen
+      .getAllByRole("button")
+      .filter((b) => b.getAttribute("aria-current") === "page");
     expect(current).toHaveLength(1);
     expect(current[0]).toHaveTextContent("Alerts");
-    expect(current[0]).toHaveClass("active");
+    expect(current[0]).toHaveClass("is-active");
   });
 
   it("shows the unread alert count only when there are new alerts", () => {
-    const { unmount } = setup({ alertCount: 4 });
+    const { unmount } = setup({ railProps: { alertCount: 4 }, headerProps: { alertCount: 4 } });
     expect(screen.getByLabelText("4 new alerts")).toHaveTextContent("4");
     unmount();
-    setup({ alertCount: 0 });
+    setup();
     expect(screen.queryByLabelText(/new alerts/)).not.toBeInTheDocument();
   });
 
+  it("rail expands and collapses, remembering the choice for the session", async () => {
+    const { user } = setup();
+    const rail = screen.getByRole("navigation", { name: "Workspace" });
+    expect(rail).not.toHaveClass("is-expanded");
+    await user.click(screen.getByRole("button", { name: /Expand/ }));
+    expect(rail).toHaveClass("is-expanded");
+    expect(window.sessionStorage.getItem("gei.rail.expanded")).toBe("1");
+    await user.click(screen.getByRole("button", { name: /Collapse/ }));
+    expect(rail).not.toHaveClass("is-expanded");
+    expect(window.sessionStorage.getItem("gei.rail.expanded")).toBe("0");
+  });
+
+  it("collapsed rail buttons keep full text names and tooltips", () => {
+    setup();
+    const mapButton = screen.getByRole("button", { name: "Global Map" });
+    expect(mapButton).toHaveAttribute("title", "Global Map");
+  });
+
   it("summarises provider health without inventing a status", () => {
-    const { unmount } = setup({ providerHealth: { healthy: 3, degraded: 1, unavailable: 0, not_configured: 2 } });
-    expect(screen.getByRole("button", { name: /Provider health/ })).toHaveAttribute("title", "3 healthy, 1 degraded, 0 unavailable, 2 not configured");
+    const { unmount } = setup({
+      headerProps: { providerHealth: { healthy: 3, degraded: 1, unavailable: 0, not_configured: 2 } },
+    });
+    expect(screen.getByRole("button", { name: /Provider health/ })).toHaveAttribute(
+      "title",
+      "3 healthy, 1 degraded, 0 unavailable, 2 not configured"
+    );
     expect(screen.getByRole("button", { name: /Provider health/ })).toHaveTextContent("Feed issues");
     unmount();
     setup();
@@ -72,32 +124,31 @@ describe("Navbar", () => {
     expect(onOpenSearch).toHaveBeenCalledTimes(1);
   });
 
-  it("disables collection while collecting", () => {
-    setup({ collecting: true });
+  it("disables collection while collecting and triggers it otherwise", async () => {
+    const { unmount } = setup({ headerProps: { collecting: true } });
     expect(screen.getByRole("button", { name: /Collecting/ })).toBeDisabled();
-  });
-
-  it("triggers collection", async () => {
-    const { user, onCollect } = setup();
-    await user.click(screen.getByRole("button", { name: /Collect/ }));
-    expect(onCollect).toHaveBeenCalledTimes(1);
+    unmount();
+    const second = setup();
+    await second.user.click(screen.getByRole("button", { name: /Collect/ }));
+    expect(second.onCollect).toHaveBeenCalledTimes(1);
   });
 
   it("shows the user's initial and falls back gracefully", () => {
     const { unmount } = setup();
     expect(screen.getByText("R")).toBeInTheDocument();
     unmount();
-    render(<Navbar user={null} />);
+    render(<WorkspaceHeader user={null} />);
     expect(screen.getByText("U")).toBeInTheDocument();
     expect(screen.getByText("User")).toBeInTheDocument();
   });
 
-  it("toggles the collapsed sections menu", async () => {
+  it("burger toggles the mobile navigation drawer", async () => {
     const { user } = setup();
     const burger = screen.getByRole("button", { name: /Sections/ });
     expect(burger).toHaveAttribute("aria-expanded", "false");
     await user.click(burger);
     expect(burger).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("navigation", { name: "Workspace" })).toHaveClass("is-mobile-open");
     await user.click(screen.getByRole("button", { name: /Reports/ }));
     expect(burger).toHaveAttribute("aria-expanded", "false");
   });
@@ -129,17 +180,6 @@ describe("Navbar", () => {
       await user.click(document.body);
       expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     });
-  });
-
-  it("adds a scrolled style after the page scrolls", () => {
-    setup();
-    const nav = screen.getByRole("navigation", { name: "Workspace" });
-    expect(nav).not.toHaveClass("is-scrolled");
-    act(() => {
-      Object.defineProperty(window, "scrollY", { value: 120, configurable: true });
-      window.dispatchEvent(new Event("scroll"));
-    });
-    expect(nav).toHaveClass("is-scrolled");
   });
 
   it("has no axe violations", async () => {
