@@ -12,8 +12,8 @@ const reduce = (actions) => actions.reduce(navReducer, initialNavState);
 
 describe("workspaceNav", () => {
   it("starts at overview/events", () => {
-    expect(deriveScreen(initialNavState)).toBe("overview");
-    expect(deriveActiveView(initialNavState)).toBe("overview");
+    expect(deriveScreen(initialNavState)).toBe("map");
+    expect(deriveActiveView(initialNavState)).toBe("map");
     expect(isMapScreen(initialNavState)).toBe(true);
   });
 
@@ -88,10 +88,10 @@ describe("workspaceNav", () => {
   it("clears selections on request", () => {
     let state = navReducer(initialNavState, { type: "selectEvent", event: { id: 3 } });
     state = navReducer(state, { type: "clearEvent" });
-    expect(deriveScreen(state)).toBe("overview");
+    expect(deriveScreen(state)).toBe("map");
     state = navReducer(state, { type: "selectWeather", weather: { country_code: "JP" } });
     state = navReducer(state, { type: "clearWeather" });
-    expect(deriveScreen(state)).toBe("overview");
+    expect(deriveScreen(state)).toBe("map");
   });
 
   it("sets map mode explicitly", () => {

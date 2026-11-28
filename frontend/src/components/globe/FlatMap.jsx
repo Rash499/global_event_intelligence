@@ -32,11 +32,28 @@ export default function FlatMap({
   onSelectEvent,
   onSelectCountry,
   selectedCountryCode,
+  // Density heatmap replaces the pins when on (counts, not severity).
+  heatmap = false,
+  // {latitude, longitude, nonce}: centre the view on this point.
+  focusPoint = null,
+  // Increment to return to the global view (controlled reset).
+  resetSignal = 0,
 }) {
   const [features, setFeatures] = useState([]);
   const [loadError, setLoadError] = useState(false);
   const [view, setView] = useState({ scale: 1, tx: 0, ty: 0 });
   const [drag, setDrag] = useState(null);
+
+  useEffect(() => {
+    if (!focusPoint) return;
+    const [x, y] = projectEquirectangular(focusPoint.longitude, focusPoint.latitude);
+    const scale = focusPoint.is_country_level ? 1.8 : 2.6;
+    setView({ scale, tx: FLAT_VIEW_W / 2 - x * scale, ty: FLAT_VIEW_H / 2 - y * scale });
+  }, [focusPoint]);
+
+  useEffect(() => {
+    if (resetSignal) setView({ scale: 1, tx: 0, ty: 0 });
+  }, [resetSignal]);
 
   useEffect(() => {
     let cancelled = false;
@@ -97,6 +114,11 @@ export default function FlatMap({
         onPointerUp={endDrag}
         onPointerLeave={endDrag}
       >
+        <defs>
+          <filter id="ws-heat-blur" x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur stdDeviation="6" />
+          </filter>
+        </defs>
         <rect x="0" y="0" width={FLAT_VIEW_W} height={FLAT_VIEW_H} className="flatmap-ocean" />
         <g transform={`translate(${view.tx} ${view.ty}) scale(${view.scale})`}>
           {features.map((feature, index) => {
@@ -116,7 +138,23 @@ export default function FlatMap({
               </path>
             );
           })}
-          {points.map((point) => {
+          {heatmap && (
+            <g filter="url(#ws-heat-blur)" aria-hidden="true">
+              {points.map((point) => {
+                const [x, y] = projectEquirectangular(point.longitude, point.latitude);
+                return (
+                  <circle
+                    key={`heat-${point.id}`}
+                    cx={x}
+                    cy={y}
+                    r={16}
+                    fill="rgba(255, 110, 50, 0.20)"
+                  />
+                );
+              })}
+            </g>
+          )}
+          {!heatmap && points.map((point) => {
             const [x, y] = projectEquirectangular(point.longitude, point.latitude);
             const radius = point.is_cluster
               ? 9

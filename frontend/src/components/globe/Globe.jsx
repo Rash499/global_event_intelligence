@@ -1,7 +1,9 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { useGlobeInit } from "./useGlobeInit";
 import { useCountryPolygons } from "./useCountryPolygons";
 import { useEventPoints } from "./useEventPoints";
+import { useEventHeatmap } from "./useEventHeatmap";
+import { useEventFocus } from "./useEventFocus";
 import { useEventRings } from "./useEventRings";
 import { useCameraFocus } from "./useCameraFocus";
 import { useWeatherPoints } from "./useWeatherPoints";
@@ -18,6 +20,13 @@ export default function Globe({
   onSelectWeather,
   onSelectCountry,
   selectedCountryCode,
+  // Density heatmap replaces the point layer when on (same data, a
+  // count reading - never a severity reading).
+  heatmap = false,
+  // The currently selected map point; the camera centres on it.
+  focusEvent = null,
+  // Increment to fly back to the global view (no instance recreation).
+  resetSignal = 0,
 }) {
   const containerRef = useRef(null);
   const globeRef = useRef(null);
@@ -36,9 +45,23 @@ export default function Globe({
   useEventPoints({
     globeRef,
     events: mode === "events" ? events : [],
-    enabled: mode === "events",
+    enabled: mode === "events" && !heatmap,
     onSelectEvent,
   });
+
+  useEventHeatmap({
+    globeRef,
+    events: mode === "events" ? events : [],
+    enabled: mode === "events" && heatmap,
+  });
+
+  useEventFocus({ globeRef, focusEvent });
+
+  useEffect(() => {
+    if (!resetSignal) return;
+    const globe = globeRef.current;
+    if (globe) globe.pointOfView({ lat: 20, lng: 10, altitude: 2.3 }, 900);
+  }, [resetSignal]);
 
   useEventRings({
     globeRef,
