@@ -3,7 +3,8 @@ import AlertToast from "./components/AlertToast";
 import AuthLanding from "./components/auth/AuthLanding";
 import { useAuth } from "./components/auth/AuthContext";
 import { InteractionProvider } from "./components/interactions/InteractionProvider";
-import Navbar from "./components/Navbar";
+import NavigationRail from "./components/shell/NavigationRail.jsx";
+import WorkspaceHeader from "./components/shell/WorkspaceHeader.jsx";
 import Footer from "./components/Footer";
 import PageTransition from "./components/ui/PageTransition";
 import CommandPalette from "./components/workspace/CommandPalette";
@@ -222,12 +223,15 @@ function IntelligenceWorkspace({ user, onLogout }) {
   const activeView = deriveActiveView(nav);
   const selectedEvent = nav.selectedEvent;
 
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  // The map workspace is a full-viewport surface: no footer, no page
+  // scroll - the map, timeline and panels own the height.
+  const isMapWorkspace = screen === "map";
+
   const chrome = (content) => (
-    <div className="app-shell">
-      <Navbar
-        activeView={activeView}
+    <div className={isMapWorkspace ? "app-root is-map" : "app-root"}>
+      <WorkspaceHeader
         onNavigate={navigate}
-        onOverview={() => dispatch({ type: "overview" })}
         onOpenSearch={() => setPaletteOpen(true)}
         onCollect={collectEvents}
         collecting={collecting}
@@ -235,12 +239,24 @@ function IntelligenceWorkspace({ user, onLogout }) {
         alertCount={alertCount}
         user={user}
         onLogout={onLogout}
+        mobileNavOpen={mobileNavOpen}
+        onToggleMobileNav={() => setMobileNavOpen((value) => !value)}
       />
-      <div className="app-shell-main">
-        <PageTransition viewKey={screen}>
-          <Suspense fallback={<ViewFallback />}>{content}</Suspense>
-        </PageTransition>
-        <Footer />
+      <div className="app-body">
+        <NavigationRail
+          activeView={activeView}
+          onNavigate={navigate}
+          onOverview={() => dispatch({ type: "overview" })}
+          alertCount={alertCount}
+          mobileOpen={mobileNavOpen}
+          onCloseMobile={() => setMobileNavOpen(false)}
+        />
+        <div className="app-main">
+          <PageTransition viewKey={screen}>
+            <Suspense fallback={<ViewFallback />}>{content}</Suspense>
+          </PageTransition>
+          {!isMapWorkspace && <Footer />}
+        </div>
       </div>
     </div>
   );

@@ -27,6 +27,8 @@ test("login, map loads, alerts view is accessible", async ({ page, request }) =>
   await expect(navigation.getByRole("button", { name: /Overview/ })).toBeVisible();
   await navigation.getByRole("button", { name: /Map/ }).click();
   await expect(page.getByText("Spatial convergence", { exact: true })).toBeVisible();
+  // Map layers live in the floating toolbar's "More" popover.
+  await page.getByRole("button", { name: /More/ }).click();
   await expect(page.getByText(/Map layers/).first()).toBeVisible();
 
   await navigation.getByRole("button", { name: /Alerts/ }).click();

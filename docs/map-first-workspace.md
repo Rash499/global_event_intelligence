@@ -1,82 +1,114 @@
 # Map-first workspace
 
 The interactive global map is the primary workspace of the platform.
-After login the app opens directly on the map (`initialNavState.page =
+After login the app opens directly on it (`initialNavState.page =
 "map"` in `frontend/src/navigation/workspaceNav.js`); every other
 section exists to support exploration from there.
 
-## Layout
+## Application shell
 
-- **Left rail** (≥1181px): the existing workspace navigation rendered
-  as a vertical rail — brand, grouped sections (Monitor / Analyse /
-  Deliver / Operate), global search, provider health, collection and
-  the account menu. Below 1180px it collapses back to the top bar, and
-  below 860px to the burger-driven drawer.
-- **Map canvas** (centre): globe (globe.gl) or flat map, 70–85% of the
-  workspace, with floating controls (heatmap, clustering, legend,
-  global view, centre-on-selected, fullscreen) and a toggleable
-  legend.
-- **Right intelligence panel** (~300–360px): unselected it shows the
-  *global situation* for the current filters — counts, most active
-  countries (click to open that country), latest significant events,
-  spatial convergence, map layers, severity legend, honest coverage.
-  Selecting any marker or list row turns it into that event's
-  intelligence panel (below).
-- **Bottom timeline bar**: 24h / 7d / 30d presets, play/pause
-  playback, and a replay scrubber over the selected window.
-- **Events in this view**: a synchronized list under the map driven by
-  the exact same filtered event set as the markers.
+`frontend/src/App.jsx` composes three shell pieces around the routed
+content:
 
-On mobile (≤640px) the navigation becomes a drawer, filters collapse
-into the filter panel toggle, and a selected event's intelligence
-panel becomes a bottom sheet over the map instead of a side column.
+- **`components/shell/WorkspaceHeader.jsx`** — a compact 52px header:
+  brand (returns to the Global Map), global search (⌘K command
+  palette), provider/live status, unread-alert shortcut, Collect, and
+  the account menu. On mobile it carries the Sections burger.
+- **`components/shell/NavigationRail.jsx`** — the vertical navigation
+  rail replacing the old horizontal navbar. 68px icon strip by
+  default, expandable to 218px (choice remembered in
+  `sessionStorage`), grouped Monitor / Analyse / Intelligence /
+  Operate, with the Global Map visually anchored as the primary
+  workspace, active indicators, alert counts and collapsed tooltips.
+  Below 860px it becomes a slide-in drawer.
+- **`components/shell/icons.jsx`** — the single stroke-SVG icon set
+  used by the rail, header and map controls (no Unicode glyph icons).
 
-## One shared filter state
+The root is a `100dvh` column (`styles/shell.css`). Content pages
+scroll inside the main column; the map workspace locks it
+(`.app-root.is-map`): no footer, no page scroll — the map owns the
+viewport. Leaving an investigation returns to the previous section
+because event selection never changes the underlying nav page.
 
-`MapView` owns a single filter state (scope, precision, category,
-minimum severity, map layers, time window, replay position). The
-markers, country shading, clusters, heatmap, coverage counts, context
-panel and the events-in-view list are all derived from the same
-fetched set, so they can never disagree. "Open in Event Explorer"
-forwards the active category/severity filters to the explorer through
-the existing `pendingFilters` navigation context; the explorer and
-command palette can send filters back the same way.
+## Map workspace layout
+
+`components/workspace/MapView.jsx` orchestrates the workspace;
+presentational pieces live in `components/workspace/map/`:
+
+- **`MapToolbar.jsx`** — floating grouped controls on the canvas:
+  3D/2D surface switch, zoom in/out, reset, fullscreen; heatmap,
+  clustering, legend, centre-on-selected; and a "More" popover with
+  the country-boundaries toggle and the stored-event layer registry.
+- **`MapIntelPanel.jsx`** — the contextual right panel with three
+  states (below).
+- The slim header row, compact filter bar, canvas, bottom timeline
+  and collapsible events drawer stay in `MapView.jsx`.
+
+Grid: `[map column | 352px intelligence panel]`; collapsing the
+panel (or a selection reopening it) resizes the map via the globe's
+existing `ResizeObserver` — the globe instance is never recreated.
+On ≤1180px the panel overlays the map; on ≤640px a selected event's
+panel becomes a bottom sheet. The events drawer (title, category,
+location, severity, importance, time) collapses under the timeline.
+
+## State ownership
+
+One state owner per concern, all in `MapView` (navigation state
+stays in the `workspaceNav` reducer):
+
+- **Filters** — scope, precision, category, min severity (backend
+  query) plus advanced min importance, min confidence and country
+  (applied to the fetched rows). Markers, country dots, clusters,
+  heatmap, shading, coverage counts, the events drawer and the panel
+  statistics all derive from this single `visibleItems` set, so they
+  cannot disagree. Active filters render as removable chips with a
+  clear-all; "Open in Event Explorer" forwards category/severity via
+  the existing `pendingFilters` navigation context.
+- **Selection** — `selected` (event point), `selectedCountryLocal`
+  (geographic context), `selectedCluster`; any selection opens the
+  panel and centres the camera. List selection prefers the event's
+  map point (pin or disclosed country dot); unlocated events open
+  their details directly — never an invented location.
+- **Time** — window presets (24h/7d/30d, custom 1–90d in Advanced),
+  replay scrubber and play/pause over occurrence timestamps only.
+- **Surface** — `viewMode` (globe/flat), heatmap, clustering,
+  boundaries, legend, zoom/reset signals. Both surfaces receive the
+  same data and selection; switching preserves filters and selection.
+
+## Right intelligence panel
+
+1. **Global situation** (nothing selected): counts for the filtered
+   view, high-severity count, active countries, most active
+   countries (click → geographic state), latest significant events,
+   spatial convergence, severity legend, honest coverage, country
+   shading, unpinned (country-precision) events.
+2. **Selected event**: title, category, location + precision,
+   coordinates, severity, importance, confidence and its
+   explanation, occurrence/first-reported and last-update times,
+   article / independent-source / syndicated-copy counts (duplicates
+   never count as verification), summary, AI assessment, timeline,
+   sources, and "Open full investigation".
+3. **Selected country**: events in the current view, highest
+   severity, stored events/articles/publishers and 24h/7d movement
+   from `GET /countries/{code}/risk`, the country's in-view events,
+   and "Open country intelligence".
 
 ## Markers, clustering, heatmap
 
-- **Shape/colour** encode category-agnostic severity (critical red,
-  high amber, elevated yellow, moderate sky); **size** encodes
-  importance; a **pulsing ring** marks importance ≥ 7. Country-level
-  events are drawn as smaller sky dots at backend country display
-  anchors and are always disclosed as such — never as incident pins.
-  Events without a usable location are never plotted; they appear in
-  lists and in the honest-coverage counts only.
+- **Colour** = severity, **size** = importance, **pulsing ring** =
+  importance ≥ 7, selected marker turns white and grows on both
+  surfaces. Country-level events are smaller sky dots at backend
+  display anchors, always disclosed; events without a usable
+  location are never plotted.
 - **Clustering** (toggleable) groups nearby low-importance pins;
-  clusters never swallow high-importance events. Clicking a cluster
-  lists its member events in the panel.
-- **Heatmap** (toggleable) replaces the pin layer with globe.gl's
-  density layer fed the same filtered events, every event weighted 1:
-  brightness is *reporting density*, never severity. The legend says
-  so explicitly whenever the heatmap is on.
-
-## Selection and investigation
-
-Clicking a marker, a cluster member, or a list row selects the event:
-the camera centres on it (country dots fly to the country anchor at a
-wider altitude, disclosed as a country view) and the right panel loads
-the full event from the existing `GET /events/{id}` endpoint —
-summary, location, coordinates, severity, importance, confidence and
-its explanation, first/last report times, article / independent-source
-/ syndicated-copy counts (duplicates never count as verification),
-timeline, top sources, and the AI assessment when present. "Open full
-investigation" is the only path that leaves the map, into the existing
-investigation workspace.
+  clusters never swallow high-importance events.
+- **Heatmap** (toggleable) replaces pins with globe.gl's density
+  layer fed the same filtered events at equal weight: brightness is
+  reporting density, never severity — the legend says so.
 
 ## Honesty boundaries (unchanged)
 
-No coordinates are ever fabricated: pins only for validated
-coordinates at plottable precision, country dots only at registry
-display anchors and disclosed, unlocated events never plotted. The
-heatmap shows counts of reporting, not severity. Occurrence,
-publication, ingestion and update timestamps remain distinct fields
-throughout; the timeline replays occurrence time only.
+No fabricated coordinates or statistics; country dots disclosed as
+display anchors; unlocated events only in lists and coverage counts;
+heatmap = counts of reporting; occurrence, publication, ingestion
+and update timestamps stay distinct throughout.
