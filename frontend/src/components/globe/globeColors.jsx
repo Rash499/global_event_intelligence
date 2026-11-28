@@ -1,3 +1,6 @@
+import { severityColour } from "../../services/format.jsx";
+import { pointImportance, pointSeverity } from "./mapPoints.jsx";
+
 export function getPolygonCapColor(
   country,
   events,
@@ -26,10 +29,16 @@ export function getPolygonCapColor(
   const countryEvents = events.filter((event) => event.country_code === code);
   if (!countryEvents.length) return "rgba(40, 80, 110, 0.12)";
 
-  const maxImportance = Math.max(...countryEvents.map((event) => event.importance));
+  // Country shading reflects the worst *severity* reported there -
+  // severity, not importance, drives colour everywhere on the map.
+  const severities = countryEvents
+    .map((event) => pointSeverity(event))
+    .filter((value) => value !== null);
+  const maxSeverity = severities.length ? Math.max(...severities) : null;
 
-  if (maxImportance >= 8) return "rgba(255, 70, 90, 0.45)";
-  if (maxImportance >= 6) return "rgba(255, 170, 50, 0.40)";
+  if (maxSeverity !== null && maxSeverity >= 8.5) return "rgba(255, 93, 122, 0.45)";
+  if (maxSeverity !== null && maxSeverity >= 6.5) return "rgba(255, 159, 67, 0.40)";
+  if (maxSeverity !== null && maxSeverity >= 4.5) return "rgba(255, 209, 102, 0.34)";
   return "rgba(60, 180, 255, 0.35)";
 }
 
@@ -43,13 +52,16 @@ export function getPointColor(event) {
   // Per-event country dots: same soft sky family, slightly transparent -
   // visibly a "reported in this country" glyph, not an incident pin.
   if (event.is_country_level) return "rgba(125, 211, 252, 0.78)";
-  if (event.importance >= 8) return "#ff3b5c";
-  if (event.importance >= 6) return "#ffb020";
-  return "#36b8ff";
+  // Incident pins are coloured by SEVERITY (canonical bands, shared
+  // with badges/lists/legend). Importance controls size only - using
+  // it for colour made calm-but-important events glow red.
+  return severityColour(pointSeverity(event));
 }
 
 export function getRingColor(event) {
-  return event.importance >= 8 ? "#ff3b5c" : "#ffb020";
+  // Rings mark high-importance events; their colour still encodes
+  // severity so the map has exactly one colour language.
+  return severityColour(pointSeverity(event));
 }
 
 export function getPolygonLabel(country, mode = "events", weather = []) {
@@ -79,5 +91,7 @@ export function getPointLabel(event) {
   if (event.is_country_level) {
     return `<div style="background:#07111f;color:white;padding:10px 14px;border-radius:8px;font-family:Arial;max-width:280px;"><strong>${event.title}</strong><br/><small>${event.country || event.country_code || "Country"} · reported at country level — exact location not reported, dot placed at a country display anchor. Click for the event.</small></div>`;
   }
-  return `<div style="background:#07111f;color:white;padding:10px 14px;border-radius:8px;font-family:Arial;max-width:280px;"><strong>${event.title}</strong><br/><small>${event.country || "Global"} · Importance ${event.importance}/10</small></div>`;
+  const severity = pointSeverity(event);
+  const importance = pointImportance(event);
+  return `<div style="background:#07111f;color:white;padding:10px 14px;border-radius:8px;font-family:Arial;max-width:280px;"><strong>${event.title}</strong><br/><small>${event.country || "Global"} · Severity ${severity === null ? "not assessed" : `${severity}/10`} · Importance ${importance}/10</small></div>`;
 }

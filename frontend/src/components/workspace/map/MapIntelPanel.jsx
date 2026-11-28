@@ -33,10 +33,12 @@ export default function MapIntelPanel({
   onRetryDetail,
   onBackFromEvent,
   onOpenInvestigation,
+  onOpenRelated,
   // Selected cluster
   selectedCluster,
   onCloseCluster,
   onOpenClusterEvent,
+  onZoomCluster,
   // Selected country (map-local selection)
   selectedCountry,
   countryEvents,
@@ -78,6 +80,54 @@ export default function MapIntelPanel({
     [selectedCountry?.code, days]
   );
 
+  // Related intelligence for the selected event, from data already on
+  // screen: other events in the same country within the current
+  // filtered view (backend `relationships` render separately below).
+  const selectedCountryCode = selected?.country_code || detailEvent?.country_code;
+  const relatedInCountry = selected
+    ? visibleItems
+        .filter((event) => event.id !== selected.id && event.country_code && event.country_code === selectedCountryCode)
+        .sort((a, b) => (b.priority_score ?? 0) - (a.priority_score ?? 0))
+        .slice(0, 4)
+    : [];
+
+  // Country-state derivations from the actual in-view events.
+  const countryHighSeverity = countryEvents.filter((event) => (event.severity ?? 0) >= 6.5).length;
+  const countryCategories = (() => {
+    const counts = new Map();
+    for (const event of countryEvents) {
+      const key = event.category || "unclassified";
+      counts.set(key, (counts.get(key) || 0) + 1);
+    }
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4);
+  })();
+  const countryLocated = countryEvents.filter(
+    (event) => event.latitude != null && event.longitude != null
+  ).length;
+
+  // Cluster-state derivations: categories + severity distribution of
+  // the member events (computed from the members, never assumed).
+  const clusterMembers = selectedCluster?.events || [];
+  const clusterCategories = (() => {
+    const counts = new Map();
+    for (const event of clusterMembers) {
+      const key = event.category || "unclassified";
+      counts.set(key, (counts.get(key) || 0) + 1);
+    }
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4);
+  })();
+  const clusterSeverityBands = (() => {
+    const bands = { critical: 0, high: 0, moderate: 0, low: 0 };
+    for (const event of clusterMembers) {
+      const severity = event.severity ?? 0;
+      if (severity >= 8.5) bands.critical += 1;
+      else if (severity >= 6.5) bands.high += 1;
+      else if (severity >= 4.5) bands.moderate += 1;
+      else bands.low += 1;
+    }
+    return bands;
+  })();
+
   if (mode !== "events") return null;
 
   return (
@@ -95,14 +145,18 @@ export default function MapIntelPanel({
             <div><dt>Location</dt><dd>{detailEvent?.location_text || selected.location_text || selected.country || "Not specified"}</dd></div>
             <div><dt>Location precision</dt><dd>{selected.is_country_level ? "country (dot is a display anchor, not the incident site)" : detailEvent?.location_precision || selected.location_precision || "reported"}</dd></div>
             <div><dt>Coordinates</dt><dd>{selected.is_country_level ? "Not reported" : `${formatNumber(selected.latitude, 3)}°, ${formatNumber(selected.longitude, 3)}°`}</dd></div>
-            <div><dt>Severity</dt><dd>{formatNumber(detailEvent?.severity ?? selected.severity, 1)} / 10</dd></div>
-            <div><dt>Importance</dt><dd>{formatNumber(detailEvent?.priority_score ?? selected.priority_score ?? selected.importance_score, 1)}</dd></div>
-            <div><dt>Confidence</dt><dd>{detailEvent?.confidence_score != null ? `${formatNumber(detailEvent.confidence_score, detailEvent.confidence_score <= 1 ? 2 : 0)}` : "—"}{detailEvent?.confidence_explanation ? ` — ${detailEvent.confidence_explanation}` : ""}</dd></div>
-            <div><dt>Occurred / first reported</dt><dd>{formatDateTime(selected.first_seen_at || selected.occurred_at)}</dd></div>
+            <div><dt>Severity</dt><dd>{(detailEvent?.severity ?? selected.severity) != null ? `${formatNumber(detailEvent?.severity ?? selected.severity, 1)} / 10` : "not assessed"}</dd></div>
+            <div><dt>Importance</dt><dd>{(detailEvent?.importance ?? selected.importance) != null ? `${formatNumber(detailEvent?.importance ?? selected.importance, 1)} / 10` : "not scored"}</dd></div>
+            <div><dt>Priority (ranking)</dt><dd>{(detailEvent?.priority_score ?? selected.priority_score) != null ? formatNumber(detailEvent?.priority_score ?? selected.priority_score, 1) : "—"}</dd></div>
+            <div><dt>Confidence</dt><dd>{(detailEvent?.confidence ?? selected.confidence) != null ? formatNumber(detailEvent?.confidence ?? selected.confidence, 2) : "—"}{detailEvent?.confidence_explanation ? ` — ${detailEvent.confidence_explanation}` : ""}</dd></div>
+            <div><dt>Occurred</dt><dd>{formatDateTime(detailEvent?.occurred_at || selected.occurred_at)}</dd></div>
+            <div><dt>First observed</dt><dd>{formatDateTime(detailEvent?.first_seen_at || selected.first_seen_at)}</dd></div>
             <div><dt>Last update</dt><dd>{formatDateTime(detailEvent?.updated_at || selected.updated_at || selected.last_seen_at)}</dd></div>
             <div><dt>Reporting</dt><dd>{formatCount(detailEvent?.sources?.length ?? 0, "article")} · {formatCount(detailEvent?.independent_source_count ?? 0, "independent source")} · {formatCount(detailEvent?.syndicated_source_count ?? 0, "syndicated copy", "syndicated copies")}</dd></div>
           </dl>
-          {detailLoading && <Loading label="Loading event intelligence…" />}
+          {/* Until detail for THIS event arrives, show loading - never
+              the previous event's summary under a new title. */}
+          {(detailLoading || !detailEvent) && !detailError && <Loading label="Loading event intelligence…" />}
           {detailError && <ErrorState error={detailError} onRetry={onRetryDetail} title="Event detail unavailable" />}
           {detailEvent?.summary && <p className="ws-small">{detailEvent.summary}</p>}
           {detailEvent?.ai_assessment && (
@@ -140,6 +194,38 @@ export default function MapIntelPanel({
               <p className="ws-muted ws-small">Independent reporting is counted separately from syndicated copies; duplicates never count as verification.</p>
             </>
           )}
+          {(detailEvent?.relationships || []).length > 0 && (
+            <>
+              <h3 className="ws-panel-subtitle">Related events</h3>
+              <ul className="ws-compact-list">
+                {detailEvent.relationships.slice(0, 5).map((rel) => (
+                  <li key={rel.event_id}>
+                    <button type="button" className="ws-link" onClick={() => onOpenRelated?.(rel.event_id)}>
+                      {rel.title}
+                    </button>
+                    <span className="ws-muted">
+                      {(rel.relationship || "related").replace(/_/g, " ")} · sev {formatNumber(rel.severity, 1)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {relatedInCountry.length > 0 && (
+            <>
+              <h3 className="ws-panel-subtitle">Other events in {selected.country || selectedCountryCode} (this view)</h3>
+              <ul className="ws-compact-list">
+                {relatedInCountry.map((event) => (
+                  <li key={event.id}>
+                    <button type="button" className="ws-link" onClick={() => onSelectPoint?.(event)}>
+                      {event.title}
+                    </button>
+                    <span className="ws-muted">sev {formatNumber(event.severity, 1)}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
           <button
             type="button"
             className="ws-button ws-button-primary"
@@ -157,6 +243,15 @@ export default function MapIntelPanel({
             together; the marker sits at the average of their reported locations, which is
             not itself an event location.
           </p>
+          <dl className="ws-definition-list">
+            <div><dt>Severity mix</dt><dd>{clusterSeverityBands.critical} critical · {clusterSeverityBands.high} high · {clusterSeverityBands.moderate} moderate · {clusterSeverityBands.low} low</dd></div>
+            {clusterCategories.length > 0 && (
+              <div><dt>Categories</dt><dd>{clusterCategories.map(([name, count]) => `${name.replace(/_/g, " ")} (${count})`).join(" · ")}</dd></div>
+            )}
+          </dl>
+          <button type="button" className="ws-button" onClick={() => onZoomCluster?.(selectedCluster)}>
+            Zoom to cluster
+          </button>
           <ul className="ws-compact-list">
             {(selectedCluster.events || []).map((event) => (
               <li key={event.id}>
@@ -180,6 +275,11 @@ export default function MapIntelPanel({
           </button>
           <dl className="ws-definition-list">
             <div><dt>Events in view</dt><dd>{formatNumber(countryEvents.length)} in the current filtered window</dd></div>
+            <div><dt>High severity (≥ 6.5)</dt><dd>{formatNumber(countryHighSeverity)} in view</dd></div>
+            <div><dt>Located precisely</dt><dd>{formatNumber(countryLocated)} of {formatNumber(countryEvents.length)} have reported coordinates; the rest are country-level</dd></div>
+            {countryCategories.length > 0 && (
+              <div><dt>Main categories</dt><dd>{countryCategories.map(([name, count]) => `${name.replace(/_/g, " ")} (${count})`).join(" · ")}</dd></div>
+            )}
             {shadingRow?.max_severity != null && (
               <div><dt>Highest severity</dt><dd>{formatNumber(shadingRow.max_severity, 1)} / 10</dd></div>
             )}
@@ -228,6 +328,7 @@ export default function MapIntelPanel({
           <Panel title="Global situation" eyebrow="CURRENT FILTERED VIEW">
             <dl className="ws-definition-list">
               <div><dt>Events</dt><dd>{formatNumber(visibleItems.length)} in window · {formatNumber(plottableCount)} pins · {formatNumber(countryPointsCount)} country dots</dd></div>
+              <div><dt>With usable locations</dt><dd>{formatNumber(plottableCount + countryPointsCount)} of {formatNumber(visibleItems.length)} (pins at reported coordinates, country dots at display anchors)</dd></div>
               <div><dt>High severity (≥ 6.5)</dt><dd>{formatNumber(visibleItems.filter((event) => (event.severity ?? 0) >= 6.5).length)}</dd></div>
               <div><dt>Active countries</dt><dd>{formatNumber(topCountries.length)}</dd></div>
               <div><dt>Unlocated</dt><dd>{formatNumber(unknownLocationCount)} reported without a usable location (lists only, never plotted)</dd></div>

@@ -106,6 +106,37 @@ stays in the `workspaceNav` reducer):
   layer fed the same filtered events at equal weight: brightness is
   reporting density, never severity — the legend says so.
 
+## Refinement pass (post-PR #30)
+
+- **Navigation correctness**: the rail's `countries` destination now
+  has an explicit screen (it previously fell through to the overview
+  default); Overview renders only its summary — the second MapView
+  that made it a competing map dashboard is gone; weather mode
+  toggling stays inside the map workspace (`setMode`/`weather` land
+  on `map`). Regression tests cover every rail destination.
+- **Marker semantics** (`components/globe/mapPoints.jsx`): severity
+  (colour), importance (size), priority score (ranking) and
+  confidence (numeric) are normalized in one place and never
+  substituted for one another. Missing importance deliberately means
+  the baseline marker size; missing severity renders neutral grey.
+  Country shading now reflects worst severity, rings mark
+  importance ≥ 7 with severity-coloured rings.
+- **Map size**: intelligence panel is 288–316px, the events drawer
+  starts collapsed, the filter bar is a single compact row, and the
+  workspace chrome (slim header row, timeline, gaps, page padding)
+  is minimized so the canvas takes the remaining viewport.
+- **Intelligence panel audit**: stale detail can no longer render
+  under a new selection (detail is only trusted when its id matches);
+  confidence reads the canonical `confidence` field; occurred /
+  first-observed / last-update are separate rows; backend
+  `relationships` render as related events; country and cluster
+  states derive their statistics from the actual member/in-view
+  events; the panel header names the current context (Global /
+  Event / Country / Cluster) with a detail Refresh action.
+- **Mobile sheet**: the bottom sheet explicitly overrides the tablet
+  overlay's `top: 0` (`top: auto`, full width, 72dvh max, safe-area
+  padding).
+
 ## Honesty boundaries (unchanged)
 
 No fabricated coordinates or statistics; country dots disclosed as
