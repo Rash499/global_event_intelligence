@@ -104,14 +104,17 @@ test("mobile: selecting an event opens a bottom sheet, not a top panel", async (
 
   const sheet = page.locator(".ws-map-aside.is-sheet");
   await expect(sheet).toBeVisible();
-  const box = await sheet.boundingBox();
-  expect(box).not.toBeNull();
-  const diag = await sheet.evaluate((el) => {
+  // getBoundingClientRect (true viewport coordinates for a fixed
+  // element), not boundingBox(): Playwright's own click scrolls the
+  // document, which offsets boundingBox for fixed elements.
+  const rect = await sheet.evaluate((el) => {
+    const r = el.getBoundingClientRect();
     const cs = getComputedStyle(el);
-    return { position: cs.position, top: cs.top, bottom: cs.bottom, maxHeight: cs.maxHeight, width: cs.width };
+    return { top: r.top, bottom: r.bottom, height: r.height, position: cs.position };
   });
+  expect(rect.position, `sheet rect=${JSON.stringify(rect)}`).toBe("fixed");
   // Bottom sheet: anchored to the bottom of the viewport, not the top.
-  expect(Math.abs(box.y + box.height - 844), `sheet box=${JSON.stringify(box)} computed=${JSON.stringify(diag)}`).toBeLessThan(24);
-  expect(box.y).toBeGreaterThan(200);
-  expect(box.height).toBeLessThan(844 * 0.75);
+  expect(Math.abs(rect.bottom - 844), `sheet rect=${JSON.stringify(rect)}`).toBeLessThan(24);
+  expect(rect.top).toBeGreaterThan(200);
+  expect(rect.height).toBeLessThan(844 * 0.75);
 });
