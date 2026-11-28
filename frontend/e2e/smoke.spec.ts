@@ -67,6 +67,97 @@ test("countries navigation opens the countries page (not overview)", async ({ pa
   await expect(page.getByRole("heading", { name: "Country indicators" })).toBeVisible();
 });
 
+test("country intelligence: clicking a country renders its detail; switching works", async ({ page, request }) => {
+  await loginAndOpen(page, request);
+  const navigation = page.getByRole("navigation", { name: "Workspace" });
+  await navigation.getByRole("button", { name: /Countries/ }).click();
+  await expect(page.getByRole("heading", { name: "Country indicators" })).toBeVisible();
+
+  // Seeded demo data includes Japan. This click used to blank the app.
+  await page.getByRole("button", { name: /Japan/ }).click();
+  await expect(page.getByRole("heading", { name: "Japan" })).toBeVisible();
+  await expect(page.getByText("Severity distribution")).toBeVisible();
+
+  // Switching countries replaces the detail - no blank, no stale Japan.
+  await page.getByRole("button", { name: /United Kingdom/ }).click();
+  await expect(page.getByRole("heading", { name: "United Kingdom" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Japan" })).toHaveCount(0);
+});
+
+test("geoint workspace scrolls when content exceeds the viewport", async ({ page, request }) => {
+  await page.setViewportSize({ width: 1366, height: 560 });
+  await loginAndOpen(page, request);
+
+  const view = page.locator(".ws-map-view");
+  await expect(page.locator(".ws-map-canvas")).toBeVisible();
+  const drawerHead = page.getByRole("button", { name: /Events in this view/ });
+  await expect(drawerHead).toBeVisible();
+
+  // Scroll the workspace fully down: the timeline and the events
+  // drawer below the map must end up reachable inside the viewport
+  // (they used to be clipped behind overflow: hidden ancestors).
+  await view.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  const box = await drawerHead.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return { top: r.top, bottom: r.bottom };
+  });
+  expect(box.bottom).toBeLessThanOrEqual(560 + 1);
+  expect(box.top).toBeGreaterThanOrEqual(52); // never behind the shell header
+
+  // The intelligence panel keeps its own independent scroll.
+  const aside = page.locator(".ws-map-aside");
+  if ((await aside.count()) > 0) {
+    const panelScrollable = await aside.evaluate(
+      (el) => getComputedStyle(el).overflowY === "auto" || getComputedStyle(el).overflowY === "scroll"
+    );
+    expect(panelScrollable).toBeTruthy();
+  }
+});
+
+test("mobile: intelligence panel starts collapsed so the map is visible first", async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await loginAndOpen(page, request);
+
+  await expect(page.locator(".ws-map-canvas")).toBeVisible();
+  // Nothing selected yet: no panel over the map, just the reopen button.
+  await expect(page.locator(".ws-map-aside")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Intelligence", exact: true })).toBeVisible();
+});
+
+test("responsive sweep: no horizontal overflow and the map stays usable", async ({ page, request }) => {
+  const viewports = [
+    { width: 1920, height: 1080 },
+    { width: 1600, height: 900 },
+    { width: 1440, height: 900 },
+    { width: 1366, height: 768 },
+    { width: 1024, height: 768 },
+    { width: 768, height: 1024 },
+    { width: 430, height: 932 },
+    { width: 390, height: 844 },
+    { width: 375, height: 812 },
+  ];
+  await loginAndOpen(page, request);
+  for (const size of viewports) {
+    await page.setViewportSize(size);
+    const canvas = page.locator(".ws-map-canvas");
+    await expect(canvas, `canvas visible at ${size.width}x${size.height}`).toBeVisible();
+    const overflow = await page.evaluate(() => ({
+      body: document.body.scrollWidth - window.innerWidth,
+      view: (() => {
+        const el = document.querySelector(".ws-map-view");
+        return el ? el.scrollWidth - el.clientWidth : 0;
+      })(),
+    }));
+    expect(overflow.body, `body overflow at ${size.width}x${size.height}`).toBeLessThanOrEqual(1);
+    expect(overflow.view, `workspace overflow at ${size.width}x${size.height}`).toBeLessThanOrEqual(1);
+    const box = await canvas.boundingBox();
+    expect(box.width, `map width at ${size.width}x${size.height}`).toBeGreaterThan(size.width * 0.4);
+    expect(box.height, `map height at ${size.width}x${size.height}`).toBeGreaterThan(240);
+  }
+});
+
 test("map dominates the workspace and expands when the panel collapses", async ({ page, request }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await loginAndOpen(page, request);

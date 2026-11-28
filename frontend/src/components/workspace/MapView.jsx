@@ -17,7 +17,12 @@ import {
   layerFreshness,
 } from "../globe/mapLayers.jsx";
 import { clusterMapPoints } from "../globe/mapClustering.jsx";
-import { normalizeMapPoint } from "../globe/mapPoints.jsx";
+import {
+  normalizeMapPoint,
+  pointImportanceScore,
+  pointPriorityScore,
+  pointSeverity,
+} from "../globe/mapPoints.jsx";
 import { ErrorState, UpdatedAt } from "./primitives.jsx";
 
 const PRECISION_MODES = [
@@ -77,8 +82,12 @@ export default function MapView({
   const [heatmap, setHeatmap] = useState(false);
   const [showLegend, setShowLegend] = useState(true);
   // Contextual intelligence panel: collapsible; the map expands when
-  // it is closed, and any selection reopens it.
-  const [panelOpen, setPanelOpen] = useState(true);
+  // it is closed, and any selection reopens it. On smaller screens
+  // (tablet portrait and phones) it starts COLLAPSED so the map is
+  // the first thing visible; a selection opens it as a bottom sheet.
+  const [panelOpen, setPanelOpen] = useState(
+    () => typeof window === "undefined" || window.innerWidth >= 1024
+  );
   // Advanced filters (client-side over the fetched rows, so markers,
   // list, clusters, heatmap and statistics always agree).
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -180,9 +189,15 @@ export default function MapView({
     // Advanced filters apply to the same fetched rows the markers use.
     if (minImportance !== "") {
       const floor = Number(minImportance);
-      rows = rows.filter(
-        (event) => (event.priority_score ?? event.importance_score ?? event.importance ?? 0) >= floor
-      );
+      // Canonical importance only. This filter previously read
+      // priority_score first, so "minimum importance" actually
+      // filtered by operational priority. An event with no importance
+      // score cannot be shown to meet the floor, so it is excluded -
+      // deliberately, never by borrowing priority or severity.
+      rows = rows.filter((event) => {
+        const importance = pointImportanceScore(event);
+        return importance !== null && importance >= floor;
+      });
     }
     if (minConfidence !== "") {
       const floor = Number(minConfidence);
@@ -753,7 +768,7 @@ export default function MapView({
           )}
           {showLegend && mode === "events" && (
             <div className="ws-map-legend" aria-label="Marker legend">
-              <strong>Colour = severity</strong> <span className="ws-legend-dot" style={{ background: "#ff5d7a" }} /> Critical <span className="ws-legend-dot" style={{ background: "#ff9f43" }} /> High <span className="ws-legend-dot" style={{ background: "#ffd166" }} /> Moderate <span className="ws-legend-dot" style={{ background: "#36b8ff" }} /> Low <span className="ws-legend-dot" style={{ background: "#7d93a8" }} /> Minimal · <span className="ws-legend-sky" /> country-level (display anchor) · <span className="ws-legend-ring" /> ring = importance ≥ 7 · <strong>Size = importance</strong> (unscored events use the baseline size)
+              <strong>Colour = severity</strong> <span className="ws-legend-dot" style={{ background: "#ff5d7a" }} /> Critical <span className="ws-legend-dot" style={{ background: "#ff9f43" }} /> High <span className="ws-legend-dot" style={{ background: "#ffd166" }} /> Moderate <span className="ws-legend-dot" style={{ background: "#36b8ff" }} /> Low <span className="ws-legend-dot" style={{ background: "#7d93a8" }} /> Minimal <span className="ws-legend-dot" style={{ background: "#4b5f73" }} /> Unassessed (no severity reported — not low) · <span className="ws-legend-sky" /> country-level (display anchor) · <span className="ws-legend-ring" /> ring = importance ≥ 7 · <strong>Size = importance</strong> (unscored events use the baseline size)
               {heatmap && <div className="ws-legend-note">Heatmap brightness = number of located events (reporting density), not severity.</div>}
             </div>
           )}
@@ -838,7 +853,7 @@ export default function MapView({
                         {event.title}
                       </button>
                       <span className="ws-muted ws-small">
-                        {(event.category || "unclassified").replace(/_/g, " ")} · {event.country || event.location_text || "location not specified"} · sev {formatNumber(event.severity, 1)} · imp {formatNumber(event.priority_score ?? event.importance_score ?? event.importance, 1)} · {formatDateTime(event.first_seen_at || event.occurred_at)}
+                        {(event.category || "unclassified").replace(/_/g, " ")} · {event.country || event.location_text || "location not specified"} · sev {formatNumber(pointSeverity(event), 1)} · imp {formatNumber(pointImportanceScore(event), 1)} · pri {formatNumber(pointPriorityScore(event), 1)} · {formatDateTime(event.occurred_at)}
                       </span>
                     </li>
                   ))}
@@ -855,7 +870,7 @@ export default function MapView({
         </div>
 
 {panelOpen && (
-        <aside className={selected ? "ws-map-aside is-sheet" : "ws-map-aside"}>
+        <aside className={selected || selectedCluster || selectedCountryLocal ? "ws-map-aside is-sheet" : "ws-map-aside"}>
           <div className="ws-intel-head">
             <strong>
               Intelligence ·{" "}

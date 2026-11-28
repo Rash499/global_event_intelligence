@@ -203,8 +203,60 @@ describe("MapIntelPanel", () => {
     };
     render(<MapIntelPanel {...baseProps} selectedCluster={cluster} onZoomCluster={onZoomCluster} />);
     expect(screen.getByText("Clustered events")).toBeInTheDocument();
-    expect(screen.getByText(/1 critical · 0 high · 1 moderate · 1 low/)).toBeInTheDocument();
+    expect(screen.getByText(/1 critical · 0 high · 1 moderate · 0 low · 1 minimal · 0 unassessed/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Zoom to cluster" }));
     expect(onZoomCluster).toHaveBeenCalledWith(cluster);
+  });
+
+  it("cluster state counts missing severity as unassessed, never as low", () => {
+    const cluster = {
+      id: "map-cluster-y",
+      is_cluster: true,
+      cluster_count: 3,
+      latitude: 10,
+      longitude: 20,
+      events: [
+        { id: 1, title: "A", category: "protest_unrest", severity: 9 },
+        { id: 2, title: "B", category: "protest_unrest", severity: null },
+        { id: 3, title: "C", category: "armed_conflict" },
+      ],
+    };
+    render(<MapIntelPanel {...baseProps} selectedCluster={cluster} />);
+    expect(screen.getByText(/1 critical · 0 high · 0 moderate · 0 low · 0 minimal · 2 unassessed/)).toBeInTheDocument();
+  });
+
+  it("event state does not claim zero sources while the detail is loading", () => {
+    render(
+      <MapIntelPanel
+        {...baseProps}
+        selected={{ id: 5, title: "Loading event", severity: 5, importance: 5 }}
+        detailEvent={null}
+        detailLoading
+      />
+    );
+    expect(screen.getByText(/Loading event intelligence/)).toBeInTheDocument();
+    expect(screen.queryByText(/0 articles/)).not.toBeInTheDocument();
+  });
+
+  it("distinguishes a confirmed empty source list from a missing one", () => {
+    const { rerender } = render(
+      <MapIntelPanel
+        {...baseProps}
+        selected={{ id: 5, title: "Event", severity: 5, importance: 5 }}
+        detailEvent={{ id: 5, title: "Event", severity: 5, importance: 5, sources: [] }}
+        detailLoading={false}
+      />
+    );
+    expect(screen.getByText(/No source articles are recorded/)).toBeInTheDocument();
+
+    rerender(
+      <MapIntelPanel
+        {...baseProps}
+        selected={{ id: 5, title: "Event", severity: 5, importance: 5 }}
+        detailEvent={{ id: 5, title: "Event", severity: 5, importance: 5 }}
+        detailLoading={false}
+      />
+    );
+    expect(screen.getByText(/source list was not included/)).toBeInTheDocument();
   });
 });

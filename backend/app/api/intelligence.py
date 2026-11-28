@@ -558,6 +558,37 @@ def country_risk(
         reverse=True,
     )[:8]
 
+    # Severity distribution over every stored event in the window.
+    # recent_events (below) is capped at 20 rows, so it cannot support
+    # an honest distribution. Events without a valid severity count as
+    # unassessed - never folded into the lowest band, which would read
+    # as "known to be mild" when nothing is actually known.
+    severity_distribution = {
+        "critical": 0,
+        "high": 0,
+        "moderate": 0,
+        "low": 0,
+        "minimal": 0,
+        "unassessed": 0,
+    }
+    for row in rows:
+        try:
+            severity = float(row.get("severity"))
+        except (TypeError, ValueError):
+            severity = None
+        if severity is None or severity < 0:
+            severity_distribution["unassessed"] += 1
+        elif severity >= 8.5:
+            severity_distribution["critical"] += 1
+        elif severity >= 6.5:
+            severity_distribution["high"] += 1
+        elif severity >= 4.5:
+            severity_distribution["moderate"] += 1
+        elif severity >= 2.5:
+            severity_distribution["low"] += 1
+        else:
+            severity_distribution["minimal"] += 1
+
     dimensions = []
     for name, categories in COUNTRY_DIMENSIONS.items():
         subset = [row for row in rows if row["category"] in categories]
@@ -612,6 +643,7 @@ def country_risk(
         "publishers": publisher_count,
         "coverage": {"level": coverage_level, "note": coverage_note},
         "risk_score": country_score,
+        "severity_distribution": severity_distribution,
         "dimensions": dimensions,
         "movement": movement,
         "timeline": {"window_days": 7, "days": timeline_days},

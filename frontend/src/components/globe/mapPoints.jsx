@@ -37,6 +37,13 @@ export const pointImportance = (event) => pointImportanceScore(event) ?? 0;
 export const pointConfidence = (event) => finiteOrNull(event?.confidence);
 
 /**
+ * Priority score (0-10) or null. Priority is an operational ranking
+ * signal only - it is never an importance value, and sorting by it
+ * must never fall back to importance (or vice versa).
+ */
+export const pointPriorityScore = (event) => finiteOrNull(event?.priority_score);
+
+/**
  * Normalize one API map row for the marker pipeline. Original values
  * are preserved; the four score fields are coerced to numbers-or-null
  * in exactly one place so every surface (globe, flat map, rings,

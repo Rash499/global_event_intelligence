@@ -7,6 +7,7 @@ import NavigationRail from "./components/shell/NavigationRail.jsx";
 import WorkspaceHeader from "./components/shell/WorkspaceHeader.jsx";
 import Footer from "./components/Footer";
 import PageTransition from "./components/ui/PageTransition";
+import ViewErrorBoundary from "./components/ui/ViewErrorBoundary";
 import CommandPalette from "./components/workspace/CommandPalette";
 import { ViewFallback } from "./components/ui/Skeleton";
 import OverviewView from "./components/workspace/OverviewView";
@@ -253,7 +254,11 @@ function IntelligenceWorkspace({ user, onLogout }) {
         />
         <div className="app-main">
           <PageTransition viewKey={screen}>
-            <Suspense fallback={<ViewFallback />}>{content}</Suspense>
+            <Suspense fallback={<ViewFallback />}>
+              {/* A render failure in one view must degrade to an
+                  explained error in that view, never a blank app. */}
+              <ViewErrorBoundary key={screen}>{content}</ViewErrorBoundary>
+            </Suspense>
           </PageTransition>
           {!isMapWorkspace && <Footer />}
         </div>

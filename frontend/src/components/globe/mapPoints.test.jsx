@@ -5,6 +5,7 @@ import {
   pointConfidence,
   pointImportance,
   pointImportanceScore,
+  pointPriorityScore,
   pointSeverity,
 } from "./mapPoints.jsx";
 
@@ -20,7 +21,14 @@ describe("mapPoints field separation", () => {
     expect(pointSeverity(point)).toBe(9.2);
     expect(pointImportanceScore(point)).toBe(3.1);
     expect(point.priority_score).toBe(7.7);
+    expect(pointPriorityScore(point)).toBe(7.7);
     expect(pointConfidence(point)).toBe(0.42);
+  });
+
+  it("priority is never borrowed from importance (or vice versa)", () => {
+    const point = normalizeMapPoint({ id: 6, importance: 9.9, priority_score: null });
+    expect(pointPriorityScore(point)).toBeNull();
+    expect(pointImportanceScore(point)).toBe(9.9);
   });
 
   it("never borrows severity as importance (the old MapView bug)", () => {
