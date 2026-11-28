@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 const globeProps = vi.fn();
 
 vi.mock("../../services/api.jsx", () => ({
+  getSpatialConvergence: vi.fn(async () => ({ items: [] })),
+  getEvent: vi.fn(async (id) => ({ id, title: "Detail", sources: [], timeline: [] })),
   getMapEvents: vi.fn(async (params) => {
     if (params.major_only) {
       return {
@@ -65,6 +67,12 @@ vi.mock("../globe/FlatMap.jsx", () => ({
 }));
 
 const { default: MapView } = await import("./MapView.jsx");
+
+// The same event title is rendered by the context panel, the unpinned
+// list and the events-in-view list (one shared filter state), so tests
+// assert that it is visible somewhere rather than exactly once.
+const floodTitleVisible = () =>
+  screen.getAllByText(/Flooding displaces thousands/).length > 0;
 const { getMapEvents } = await import("../../services/api.jsx");
 
 describe("MapView", () => {
@@ -74,7 +82,7 @@ describe("MapView", () => {
     // The default scope is "all": collected events reach the map without
     // the major-events detour (no fallback notice is shown).
     await waitFor(() =>
-      expect(screen.getByText(/Flooding displaces thousands/)).toBeInTheDocument()
+      expect(floodTitleVisible()).toBe(true)
     );
     expect(screen.queryByText(/showing all events in that window instead/i)).not.toBeInTheDocument();
 
@@ -98,13 +106,13 @@ describe("MapView", () => {
     expect(lastProps.polygonEvents).toHaveLength(2);
     expect(lastProps.polygonEvents[0].country_code).toBe("LK");
 
-    expect(screen.getByText(/Flooding displaces thousands/)).toBeInTheDocument();
+    expect(floodTitleVisible()).toBe(true);
   });
 
   it("falls back to all events when the user picks Major and none exist", async () => {
     render(<MapView mode="events" />);
     await waitFor(() =>
-      expect(screen.getByText(/Flooding displaces thousands/)).toBeInTheDocument()
+      expect(floodTitleVisible()).toBe(true)
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Major events" }));
@@ -119,7 +127,7 @@ describe("MapView", () => {
     getMapEvents.mockClear();
     render(<MapView mode="events" />);
     await waitFor(() =>
-      expect(screen.getByText(/Flooding displaces thousands/)).toBeInTheDocument()
+      expect(floodTitleVisible()).toBe(true)
     );
 
     // All seven registry layers are offered, plus the clustering toggle.
@@ -148,7 +156,7 @@ describe("MapView", () => {
   it("switches between globe and flat map surfaces with the same data", async () => {
     render(<MapView mode="events" />);
     await waitFor(() =>
-      expect(screen.getByText(/Flooding displaces thousands/)).toBeInTheDocument()
+      expect(floodTitleVisible()).toBe(true)
     );
     expect(screen.getByTestId("globe")).toBeInTheDocument();
 
@@ -166,7 +174,7 @@ describe("MapView", () => {
   it("time replay hides events that had not occurred yet at the replay point", async () => {
     render(<MapView mode="events" />);
     await waitFor(() =>
-      expect(screen.getByText(/Flooding displaces thousands/)).toBeInTheDocument()
+      expect(floodTitleVisible()).toBe(true)
     );
     // Both fixture events occurred "now"; replaying to the start of the
     // 7-day window must hide both pins and the aggregate, and say so.
@@ -184,6 +192,56 @@ describe("MapView", () => {
       const props = globeProps.mock.calls.at(-1)[0];
       expect(props.events).toHaveLength(2);
     });
+  });
+
+  it("selecting an event in the list opens its intelligence panel on the map", async () => {
+    const onSelectEvent = vi.fn();
+    render(<MapView mode="events" onSelectEvent={onSelectEvent} />);
+    await waitFor(() => expect(floodTitleVisible()).toBe(true));
+
+    // Unselected: the context panel shows the global situation.
+    expect(screen.getByText("Global situation")).toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByRole("button", { name: /Magnitude 7.2 earthquake/ })[0]);
+
+    // The right panel becomes the event intelligence panel; the user
+    // stays on the map (no navigation yet).
+    await waitFor(() =>
+      expect(screen.getByText("SELECTED EVENT")).toBeInTheDocument()
+    );
+    expect(screen.queryByText("Global situation")).not.toBeInTheDocument();
+    expect(onSelectEvent).not.toHaveBeenCalled();
+
+    // The full investigation is one explicit click away.
+    fireEvent.click(screen.getByRole("button", { name: /Open full investigation/ }));
+    expect(onSelectEvent).toHaveBeenCalledTimes(1);
+    expect(onSelectEvent.mock.calls[0][0].id).toBe(8);
+  });
+
+  it("heatmap toggle switches the globe into density mode with the same events", async () => {
+    render(<MapView mode="events" />);
+    await waitFor(() => expect(floodTitleVisible()).toBe(true));
+    expect(globeProps.mock.calls.at(-1)[0].heatmap).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: /Heatmap/ }));
+    await waitFor(() => expect(globeProps.mock.calls.at(-1)[0].heatmap).toBe(true));
+    // Same filtered events feed the density layer (counts, not severity).
+    expect(globeProps.mock.calls.at(-1)[0].events).toHaveLength(2);
+  });
+
+  it("play advances the replay and pause stops it", async () => {
+    render(<MapView mode="events" />);
+    await waitFor(() => expect(floodTitleVisible()).toBe(true));
+
+    fireEvent.click(screen.getByRole("button", { name: /Play/ }));
+    expect(screen.getByRole("button", { name: /Pause/ })).toHaveAttribute("aria-pressed", "true");
+    // Playback moves the replay cursor into the window.
+    await waitFor(() =>
+      expect(screen.getByText(/Showing events up to/)).toBeInTheDocument()
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Pause/ }));
+    expect(screen.getByRole("button", { name: /Play/ })).toBeInTheDocument();
   });
 
   it("draws one country dot per country-level event, spread around the anchor", async () => {

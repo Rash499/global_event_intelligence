@@ -223,7 +223,7 @@ function IntelligenceWorkspace({ user, onLogout }) {
   const selectedEvent = nav.selectedEvent;
 
   const chrome = (content) => (
-    <>
+    <div className="app-shell">
       <Navbar
         activeView={activeView}
         onNavigate={navigate}
@@ -236,11 +236,13 @@ function IntelligenceWorkspace({ user, onLogout }) {
         user={user}
         onLogout={onLogout}
       />
-      <PageTransition viewKey={screen}>
-        <Suspense fallback={<ViewFallback />}>{content}</Suspense>
-      </PageTransition>
-      <Footer />
-    </>
+      <div className="app-shell-main">
+        <PageTransition viewKey={screen}>
+          <Suspense fallback={<ViewFallback />}>{content}</Suspense>
+        </PageTransition>
+        <Footer />
+      </div>
+    </div>
   );
 
   const body = useMemo(() => {
@@ -296,6 +298,7 @@ function IntelligenceWorkspace({ user, onLogout }) {
               onModeChange={(next) => dispatch({ type: "setMode", mode: next })}
               onSelectEvent={openEvent}
               onSelectCountry={handleCountrySelect}
+              onNavigate={navigate}
               weather={weather}
               weatherLoading={weatherLoading}
               onSelectWeather={(item) => dispatch({ type: "selectWeather", weather: item })}

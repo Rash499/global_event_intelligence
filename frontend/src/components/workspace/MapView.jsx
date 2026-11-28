@@ -1,11 +1,12 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import Globe from "../Globe.jsx";
 import FlatMap from "../globe/FlatMap.jsx";
 import WeatherModeToggle from "../weather/WeatherModeToggle.jsx";
 import useApiResource from "../../hooks/useApiResource";
-import { getMapEvents, getSpatialConvergence } from "../../services/api.jsx";
+import { getEvent, getMapEvents, getSpatialConvergence } from "../../services/api.jsx";
 import { formatCount, formatNumber, isPlottable, severityColour, severityBand } from "../../services/format.jsx";
+import { formatDateTime } from "../../services/dateFormat.jsx";
 import { formatRelativeTime } from "../../services/dateFormat.jsx";
 import {
   ALL_LAYER_IDS,
@@ -48,6 +49,7 @@ export default function MapView({
   onModeChange,
   onSelectEvent,
   onSelectCountry,
+  onNavigate,
   weather,
   weatherLoading,
   onSelectWeather,
@@ -72,6 +74,18 @@ export default function MapView({
   const [enabledLayers, setEnabledLayers] = useState(ALL_LAYER_IDS);
   const [clustering, setClustering] = useState(true);
   const [selectedCluster, setSelectedCluster] = useState(null);
+  // Map-first workspace state: the selected event lives here (not on a
+  // separate page) so the right panel becomes its intelligence panel;
+  // the full investigation is one explicit click away.
+  const [selected, setSelected] = useState(null);
+  const [focusPoint, setFocusPoint] = useState(null);
+  const [heatmap, setHeatmap] = useState(false);
+  const [showLegend, setShowLegend] = useState(true);
+  const [showFilters, setShowFilters] = useState(true);
+  const [globeResetKey, setGlobeResetKey] = useState(0);
+  const [flatResetSignal, setFlatResetSignal] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const canvasRef = useRef(null);
   // Dual map surface (worldmonitor pattern): 3D globe or flat 2D map, same
   // data and click routing either way.
   const [viewMode, setViewMode] = useState("globe");
@@ -185,6 +199,29 @@ export default function MapView({
     [visibleItems]
   );
 
+  // Regional summary for the context panel: counts and worst severity
+  // per country across the currently filtered events. Clicking a row
+  // opens that country (existing navigation), which filters the view.
+  const topCountries = useMemo(() => {
+    const byCountry = new Map();
+    for (const event of visibleItems) {
+      const code = event.country_code;
+      if (!code) continue;
+      const row = byCountry.get(code) || {
+        code,
+        name: event.country || code,
+        events: 0,
+        max_severity: null,
+      };
+      row.events += 1;
+      if (event.severity != null) {
+        row.max_severity = Math.max(row.max_severity ?? -Infinity, event.severity);
+      }
+      byCountry.set(code, row);
+    }
+    return [...byCountry.values()].sort((a, b) => b.events - a.events);
+  }, [visibleItems]);
+
   const shading = displayData?.country_shading || [];
 
   // Country aggregates (worldmonitor-style): every country-level event is
@@ -288,6 +325,14 @@ export default function MapView({
     [freshness]
   );
 
+  const selectPoint = useCallback((point) => {
+    setSelectedCluster(null);
+    setSelected(point);
+    if (point?.latitude != null && point?.longitude != null) {
+      setFocusPoint({ ...point, nonce: Date.now() });
+    }
+  }, []);
+
   const handleGlobeSelect = useCallback(
     (event) => {
       if (event?.is_cluster) {
@@ -298,11 +343,79 @@ export default function MapView({
         onSelectCountry?.({ code: event.country_code, name: event.country });
         return;
       }
-      setSelectedCluster(null);
-      onSelectEvent?.(event);
+      // Selecting a marker keeps the user on the map: the right panel
+      // becomes the event's intelligence panel and the camera centres.
+      selectPoint(event);
     },
-    [onSelectEvent, onSelectCountry]
+    [onSelectCountry, selectPoint]
   );
+
+  // Full event detail for the selection panel (existing /events/{id}).
+  const detail = useApiResource(
+    () => (selected?.id ? getEvent(selected.id) : Promise.resolve(null)),
+    [selected?.id]
+  );
+  const detailEvent = detail.data || null;
+
+  // Chronological playback: step the replay cursor through the window.
+  useEffect(() => {
+    if (!playing) return undefined;
+    const timer = window.setInterval(() => {
+      setReplayDays((current) => {
+        const next = (current ?? 0) + days / 24;
+        if (next >= days) {
+          setPlaying(false);
+          return null;
+        }
+        return next;
+      });
+    }, 650);
+    return () => window.clearInterval(timer);
+  }, [playing, days]);
+
+  const toggleFullscreen = useCallback(() => {
+    const node = canvasRef.current;
+    if (!node) return;
+    if (document.fullscreenElement) {
+      document.exitFullscreen?.();
+    } else {
+      node.requestFullscreen?.();
+    }
+  }, []);
+
+  const resetView = useCallback(() => {
+    setFocusPoint(null);
+    setGlobeResetKey((key) => key + 1);
+    setFlatResetSignal((signal) => signal + 1);
+  }, []);
+
+  const locateSelected = useCallback(() => {
+    if (selected?.latitude != null && selected?.longitude != null) {
+      setFocusPoint({ ...selected, nonce: Date.now() });
+    }
+  }, [selected]);
+
+  const clearFilters = useCallback(() => {
+    setScope("all");
+    setPrecision("all");
+    setCategory("");
+    setMinSeverity("");
+    setEnabledLayers(ALL_LAYER_IDS);
+    setDays(7);
+    setReplayDays(null);
+    setPlaying(false);
+  }, []);
+
+  const activeFilterChips = useMemo(() => {
+    const chips = [];
+    if (scope === "major") chips.push({ id: "scope", label: "Major events only", clear: () => setScope("all") });
+    if (precision !== "all") chips.push({ id: "precision", label: precision === "coordinates" ? "Mapped locations only" : "Country-level only", clear: () => setPrecision("all") });
+    if (category) chips.push({ id: "category", label: `Category: ${category}`, clear: () => setCategory("") });
+    if (minSeverity !== "") chips.push({ id: "severity", label: `Severity ≥ ${minSeverity}`, clear: () => setMinSeverity("") });
+    if (!allLayersOn) chips.push({ id: "layers", label: `${enabledLayers.length}/${MAP_LAYERS.length} layers`, clear: () => setEnabledLayers(ALL_LAYER_IDS) });
+    if (replayActive) chips.push({ id: "replay", label: "Time replay active", clear: () => { setReplayDays(null); setPlaying(false); } });
+    return chips;
+  }, [scope, precision, category, minSeverity, allLayersOn, enabledLayers.length, replayActive]);
 
   const handleCountry = useCallback(
     (country) => {
@@ -354,6 +467,42 @@ export default function MapView({
 
       {mode === "events" && (
         <Panel className="ws-filter-panel">
+          <div className="ws-filter-head">
+            <button
+              type="button"
+              className="ws-button"
+              aria-expanded={showFilters}
+              onClick={() => setShowFilters((value) => !value)}
+            >
+              {showFilters ? "Hide filters" : "Show filters"}
+            </button>
+            <span className="ws-muted ws-small" role="status">
+              {formatCount(visibleItems.length, "event")} in view · {formatNumber(plottable.length)} pins ·{" "}
+              {formatNumber(countryPoints.length)} country dots · {formatNumber(unknownLocation.length)} unlocated
+            </span>
+            {onNavigate && (
+              <button
+                type="button"
+                className="ws-button"
+                onClick={() => onNavigate("events", { category: category || "", min_severity: minSeverity === "" ? "" : Number(minSeverity) })}
+              >
+                Open in Event Explorer
+              </button>
+            )}
+            {activeFilterChips.length > 0 && (
+              <>
+                <span className="ws-chip-row" aria-label="Active filters">
+                  {activeFilterChips.map((chip) => (
+                    <button key={chip.id} type="button" className="ws-chip" onClick={chip.clear} title="Remove this filter">
+                      {chip.label} ×
+                    </button>
+                  ))}
+                </span>
+                <button type="button" className="ws-button" onClick={clearFilters}>Clear all filters</button>
+              </>
+            )}
+          </div>
+          {showFilters && (
           <Toolbar>
             <fieldset className="ws-segmented">
               <legend>Event scope</legend>
@@ -404,34 +553,9 @@ export default function MapView({
               <span>Category</span>
               <input value={category} onChange={(event) => setCategory(event.target.value)} placeholder="e.g. armed_conflict" />
             </label>
-            <label className="ws-field">
-              <span>
-                Time replay{" "}
-                {replayActive
-                  ? `— up to ${new Date(replayCutoffMs).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`
-                  : "— live"}
-              </span>
-              <input
-                type="range"
-                min="0"
-                max={days}
-                step="0.25"
-                value={replayDays ?? days}
-                aria-label="Time replay position in the selected window"
-                onChange={(event) => {
-                  const value = Number(event.target.value);
-                  setReplayDays(value >= days ? null : value);
-                  setSelectedCluster(null);
-                }}
-              />
-            </label>
-            {replayActive && (
-              <button type="button" className="ws-button" onClick={() => setReplayDays(null)}>
-                Back to live
-              </button>
-            )}
             <button type="button" className="ws-button" onClick={layer.reload}>Refresh</button>
           </Toolbar>
+          )}
         </Panel>
       )}
 
@@ -454,7 +578,8 @@ export default function MapView({
       )}
 
       <div className="ws-map-grid">
-        <div className="ws-map-canvas">
+        <div className="ws-map-main">
+        <div className="ws-map-canvas" ref={canvasRef}>
           {viewMode === "globe" ? (
             <Globe
               mode={mode}
@@ -465,6 +590,9 @@ export default function MapView({
               onSelectWeather={onSelectWeather}
               onSelectCountry={handleCountry}
               selectedCountryCode={selectedCountryCode}
+              heatmap={heatmap}
+              focusEvent={focusPoint}
+              resetSignal={globeResetKey}
             />
           ) : (
             <FlatMap
@@ -475,7 +603,30 @@ export default function MapView({
               onSelectEvent={handleGlobeSelect}
               onSelectCountry={handleCountry}
               selectedCountryCode={selectedCountryCode}
+              heatmap={heatmap}
+              focusPoint={focusPoint}
+              resetSignal={flatResetSignal}
             />
+          )}
+          <div className="ws-map-controls" role="group" aria-label="Map controls">
+            <button type="button" onClick={() => setHeatmap((value) => !value)} aria-pressed={heatmap} title="Show event density (counts of reporting, not severity)">
+              {heatmap ? "◉ Heatmap on" : "◎ Heatmap"}
+            </button>
+            <button type="button" onClick={() => setClustering((value) => !value)} aria-pressed={clustering} title="Group nearby low-importance events">
+              {clustering ? "Clustered" : "Ungrouped"}
+            </button>
+            <button type="button" onClick={() => setShowLegend((value) => !value)} aria-pressed={showLegend} title="Toggle the marker legend">
+              Legend
+            </button>
+            <button type="button" onClick={resetView} title="Return to the global view">⌂ Global view</button>
+            <button type="button" onClick={locateSelected} disabled={!selected} title="Centre the map on the selected event">◎ Selected</button>
+            <button type="button" onClick={toggleFullscreen} title="Expand the map to fill the screen">⛶ Fullscreen</button>
+          </div>
+          {showLegend && mode === "events" && (
+            <div className="ws-map-legend" aria-label="Marker legend">
+              <strong>Severity</strong> <span className="ws-legend-dot" style={{ background: "#f43f5e" }} /> Critical <span className="ws-legend-dot" style={{ background: "#f59e0b" }} /> High <span className="ws-legend-dot" style={{ background: "#eab308" }} /> Elevated <span className="ws-legend-dot" style={{ background: "#38bdf8" }} /> Moderate · <span className="ws-legend-sky" /> country-level (display anchor) · <span className="ws-legend-ring" /> importance ≥ 7 · Larger = more important
+              {heatmap && <div className="ws-legend-note">Heatmap brightness = number of located events (reporting density), not severity.</div>}
+            </div>
           )}
           {layer.loading && <div className="map-loading" role="status">Loading map layer…</div>}
           {layer.error && (
@@ -485,8 +636,161 @@ export default function MapView({
           )}
         </div>
 
-        <aside className="ws-map-aside">
-          {mode === "events" && (
+        {mode === "events" && (
+          <div className="ws-timeline-bar" aria-label="Time controls">
+            <fieldset className="ws-segmented">
+              <legend>Window</legend>
+              {[1, 7, 30].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  aria-pressed={days === preset}
+                  className={days === preset ? "is-active" : ""}
+                  onClick={() => { setDays(preset); setReplayDays(null); setPlaying(false); }}
+                >
+                  {preset === 1 ? "24h" : `${preset}d`}
+                </button>
+              ))}
+            </fieldset>
+            <button type="button" className="ws-button" onClick={() => setPlaying((value) => !value)} aria-pressed={playing}>
+              {playing ? "⏸ Pause" : "▶ Play"}
+            </button>
+            <span className="ws-muted ws-small" role="status">
+              {replayActive
+                ? `Showing events up to ${new Date(replayCutoffMs).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`
+                : `Live · last ${days} day${days === 1 ? "" : "s"}`}
+            </span>
+            <input
+              className="ws-timeline-slider"
+              type="range"
+              min="0"
+              max={days}
+              step="0.25"
+              value={replayDays ?? days}
+              aria-label="Time replay position in the selected window"
+              onChange={(event) => {
+                const value = Number(event.target.value);
+                setReplayDays(value >= days ? null : value);
+                setPlaying(false);
+                setSelectedCluster(null);
+              }}
+            />
+            {replayActive && (
+              <button type="button" className="ws-button" onClick={() => { setReplayDays(null); setPlaying(false); }}>
+                Back to live
+              </button>
+            )}
+          </div>
+        )}
+        </div>
+
+        <aside className={selected ? "ws-map-aside is-sheet" : "ws-map-aside"}>
+          {mode === "events" && selected && (
+            <Panel
+              title={selected.title || detailEvent?.title || "Selected event"}
+              eyebrow={selected.is_country_level ? "COUNTRY-LEVEL · LOCATION NOT REPORTED MORE PRECISELY" : "SELECTED EVENT"}
+            >
+              <button type="button" className="ws-button" onClick={() => { setSelected(null); setSelectedCluster(null); }}>
+                ← Back to global situation
+              </button>
+              <dl className="ws-definition-list">
+                <div><dt>Category</dt><dd>{detailEvent?.category || selected.category || "unclassified"}</dd></div>
+                <div><dt>Location</dt><dd>{detailEvent?.location_text || selected.location_text || selected.country || "Not specified"}</dd></div>
+                <div><dt>Coordinates</dt><dd>{selected.is_country_level ? "Not reported (dot is a display anchor)" : `${formatNumber(selected.latitude, 3)}°, ${formatNumber(selected.longitude, 3)}°`}</dd></div>
+                <div><dt>Severity</dt><dd>{formatNumber(detailEvent?.severity ?? selected.severity, 1)} / 10{selected.is_cluster ? "" : ""}</dd></div>
+                <div><dt>Importance</dt><dd>{formatNumber(detailEvent?.priority_score ?? selected.priority_score ?? selected.importance_score, 1)}</dd></div>
+                <div><dt>Confidence</dt><dd>{detailEvent?.confidence_score != null ? `${formatNumber(detailEvent.confidence_score, detailEvent.confidence_score <= 1 ? 2 : 0)}` : "—"}{detailEvent?.confidence_explanation ? ` — ${detailEvent.confidence_explanation}` : ""}</dd></div>
+                <div><dt>First reported</dt><dd>{formatDateTime(selected.first_seen_at || selected.occurred_at)}</dd></div>
+                <div><dt>Last update</dt><dd>{formatDateTime(detailEvent?.updated_at || selected.updated_at || selected.last_seen_at)}</dd></div>
+                <div><dt>Reporting</dt><dd>{formatCount(detailEvent?.sources?.length ?? 0, "article")} · {formatCount(detailEvent?.independent_source_count ?? 0, "independent source")} · {formatCount(detailEvent?.syndicated_source_count ?? 0, "syndicated copy", "syndicated copies")}</dd></div>
+              </dl>
+              {detail.loading && <Loading label="Loading event intelligence…" />}
+              {detail.error && <ErrorState error={detail.error} onRetry={detail.reload} title="Event detail unavailable" />}
+              {detailEvent?.summary && <p className="ws-small">{detailEvent.summary}</p>}
+              {detailEvent?.ai_assessment && (
+                <p className="ws-small"><strong>AI assessment</strong> ({detailEvent.ai_model || "model"}): {detailEvent.ai_assessment}</p>
+              )}
+              {(detailEvent?.timeline || []).length > 0 && (
+                <>
+                  <h3 className="ws-panel-subtitle">Timeline</h3>
+                  <ol className="ws-timeline">
+                    {detailEvent.timeline.slice(0, 6).map((entry, index) => (
+                      <li key={`${entry.occurred_at}-${index}`}>
+                        <span className="ws-timeline-time">{formatDateTime(entry.occurred_at)}</span>
+                        <span className="ws-timeline-body">
+                          <strong>{String(entry.change_type || "update").replace(/_/g, " ")}</strong>
+                          {entry.description ? ` — ${entry.description}` : ""}
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                </>
+              )}
+              {(detailEvent?.sources || []).length > 0 && (
+                <>
+                  <h3 className="ws-panel-subtitle">Sources</h3>
+                  <ul className="ws-source-list">
+                    {detailEvent.sources.slice(0, 5).map((source) => (
+                      <li key={source.id || source.url} className="ws-source-item">
+                        <a href={source.url} target="_blank" rel="noreferrer">{source.title || source.url}</a>
+                        <span className="ws-muted ws-small">
+                          {source.publisher || source.publisher_domain || "publisher unknown"} · {source.reporting_type || (source.is_independent ? "independent" : "syndicated")} · {formatDateTime(source.published_at)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="ws-muted ws-small">Independent reporting is counted separately from syndicated copies; duplicates never count as verification.</p>
+                </>
+              )}
+              <button
+                type="button"
+                className="ws-button ws-button-primary"
+                onClick={() => onSelectEvent?.(selected)}
+              >
+                Open full investigation →
+              </button>
+            </Panel>
+          )}
+
+          {mode === "events" && !selected && (
+            <>
+            <Panel title="Global situation" eyebrow="CURRENT FILTERED VIEW">
+              <dl className="ws-definition-list">
+                <div><dt>Events</dt><dd>{formatNumber(visibleItems.length)} in window · {formatNumber(plottable.length)} pins · {formatNumber(countryPoints.length)} country dots</dd></div>
+                <div><dt>Unlocated</dt><dd>{formatNumber(unknownLocation.length)} reported without a usable location (lists only, never plotted)</dd></div>
+                <div><dt>Window</dt><dd>Last {days} day{days === 1 ? "" : "s"}{replayActive ? " · replaying" : ""}</dd></div>
+              </dl>
+              <h3 className="ws-panel-subtitle">Most active countries</h3>
+              {topCountries.length === 0 ? (
+                <p className="ws-muted ws-small">No located events in this view.</p>
+              ) : (
+                <ul className="ws-rank-list">
+                  {topCountries.slice(0, 6).map((row) => (
+                    <li key={row.code}>
+                      <button type="button" className="ws-rank-link" onClick={() => handleCountry(row)}>
+                        {row.name}
+                      </button>
+                      <span>{formatNumber(row.events)} events · max sev {formatNumber(row.max_severity, 1)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <h3 className="ws-panel-subtitle">Latest significant events</h3>
+              <ul className="ws-rank-list">
+                {[...visibleItems]
+                  .sort((a, b) => (b.priority_score ?? b.importance_score ?? 0) - (a.priority_score ?? a.importance_score ?? 0))
+                  .slice(0, 5)
+                  .map((event) => (
+                    <li key={event.id}>
+                      <button type="button" className="ws-rank-link" onClick={() => (event.latitude != null ? selectPoint(event) : onSelectEvent?.(event))}>
+                        {event.title}
+                      </button>
+                      <span className="ws-muted ws-small">{event.country || event.location_text || "—"} · sev {formatNumber(event.severity, 1)}</span>
+                    </li>
+                  ))}
+              </ul>
+            </Panel>
+
             <Panel title="Spatial convergence" eyebrow="24-HOUR GEOGRAPHIC CELLS">
               {spatial.error ? <ErrorState error={spatial.error} onRetry={spatial.reload} /> : (spatial.data?.items || []).length === 0 ? (
                 <p className="ws-muted ws-small">No 1° cell currently contains three distinct event types. This measures co-location in collected reporting.</p>
@@ -503,6 +807,7 @@ export default function MapView({
               )}
               <SourceNote>Cells use 1° bins over the last 24 hours. Categories are event types; nearest-country labels are approximate centers, not exact borders.</SourceNote>
             </Panel>
+            </>
           )}
           {mode === "events" && (
             <Panel title="Map layers" eyebrow="STORED EVENT LAYERS">
@@ -571,6 +876,8 @@ export default function MapView({
             </Panel>
           )}
 
+          {!selected && (
+          <>
           <Panel title="Legend" eyebrow="SEVERITY BANDS">
             <ul className="ws-legend">
               {LEGEND.map((entry) => (
@@ -633,13 +940,15 @@ export default function MapView({
               </ul>
             </Panel>
           )}
+          </>
+          )}
 
-          {countryLevel.length > 0 && (
+          {!selected && countryLevel.length > 0 && (
             <Panel title="Unpinned events" eyebrow="COUNTRY PRECISION ONLY">
               <ul className="ws-compact-list">
                 {countryLevel.slice(0, 10).map((event) => (
                   <li key={event.id}>
-                    <button type="button" className="ws-link" onClick={() => onSelectEvent?.({ id: event.id, event })}>
+                    <button type="button" className="ws-link" onClick={() => selectPoint(event)}>
                       {event.title}
                     </button>
                     <span className="ws-muted">{event.country || event.country_code}</span>
@@ -649,7 +958,7 @@ export default function MapView({
             </Panel>
           )}
 
-          {displayItems.length === 0 && !layer.loading && !layer.error && (
+          {!selected && displayItems.length === 0 && !layer.loading && !layer.error && (
             <Empty title="Nothing to plot in this window">
               {scope === "major"
                 ? `No major events (${layer.data?.major_definition || "severity ≥ 6.5 or importance ≥ 8"}) were stored in the last ${days} days matching these filters. Switch to All events or widen the window.`
@@ -658,6 +967,33 @@ export default function MapView({
           )}
         </aside>
       </div>
+
+      {mode === "events" && visibleItems.length > 0 && (
+        <Panel title="Events in this view" eyebrow="SAME FILTERS AS THE MAP">
+          <ul className="ws-view-list">
+            {visibleItems.slice(0, 12).map((event) => (
+              <li key={event.id} className={selected?.id === event.id ? "is-selected" : ""}>
+                <button
+                  type="button"
+                  className="ws-rank-link"
+                  aria-current={selected?.id === event.id || undefined}
+                  onClick={() => (event.latitude != null && event.longitude != null ? selectPoint(event) : onSelectEvent?.(event))}
+                >
+                  {event.title}
+                </button>
+                <span className="ws-muted ws-small">
+                  {event.country || event.location_text || "location not specified"} · sev {formatNumber(event.severity, 1)} · {formatDateTime(event.first_seen_at || event.occurred_at)}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {visibleItems.length > 12 && (
+            <p className="ws-muted ws-small">
+              Showing 12 of {formatNumber(visibleItems.length)} — open the Event Explorer for the full filtered list.
+            </p>
+          )}
+        </Panel>
+      )}
 
       {weatherLoading && <p className="ws-muted">Loading weather layer…</p>}
     </div>

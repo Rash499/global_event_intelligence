@@ -23,8 +23,8 @@
  */
 
 export const workspaceSections = [
-  { id: "overview", label: "Overview", icon: "◎", group: "Monitor" },
   { id: "map", label: "Map", icon: "◍", group: "Monitor" },
+  { id: "overview", label: "Overview", icon: "◎", group: "Monitor" },
   { id: "events", label: "Events", icon: "≡", group: "Monitor" },
   { id: "alerts", label: "Alerts", icon: "⚠", group: "Monitor" },
   { id: "countries", label: "Countries", icon: "◭", group: "Analyse" },
@@ -40,7 +40,9 @@ export const workspaceSections = [
 const MAP_SECTIONS = new Set(["overview", "map", "weather"]);
 
 export const initialNavState = {
-  page: "overview",
+  // The global map is the primary workspace: the app opens on it, and
+  // every other section supports exploration from there.
+  page: "map",
   mode: "events",
   selectedEvent: null,
   selectedEventId: null,
