@@ -1,5 +1,8 @@
+import { useState } from "react";
+
 import useApiResource from "../../../hooks/useApiResource";
 import { pointPriorityScore, pointSeverity } from "../../globe/mapPoints.jsx";
+import { Icon } from "../../shell/icons.jsx";
 import { getCountryRisk } from "../../../services/api.jsx";
 import { formatCount, formatNumber, severityColour, severityBand } from "../../../services/format.jsx";
 import { formatDateTime } from "../../../services/dateFormat.jsx";
@@ -15,15 +18,85 @@ const LEGEND = [
   { label: "Unassessed — no severity reported", value: null },
 ];
 
+const BAND_SEGMENTS = [
+  { key: "critical", sample: 9 },
+  { key: "high", sample: 7 },
+  { key: "moderate", sample: 5 },
+  { key: "low", sample: 3 },
+  { key: "minimal", sample: 1 },
+  { key: "unassessed", sample: null },
+];
+
+/** Image that removes itself if the remote file cannot load. */
+function SafeImage({ src, alt, className }) {
+  const [failed, setFailed] = useState(false);
+  if (!src || failed) return null;
+  return (
+    <img
+      src={src}
+      alt={alt}
+      className={className}
+      loading="lazy"
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
+/** One score as a compact card: icon, label, value, proportional meter. */
+function MetricCard({ icon, label, value, fraction, colour }) {
+  return (
+    <div className="ws-metric-card">
+      <span className="ws-metric-label">
+        <Icon name={icon} size={13} /> {label}
+      </span>
+      <strong className="ws-metric-value">{value}</strong>
+      {fraction != null && (
+        <span className="ws-metric-meter" aria-hidden="true">
+          <span
+            style={{
+              width: `${Math.max(0, Math.min(100, Math.round(fraction * 100)))}%`,
+              background: colour || "var(--cyan)",
+            }}
+          />
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Icon-led fact row used across all four panel states. */
+function InfoRow({ icon, label, children }) {
+  return (
+    <div className="ws-info-row">
+      <span className="ws-info-label">
+        <Icon name={icon} size={14} /> {label}
+      </span>
+      <span className="ws-info-value">{children}</span>
+    </div>
+  );
+}
+
+function SectionTitle({ icon, children }) {
+  return (
+    <h3 className="ws-panel-subtitle ws-subtitle-icon">
+      <Icon name={icon} size={14} /> {children}
+    </h3>
+  );
+}
+
+const prettyCategory = (value) => String(value || "unclassified").replace(/_/g, " ");
+
 /**
  * Contextual intelligence panel for the map workspace.
  *
- * Three states, all fed by the same filtered event set as the markers:
- * a selected event (full intelligence from GET /events/{id}), a
- * selected country (geographic context from the country risk API plus
- * the events currently in view), or the global situation. A selected
- * cluster lists its member events. Nothing here invents data: counts
- * come from the fetched rows, country figures from the risk endpoint.
+ * Four states, all fed by the same filtered event set as the markers:
+ * a selected event (full intelligence from GET /events/{id}, including
+ * source articles and their images), a selected cluster, a selected
+ * country (geographic context from the country risk API plus the
+ * events currently in view), or the global situation. Nothing here
+ * invents data: counts come from the fetched rows, country figures
+ * from the risk endpoint, images from the articles themselves.
  */
 export default function MapIntelPanel({
   mode,
@@ -58,7 +131,6 @@ export default function MapIntelPanel({
   topCountries,
   onSelectCountryRow,
   spatial,
-  replayActive,
   coverage,
   backendCoverage,
   effectiveShading,
@@ -145,6 +217,18 @@ export default function MapIntelPanel({
 
   if (mode !== "events") return null;
 
+  // Selected-event scores: detail wins over the map row, per field,
+  // never across fields.
+  const evSeverity = detailEvent?.severity ?? selected?.severity ?? null;
+  const evImportance = detailEvent?.importance ?? selected?.importance ?? null;
+  const evPriority = detailEvent?.priority_score ?? selected?.priority_score ?? null;
+  const evConfidence = detailEvent?.confidence ?? selected?.confidence ?? null;
+  const evBand = severityBand(evSeverity);
+  const heroImage =
+    detailEvent?.image_url ||
+    (detailEvent?.sources || []).find((source) => source.image_url)?.image_url ||
+    null;
+
   return (
     <>
       {selected && (
@@ -152,34 +236,115 @@ export default function MapIntelPanel({
           title={selected.title || detailEvent?.title || "Selected event"}
           eyebrow={selected.is_country_level ? "COUNTRY-LEVEL · LOCATION NOT REPORTED MORE PRECISELY" : "SELECTED EVENT"}
         >
-          <button type="button" className="ws-button" onClick={onBackFromEvent}>
-            ← Back to global situation
+          <button type="button" className="ws-button ws-back-button" onClick={onBackFromEvent}>
+            <Icon name="chevronLeft" size={14} /> Back to global situation
           </button>
-          <dl className="ws-definition-list">
-            <div><dt>Category</dt><dd>{detailEvent?.category || selected.category || "unclassified"}</dd></div>
-            <div><dt>Location</dt><dd>{detailEvent?.location_text || selected.location_text || selected.country || "Not specified"}</dd></div>
-            <div><dt>Location precision</dt><dd>{selected.is_country_level ? "country (dot is a display anchor, not the incident site)" : detailEvent?.location_precision || selected.location_precision || "reported"}</dd></div>
-            <div><dt>Coordinates</dt><dd>{selected.is_country_level ? "Not reported" : `${formatNumber(selected.latitude, 3)}°, ${formatNumber(selected.longitude, 3)}°`}</dd></div>
-            <div><dt>Severity</dt><dd>{(detailEvent?.severity ?? selected.severity) != null ? `${formatNumber(detailEvent?.severity ?? selected.severity, 1)} / 10` : "not assessed"}</dd></div>
-            <div><dt>Importance</dt><dd>{(detailEvent?.importance ?? selected.importance) != null ? `${formatNumber(detailEvent?.importance ?? selected.importance, 1)} / 10` : "not scored"}</dd></div>
-            <div><dt>Priority (ranking)</dt><dd>{(detailEvent?.priority_score ?? selected.priority_score) != null ? formatNumber(detailEvent?.priority_score ?? selected.priority_score, 1) : "—"}</dd></div>
-            <div><dt>Confidence</dt><dd>{(detailEvent?.confidence ?? selected.confidence) != null ? formatNumber(detailEvent?.confidence ?? selected.confidence, 2) : "—"}{detailEvent?.confidence_explanation ? ` — ${detailEvent.confidence_explanation}` : ""}</dd></div>
-            <div><dt>Occurred</dt><dd>{formatDateTime(detailEvent?.occurred_at || selected.occurred_at)}</dd></div>
-            <div><dt>First observed</dt><dd>{formatDateTime(detailEvent?.first_seen_at || selected.first_seen_at)}</dd></div>
-            <div><dt>Last update</dt><dd>{formatDateTime(detailEvent?.updated_at || selected.updated_at || selected.last_seen_at)}</dd></div>
-            <div><dt>Reporting</dt><dd>{detailEvent ? `${formatCount(detailEvent.sources?.length ?? 0, "article")} · ${formatCount(detailEvent.independent_source_count ?? 0, "independent source")} · ${formatCount(detailEvent.syndicated_source_count ?? 0, "syndicated copy", "syndicated copies")}` : "loading…"}</dd></div>
-          </dl>
+
+          <div className="ws-intel-badges">
+            <Badge colour={severityColour(evSeverity)}>
+              {evBand ? `${evBand.label} severity` : "Severity not assessed"}
+            </Badge>
+            <Badge>{prettyCategory(detailEvent?.category || selected.category)}</Badge>
+            {(detailEvent?.country || selected.country) && (
+              <Badge>
+                <Icon name="countries" size={12} /> {detailEvent?.country || selected.country}
+              </Badge>
+            )}
+          </div>
+
+          {detailEvent && heroImage && (
+            <figure className="ws-intel-hero">
+              <SafeImage src={heroImage} alt={selected.title || detailEvent.title || "Event image"} className="ws-intel-hero-img" />
+              <figcaption>Image from the reporting on this event</figcaption>
+            </figure>
+          )}
+
+          <div className="ws-metric-grid">
+            <MetricCard
+              icon="gauge"
+              label="Severity"
+              value={evSeverity != null ? `${formatNumber(evSeverity, 1)} / 10` : "not assessed"}
+              fraction={evSeverity != null ? evSeverity / 10 : null}
+              colour={severityColour(evSeverity)}
+            />
+            <MetricCard
+              icon="trending"
+              label="Importance"
+              value={evImportance != null ? `${formatNumber(evImportance, 1)} / 10` : "not scored"}
+              fraction={evImportance != null ? evImportance / 10 : null}
+              colour="var(--cyan)"
+            />
+            <MetricCard
+              icon="flag"
+              label="Priority (ranking)"
+              value={evPriority != null ? formatNumber(evPriority, 1) : "—"}
+              fraction={evPriority != null ? evPriority / 10 : null}
+              colour="#f5a623"
+            />
+            <MetricCard
+              icon="shield"
+              label="Confidence"
+              value={evConfidence != null ? formatNumber(evConfidence, 2) : "—"}
+              fraction={evConfidence != null ? evConfidence : null}
+              colour="#57e0ae"
+            />
+          </div>
+          {detailEvent?.confidence_explanation && (
+            <p className="ws-muted ws-small">{detailEvent.confidence_explanation}</p>
+          )}
+
+          <div className="ws-info-list">
+            <InfoRow icon="pin" label="Location">
+              {detailEvent?.location_text || selected.location_text || selected.country || "Not specified"}
+              <span className="ws-info-sub">
+                {selected.is_country_level
+                  ? "country precision — the dot is a display anchor, not the incident site"
+                  : `${detailEvent?.location_precision || selected.location_precision || "reported"} precision${
+                      selected.latitude != null && selected.longitude != null && !selected.is_country_level
+                        ? ` · ${formatNumber(selected.latitude, 3)}°, ${formatNumber(selected.longitude, 3)}°`
+                        : ""
+                    }`}
+              </span>
+            </InfoRow>
+            <InfoRow icon="calendar" label="Occurred">
+              {formatDateTime(detailEvent?.occurred_at || selected.occurred_at)}
+            </InfoRow>
+            <InfoRow icon="eye" label="First observed">
+              {formatDateTime(detailEvent?.first_seen_at || selected.first_seen_at)}
+            </InfoRow>
+            <InfoRow icon="clock" label="Last update">
+              {formatDateTime(detailEvent?.updated_at || selected.updated_at || selected.last_seen_at)}
+            </InfoRow>
+            <InfoRow icon="newspaper" label="Reporting">
+              {detailEvent
+                ? `${formatCount(detailEvent.sources?.length ?? 0, "article")} · ${formatCount(detailEvent.independent_source_count ?? 0, "independent source")} · ${formatCount(detailEvent.syndicated_source_count ?? 0, "syndicated copy", "syndicated copies")}`
+                : "loading…"}
+            </InfoRow>
+          </div>
+
           {/* Until detail for THIS event arrives, show loading - never
               the previous event's summary under a new title. */}
           {(detailLoading || !detailEvent) && !detailError && <Loading label="Loading event intelligence…" />}
           {detailError && <ErrorState error={detailError} onRetry={onRetryDetail} title="Event detail unavailable" />}
-          {detailEvent?.summary && <p className="ws-small">{detailEvent.summary}</p>}
-          {detailEvent?.ai_assessment && (
-            <p className="ws-small"><strong>AI assessment</strong> ({detailEvent.ai_model || "model"}): {detailEvent.ai_assessment}</p>
+
+          {detailEvent?.summary && (
+            <>
+              <SectionTitle icon="reports">Summary</SectionTitle>
+              <p className="ws-small">{detailEvent.summary}</p>
+            </>
           )}
+          {detailEvent?.ai_assessment && (
+            <>
+              <SectionTitle icon="assistant">AI assessment</SectionTitle>
+              <p className="ws-small">
+                {detailEvent.ai_assessment} <span className="ws-muted">({detailEvent.ai_model || "model"})</span>
+              </p>
+            </>
+          )}
+
           {(detailEvent?.timeline || []).length > 0 && (
             <>
-              <h3 className="ws-panel-subtitle">Timeline</h3>
+              <SectionTitle icon="clock">Timeline</SectionTitle>
               <ol className="ws-timeline">
                 {detailEvent.timeline.slice(0, 6).map((entry, index) => (
                   <li key={`${entry.occurred_at}-${index}`}>
@@ -193,16 +358,30 @@ export default function MapIntelPanel({
               </ol>
             </>
           )}
+
           {(detailEvent?.sources || []).length > 0 && (
             <>
-              <h3 className="ws-panel-subtitle">Sources</h3>
-              <ul className="ws-source-list">
+              <SectionTitle icon="newspaper">Sources ({detailEvent.sources.length})</SectionTitle>
+              <ul className="ws-source-cards">
                 {detailEvent.sources.slice(0, 5).map((source) => (
-                  <li key={source.id || source.url} className="ws-source-item">
-                    <a href={source.url} target="_blank" rel="noreferrer">{source.title || source.url}</a>
-                    <span className="ws-muted ws-small">
-                      {source.publisher || source.publisher_domain || "publisher unknown"} · {source.reporting_type || (source.is_independent ? "independent" : "syndicated")} · {formatDateTime(source.published_at)}
-                    </span>
+                  <li key={source.id || source.url} className="ws-source-card">
+                    <SafeImage src={source.image_url} alt="" className="ws-source-thumb" />
+                    <div className="ws-source-main">
+                      <a href={source.url} target="_blank" rel="noreferrer">
+                        {source.title || source.url} <Icon name="external" size={12} />
+                      </a>
+                      <span className="ws-muted ws-small">
+                        {source.publisher || source.publisher_domain || "publisher unknown"} ·{" "}
+                        {source.reporting_type || (source.is_independent ? "independent" : "syndicated")} ·{" "}
+                        {formatDateTime(source.published_at)}
+                      </span>
+                      {(source.source_tier || source.state_affiliated) && (
+                        <span className="ws-source-tags">
+                          {source.source_tier && <Badge>{String(source.source_tier).replace(/_/g, " ")}</Badge>}
+                          {source.state_affiliated ? <Badge tone="warn">state affiliated</Badge> : null}
+                        </span>
+                      )}
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -219,9 +398,24 @@ export default function MapIntelPanel({
                 : "The source list was not included in this event record."}
             </p>
           )}
+
+          {(detailEvent?.entities || []).length > 0 && (
+            <>
+              <SectionTitle icon="entities">Entities mentioned</SectionTitle>
+              <ul className="ws-chip-row">
+                {detailEvent.entities.slice(0, 8).map((entity) => (
+                  <li key={entity.id} className="ws-entity-chip">
+                    {entity.name}
+                    {entity.entity_type && <span>{String(entity.entity_type).replace(/_/g, " ")}</span>}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+
           {(detailEvent?.relationships || []).length > 0 && (
             <>
-              <h3 className="ws-panel-subtitle">Related events</h3>
+              <SectionTitle icon="events">Related events</SectionTitle>
               <ul className="ws-compact-list">
                 {detailEvent.relationships.slice(0, 5).map((rel) => (
                   <li key={rel.event_id}>
@@ -238,7 +432,7 @@ export default function MapIntelPanel({
           )}
           {relatedInCountry.length > 0 && (
             <>
-              <h3 className="ws-panel-subtitle">Other events in {selected.country || selectedCountryCode} (this view)</h3>
+              <SectionTitle icon="pin">Other events in {selected.country || selectedCountryCode} (this view)</SectionTitle>
               <ul className="ws-compact-list">
                 {relatedInCountry.map((event) => (
                   <li key={event.id}>
@@ -256,7 +450,7 @@ export default function MapIntelPanel({
             className="ws-button ws-button-primary"
             onClick={() => onOpenInvestigation?.(selected)}
           >
-            Open full investigation →
+            Open full investigation <Icon name="external" size={14} />
           </button>
         </Panel>
       )}
@@ -268,14 +462,35 @@ export default function MapIntelPanel({
             together; the marker sits at the average of their reported locations, which is
             not itself an event location.
           </p>
-          <dl className="ws-definition-list">
-            <div><dt>Severity mix</dt><dd>{clusterSeverityBands.critical} critical · {clusterSeverityBands.high} high · {clusterSeverityBands.moderate} moderate · {clusterSeverityBands.low} low · {clusterSeverityBands.minimal} minimal · {clusterSeverityBands.unassessed} unassessed</dd></div>
-            {clusterCategories.length > 0 && (
-              <div><dt>Categories</dt><dd>{clusterCategories.map(([name, count]) => `${name.replace(/_/g, " ")} (${count})`).join(" · ")}</dd></div>
+          <div
+            className="ws-band-bar"
+            role="img"
+            aria-label={`Severity mix: ${clusterSeverityBands.critical} critical, ${clusterSeverityBands.high} high, ${clusterSeverityBands.moderate} moderate, ${clusterSeverityBands.low} low, ${clusterSeverityBands.minimal} minimal, ${clusterSeverityBands.unassessed} unassessed`}
+          >
+            {BAND_SEGMENTS.map((segment) =>
+              clusterSeverityBands[segment.key] > 0 && clusterMembers.length > 0 ? (
+                <span
+                  key={segment.key}
+                  style={{
+                    width: `${(clusterSeverityBands[segment.key] / clusterMembers.length) * 100}%`,
+                    background: severityColour(segment.sample),
+                  }}
+                />
+              ) : null
             )}
-          </dl>
+          </div>
+          <div className="ws-info-list">
+            <InfoRow icon="gauge" label="Severity mix">
+              {clusterSeverityBands.critical} critical · {clusterSeverityBands.high} high · {clusterSeverityBands.moderate} moderate · {clusterSeverityBands.low} low · {clusterSeverityBands.minimal} minimal · {clusterSeverityBands.unassessed} unassessed
+            </InfoRow>
+            {clusterCategories.length > 0 && (
+              <InfoRow icon="layers" label="Categories">
+                {clusterCategories.map(([name, count]) => `${prettyCategory(name)} (${count})`).join(" · ")}
+              </InfoRow>
+            )}
+          </div>
           <button type="button" className="ws-button" onClick={() => onZoomCluster?.(selectedCluster)}>
-            Zoom to cluster
+            <Icon name="crosshair" size={14} /> Zoom to cluster
           </button>
           <ul className="ws-compact-list">
             {(selectedCluster.events || []).map((event) => (
@@ -295,29 +510,49 @@ export default function MapIntelPanel({
 
       {!selected && !selectedCluster && selectedCountry && (
         <Panel title={selectedCountry.name || selectedCountry.code} eyebrow={`SELECTED AREA · ${selectedCountry.code}`}>
-          <button type="button" className="ws-button" onClick={onBackFromCountry}>
-            ← Back to global situation
+          <button type="button" className="ws-button ws-back-button" onClick={onBackFromCountry}>
+            <Icon name="chevronLeft" size={14} /> Back to global situation
           </button>
-          <dl className="ws-definition-list">
-            <div><dt>Events in view</dt><dd>{formatNumber(countryEvents.length)} in the current filtered window</dd></div>
-            <div><dt>High severity (≥ 6.5)</dt><dd>{formatNumber(countryHighSeverity)} in view</dd></div>
-            <div><dt>Unassessed severity</dt><dd>{formatNumber(countryUnassessed)} in view — no severity reported, not counted as low</dd></div>
-            <div><dt>Located precisely</dt><dd>{formatNumber(countryLocated)} of {formatNumber(countryEvents.length)} have reported coordinates; the rest are country-level</dd></div>
+          <div className="ws-info-list">
+            <InfoRow icon="events" label="Events in view">
+              {formatNumber(countryEvents.length)} in the current filtered window
+            </InfoRow>
+            <InfoRow icon="gauge" label="High severity (≥ 6.5)">
+              {formatNumber(countryHighSeverity)} in view
+            </InfoRow>
+            <InfoRow icon="eye" label="Unassessed severity">
+              {formatNumber(countryUnassessed)} in view — no severity reported, not counted as low
+            </InfoRow>
+            <InfoRow icon="pin" label="Located precisely">
+              {formatNumber(countryLocated)} of {formatNumber(countryEvents.length)} have reported coordinates; the rest are country-level
+            </InfoRow>
             {countryCategories.length > 0 && (
-              <div><dt>Main categories</dt><dd>{countryCategories.map(([name, count]) => `${name.replace(/_/g, " ")} (${count})`).join(" · ")}</dd></div>
+              <InfoRow icon="layers" label="Main categories">
+                {countryCategories.map(([name, count]) => `${prettyCategory(name)} (${count})`).join(" · ")}
+              </InfoRow>
             )}
             {shadingRow?.max_severity != null && (
-              <div><dt>Highest severity</dt><dd>{formatNumber(shadingRow.max_severity, 1)} / 10</dd></div>
+              <InfoRow icon="gauge" label="Highest severity">
+                {formatNumber(shadingRow.max_severity, 1)} / 10
+              </InfoRow>
             )}
             {countryRiskData && (
               <>
-                <div><dt>Stored events · {countryRiskData.period_days ?? days}d</dt><dd>{formatNumber(countryRiskData.total_events)}</dd></div>
-                <div><dt>Articles</dt><dd>{formatNumber(countryRiskData.articles)}</dd></div>
-                <div><dt>Publishers</dt><dd>{formatNumber(countryRiskData.publishers)}</dd></div>
-                <div><dt>Events · 24h / 7d</dt><dd>{formatNumber(countryRiskData.movement?.events_24h)} / {formatNumber(countryRiskData.movement?.events_7d)}</dd></div>
+                <InfoRow icon="historical" label={`Stored events · ${countryRiskData.period_days ?? days}d`}>
+                  {formatNumber(countryRiskData.total_events)}
+                </InfoRow>
+                <InfoRow icon="newspaper" label="Articles">
+                  {formatNumber(countryRiskData.articles)}
+                </InfoRow>
+                <InfoRow icon="providers" label="Publishers">
+                  {formatNumber(countryRiskData.publishers)}
+                </InfoRow>
+                <InfoRow icon="trending" label="Events · 24h / 7d">
+                  {formatNumber(countryRiskData.movement?.events_24h)} / {formatNumber(countryRiskData.movement?.events_7d)}
+                </InfoRow>
               </>
             )}
-          </dl>
+          </div>
           {selectedCountry && !countryRiskData && !risk.error && <Loading label="Loading country intelligence…" />}
           {risk.error && <ErrorState error={risk.error} onRetry={risk.reload} title="Country intelligence unavailable" />}
           <p className="ws-muted ws-small">
@@ -326,7 +561,7 @@ export default function MapIntelPanel({
           </p>
           {countryEvents.length > 0 && (
             <>
-              <h3 className="ws-panel-subtitle">Events in this country</h3>
+              <SectionTitle icon="pin">Events in this country</SectionTitle>
               <ul className="ws-compact-list">
                 {countryEvents.slice(0, 8).map((event) => (
                   <li key={event.id}>
@@ -344,7 +579,7 @@ export default function MapIntelPanel({
             className="ws-button ws-button-primary"
             onClick={() => onOpenCountryPage?.(selectedCountry)}
           >
-            Open country intelligence →
+            Open country intelligence <Icon name="external" size={14} />
           </button>
         </Panel>
       )}
@@ -352,22 +587,58 @@ export default function MapIntelPanel({
       {!selected && !selectedCluster && !selectedCountry && (
         <>
           <Panel title="Global situation" eyebrow="CURRENT FILTERED VIEW">
-            <dl className="ws-definition-list">
-              <div><dt>Events</dt><dd>{formatNumber(visibleItems.length)} in window · {formatNumber(plottableCount)} pins · {formatNumber(countryPointsCount)} country dots</dd></div>
-              <div><dt>With usable locations</dt><dd>{formatNumber(plottableCount + countryPointsCount)} of {formatNumber(visibleItems.length)} (pins at reported coordinates, country dots at display anchors)</dd></div>
-              <div><dt>High severity (≥ 6.5)</dt><dd>{formatNumber(visibleItems.filter((event) => { const severity = pointSeverity(event); return severity !== null && severity >= 6.5; }).length)}</dd></div>
-              <div><dt>Unassessed severity</dt><dd>{formatNumber(globalUnassessed)} — no severity reported (neutral markers, not low severity)</dd></div>
-              <div><dt>Active countries</dt><dd>{formatNumber(topCountries.length)}</dd></div>
-              <div><dt>Unlocated</dt><dd>{formatNumber(unknownLocationCount)} reported without a usable location (lists only, never plotted)</dd></div>
-              <div><dt>Window</dt><dd>Last {days} day{days === 1 ? "" : "s"}{replayActive ? " · replaying" : ""}</dd></div>
-            </dl>
-            <h3 className="ws-panel-subtitle">Most active countries</h3>
+            <div className="ws-metric-grid">
+              <MetricCard
+                icon="events"
+                label="Events"
+                value={`${formatNumber(visibleItems.length)} in window`}
+                fraction={null}
+                colour="var(--cyan)"
+              />
+              <MetricCard
+                icon="gauge"
+                label="High severity (≥ 6.5)"
+                value={formatNumber(visibleItems.filter((event) => { const severity = pointSeverity(event); return severity !== null && severity >= 6.5; }).length)}
+                fraction={null}
+                colour={severityColour(7)}
+              />
+              <MetricCard
+                icon="pin"
+                label="With usable locations"
+                value={`${formatNumber(plottableCount + countryPointsCount)} / ${formatNumber(visibleItems.length)}`}
+                fraction={visibleItems.length ? (plottableCount + countryPointsCount) / visibleItems.length : null}
+                colour="#57e0ae"
+              />
+              <MetricCard
+                icon="countries"
+                label="Active countries"
+                value={formatNumber(topCountries.length)}
+                fraction={null}
+                colour="var(--cyan)"
+              />
+            </div>
+            <div className="ws-info-list">
+              <InfoRow icon="events" label="Placement">
+                {formatNumber(plottableCount)} exact pins · {formatNumber(countryPointsCount)} country-level dots (display anchors)
+              </InfoRow>
+              <InfoRow icon="eye" label="Unassessed severity">
+                {formatNumber(globalUnassessed)} — no severity reported (neutral markers, not low severity)
+              </InfoRow>
+              <InfoRow icon="eye" label="Unlocated">
+                {formatNumber(unknownLocationCount)} reported without a usable location (lists only, never plotted)
+              </InfoRow>
+              <InfoRow icon="calendar" label="Window">
+                Last {days} day{days === 1 ? "" : "s"}
+              </InfoRow>
+            </div>
+            <SectionTitle icon="countries">Most active countries</SectionTitle>
             {topCountries.length === 0 ? (
               <p className="ws-muted ws-small">No located events in this view.</p>
             ) : (
               <ul className="ws-rank-list">
                 {topCountries.slice(0, 6).map((row) => (
                   <li key={row.code}>
+                    <span className="ws-sev-dot" style={{ background: severityColour(row.max_severity) }} aria-hidden="true" />
                     <button type="button" className="ws-rank-link" onClick={() => onSelectCountryRow?.(row)}>
                       {row.name}
                     </button>
@@ -376,13 +647,14 @@ export default function MapIntelPanel({
                 ))}
               </ul>
             )}
-            <h3 className="ws-panel-subtitle">Latest significant events</h3>
+            <SectionTitle icon="trending">Latest significant events</SectionTitle>
             <ul className="ws-rank-list">
               {[...visibleItems]
                 .sort((a, b) => (pointPriorityScore(b) ?? -1) - (pointPriorityScore(a) ?? -1))
                 .slice(0, 5)
                 .map((event) => (
                   <li key={event.id}>
+                    <span className="ws-sev-dot" style={{ background: severityColour(pointSeverity(event)) }} aria-hidden="true" />
                     <button type="button" className="ws-rank-link" onClick={() => onSelectPoint?.(event)}>
                       {event.title}
                     </button>
@@ -443,9 +715,6 @@ export default function MapIntelPanel({
 
           {effectiveShading.length > 0 && (
             <Panel title="Country shading" eyebrow="COUNTRY-LEVEL EVENTS">
-              {replayActive && (
-                <p className="ws-muted ws-small">Counts at the replay point in time.</p>
-              )}
               <ul className="ws-rank-list">
                 {effectiveShading
                   .slice()

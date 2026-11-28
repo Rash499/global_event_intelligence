@@ -177,27 +177,26 @@ describe("MapView", () => {
     expect(screen.getByTestId("globe")).toBeInTheDocument();
   });
 
-  it("time replay hides events that had not occurred yet at the replay point", async () => {
+  it("has no playback timeline under the map, only window presets", async () => {
     render(<MapView mode="events" />);
-    await waitFor(() =>
-      expect(floodTitleVisible()).toBe(true)
-    );
-    // Both fixture events occurred "now"; replaying to the start of the
-    // 7-day window must hide both pins and the aggregate, and say so.
-    fireEvent.change(screen.getByLabelText(/Time replay position/), {
-      target: { value: "0" },
-    });
-    await waitFor(() =>
-      expect(screen.getByText(/Time replay: showing 0 events/)).toBeInTheDocument()
-    );
-    const lastProps = globeProps.mock.calls.at(-1)[0];
-    expect(lastProps.events).toHaveLength(0);
+    await waitFor(() => expect(floodTitleVisible()).toBe(true));
 
-    fireEvent.click(screen.getByRole("button", { name: "Back to live" }));
-    await waitFor(() => {
-      const props = globeProps.mock.calls.at(-1)[0];
-      expect(props.events).toHaveLength(2);
-    });
+    // The replay bar was removed: no Play/Pause controls, no scrub
+    // slider, no "Back to live" reset anywhere on the map workspace.
+    expect(screen.queryByRole("button", { name: /Play/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Pause/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Back to live/ })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Time replay position/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Time replay:/)).not.toBeInTheDocument();
+
+    // What remains is the plain time window: clicking a preset reloads
+    // the map with that many days, and the markers are unchanged.
+    getMapEvents.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "24h" }));
+    await waitFor(() => expect(getMapEvents.mock.calls.at(-1)[0].days).toBe(1));
+    expect(globeProps.mock.calls.at(-1)[0].events).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "30d" }));
+    await waitFor(() => expect(getMapEvents.mock.calls.at(-1)[0].days).toBe(30));
   });
 
   it("selecting an event in the list opens its intelligence panel on the map", async () => {
@@ -235,19 +234,18 @@ describe("MapView", () => {
     expect(globeProps.mock.calls.at(-1)[0].events).toHaveLength(2);
   });
 
-  it("play advances the replay and pause stops it", async () => {
+  it("globe hint tells users the page scrolls and Ctrl+wheel zooms", async () => {
     render(<MapView mode="events" />);
     await waitFor(() => expect(floodTitleVisible()).toBe(true));
 
-    fireEvent.click(screen.getByRole("button", { name: /Play/ }));
-    expect(screen.getByRole("button", { name: /Pause/ })).toHaveAttribute("aria-pressed", "true");
-    // Playback moves the replay cursor into the window.
-    await waitFor(() =>
-      expect(screen.getByText(/Showing events up to/)).toBeInTheDocument()
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: /Pause/ }));
-    expect(screen.getByRole("button", { name: /Play/ })).toBeInTheDocument();
+    // Over the canvas the user is told plainly: ordinary wheel scrolls
+    // the page, Ctrl/Cmd+wheel zooms the globe, drag rotates.
+    expect(screen.getByText(/Ctrl \+ scroll/i)).toBeInTheDocument();
+    // The events list below the map lives in the same page flow (no
+    // separately trapped scroll region), next to the expanded canvas.
+    const view = document.querySelector(".ws-map-view");
+    expect(view).toBeTruthy();
+    expect(view.classList.contains("ws-timeline-bar")).toBe(false);
   });
 
   it("collapses the intelligence panel and reopens it from the canvas", async () => {

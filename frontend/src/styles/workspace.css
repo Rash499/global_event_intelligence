@@ -452,8 +452,7 @@
    horizontal overflow on narrow screens (a 362px group overflowed
    375px phones by 8px): their buttons wrap to a second row instead,
    keeping every label fully readable. */
-.ws-filter-bar .ws-segmented,
-.ws-timeline-bar .ws-segmented { min-width: 0; max-width: 100%; flex-wrap: wrap; }
+.ws-filter-bar .ws-segmented { min-width: 0; max-width: 100%; flex-wrap: wrap; }
 
 /* ------------------------------------------------------------------ */
 /* Chips                                                               */
@@ -621,6 +620,38 @@
 
 .ws-legend li { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); }
 .ws-legend i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+
+/* Icon-led intelligence panel: metric cards, fact rows, rich sources */
+.ws-metric-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 8px 0; }
+.ws-metric-card { min-width: 0; border: 1px solid #1b2a3d; border-radius: 10px; background: linear-gradient(180deg, #0e1828, #0b141f); padding: 8px 9px; }
+.ws-metric-label { display: flex; align-items: center; gap: 5px; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: #7fa1c7; }
+.ws-metric-value { display: block; margin-top: 3px; font-size: 16px; line-height: 1.15; color: #eef6ff; }
+.ws-metric-meter { display: block; height: 4px; margin-top: 6px; border-radius: 999px; background: #182a44; overflow: hidden; }
+.ws-metric-meter > span { display: block; height: 100%; border-radius: inherit; }
+.ws-info-list { display: flex; flex-direction: column; gap: 7px; margin: 4px 0 8px; }
+.ws-info-row { display: flex; align-items: flex-start; gap: 8px; }
+.ws-info-label { display: flex; align-items: center; gap: 6px; flex: 0 0 104px; font-size: 10px; letter-spacing: .05em; text-transform: uppercase; color: #7fa1c7; padding-top: 1px; }
+.ws-info-value { flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.45; color: #d9e9fb; overflow-wrap: anywhere; }
+.ws-info-value > .ws-info-sub { display: block; margin-top: 2px; font-size: 10.5px; color: #8ea8c7; }
+.ws-intel-badges { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0 10px; }
+.ws-intel-hero { margin: 0 0 10px; }
+.ws-intel-hero-img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; border: 1px solid #1b2a3d; }
+.ws-intel-hero figcaption { margin-top: 4px; font-size: 10.5px; color: #7fa1c7; }
+.ws-subtitle-icon { display: flex; align-items: center; gap: 6px; color: #a9c6e9; }
+.ws-source-cards { list-style: none; padding: 0; margin: 6px 0 8px; display: flex; flex-direction: column; gap: 6px; }
+.ws-source-card { display: flex; gap: 9px; border: 1px solid #1b2a3d; border-radius: 10px; background: linear-gradient(180deg, #0e1828, #0b141f); padding: 8px 9px; }
+.ws-source-thumb { flex: 0 0 64px; width: 64px; height: 48px; object-fit: cover; border-radius: 7px; border: 1px solid #26374f; }
+.ws-source-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.ws-source-main > a { color: #9fd8ff; font-size: 12.5px; line-height: 1.35; text-decoration: none; overflow-wrap: anywhere; }
+.ws-source-main > a:hover, .ws-source-main > a:focus-visible { text-decoration: underline; }
+.ws-source-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 1px; }
+.ws-chip-row { list-style: none; padding: 0; margin: 6px 0 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+.ws-entity-chip { border: 1px solid #26374f; border-radius: 999px; background: #101d31; padding: 4px 9px; font-size: 11.5px; color: #d9e9fb; }
+.ws-entity-chip span { margin-left: 5px; font-size: 9.5px; text-transform: uppercase; letter-spacing: .05em; color: #7fa1c7; }
+.ws-heading-icon { display: inline-flex; margin-right: 6px; vertical-align: -3px; color: #67e8f9; }
+.ws-band-bar { display: flex; height: 8px; margin: 8px 0; border-radius: var(--radius-pill); overflow: hidden; background: rgba(255, 255, 255, 0.06); }
+.ws-band-bar > span { display: block; height: 100%; }
+.ws-sev-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 
 .ws-layer-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .ws-layer-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); font-size: 12px; }
@@ -1069,49 +1100,54 @@
 }
 
 /* ------------------------------------------------------------------ */
-/* Map workspace: viewport-aware grid                                  */
+/* Map workspace: scrolling page, dominant map                         */
 /*                                                                     */
-/* .ws-map-view fills the locked map screen: slim header row, compact  */
-/* filter bar, then a grid of [map column | intelligence panel],      */
-/* with the timeline + events drawer inside the map column. The        */
-/* canvas flexes; the panel is fixed-width and collapsible, and the    */
-/* map expands automatically when it is collapsed.                     */
+/* The workspace is a normal scrolling page (the shell's main column   */
+/* scrolls): slim header row, compact filter bar, then a grid of       */
+/* [map column | intelligence panel]. The canvas takes a large,        */
+/* viewport-derived height so the map owns the first screen; the       */
+/* events drawer flows below it and is reached by scrolling the page.  */
+/* The intelligence panel is wider than before and sticky, so it       */
+/* stays beside the map while the page scrolls, with its own internal  */
+/* scroll for long content. Collapsing it gives the map full width.    */
+/* A plain mouse wheel scrolls the page everywhere, including over     */
+/* the globe (Ctrl/Cmd+wheel zooms; see useGlobeInit).                 */
 /* ------------------------------------------------------------------ */
-.ws-map-view {
-  display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0;
-  /* The map screen's shell is height-locked, so the workspace view is
-     the page-level scroll region: when the header, wrapped filter bar,
-     timeline and events drawer together exceed the viewport, the view
-     scrolls vertically instead of clipping content behind the shell's
-     overflow: hidden. The map canvas keeps a usable minimum height
-     (below), the intelligence panel and the events drawer keep their
-     own internal scroll, and horizontal overflow is never allowed. */
-  overflow-y: auto;
-  overflow-x: hidden;
-}
+.ws-map-view { display: flex; flex-direction: column; gap: 10px; }
 .ws-map-grid {
-  /* Fill the screen (flex-basis 0, so tall panel content can never
-     inflate the layout), but never shrink below the map column's
-     floor - canvas minimum + timeline + drawer head. Past that
-     floor the workspace view scrolls instead of crushing the map. */
-  flex: 1;
-  min-height: 440px;
-  grid-template-columns: minmax(0, 1fr) minmax(288px, 316px);
-  align-items: stretch;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 364px);
+  gap: 12px;
+  align-items: start;
 }
 .ws-map-grid.is-panel-collapsed { grid-template-columns: minmax(0, 1fr); }
-.ws-map-main { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; min-height: 0; }
-.ws-map-canvas { flex: 1; min-height: 320px; }
-/* Inside the workspace the canvas owns the height: the legacy 880px /
-   520px minimums from the old dashboard would overflow laptop
-   viewports, so both surfaces fill the canvas instead. */
+.ws-map-main { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.ws-map-canvas {
+  /* Big map: nearly the whole first screen tall, on every display. */
+  height: clamp(520px, calc(100dvh - 178px), 920px);
+}
+/* Both surfaces fill the canvas box exactly (the legacy 880px/520px
+   minimums from the old dashboard no longer apply in the workspace). */
 .ws-map-canvas .globe-stage, .ws-map-canvas .globe { min-height: 0; height: 100%; }
 .ws-map-canvas .flatmap-stage { min-height: 0; height: 100%; }
 .ws-map-canvas .flatmap-svg { min-height: 0; height: 100%; }
 /* The floating legend + toolbar carry the guidance in the workspace;
    the legacy bottom-left hint would overlap them. */
 .ws-map-canvas .globe-interaction-hint { display: none; }
-.ws-map-aside { min-height: 0; overflow-y: auto; padding-right: 2px; }
+.ws-map-aside {
+  position: sticky;
+  top: 8px;
+  max-height: calc(100dvh - 96px);
+  overflow-y: auto;
+  padding-right: 2px;
+}
+/* How to scroll/zoom, stated once on the canvas itself. */
+.ws-map-scroll-hint {
+  position: absolute; right: 12px; bottom: 12px; z-index: 6;
+  padding: 5px 9px; border: 1px solid var(--line); border-radius: 999px;
+  background: rgba(4, 14, 25, 0.82); color: var(--muted);
+  font-size: 10.5px; line-height: 1.35; pointer-events: none;
+}
 
 /* Slim map header row (title + surface/mode switches) */
 .ws-map-view .ws-view-head { margin: 0; padding: 2px 2px 0; }
@@ -1169,7 +1205,7 @@
 }
 .ws-map-popover h3 { margin: 0 0 8px; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
 
-.ws-filter-bar .ws-button, .ws-timeline-bar .ws-button {
+.ws-filter-bar .ws-button {
   display: inline-flex; align-items: center; gap: 6px;
 }
 
@@ -1226,14 +1262,6 @@
 .ws-source-item { display: flex; flex-direction: column; gap: 2px; }
 .ws-source-item a { color: var(--cyan-soft); font-size: 13px; }
 
-/* Bottom timeline bar */
-.ws-timeline-bar {
-  display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap;
-  padding: 7px 10px; border: 1px solid var(--line); border-radius: var(--radius-md);
-  background: var(--surface);
-}
-.ws-timeline-slider { flex: 1; min-width: 160px; }
-
 @media (max-width: 1180px) {
   /* Laptop/tablet: panel overlays the map column instead of shrinking it. */
   .ws-map-grid { grid-template-columns: minmax(0, 1fr); }
@@ -1254,8 +1282,8 @@
 
 /* Mobile/small tablet: contextual panel becomes a bottom sheet. */
 @media (max-width: 860px) {
-  .ws-map-canvas { min-height: 360px; }
-  .ws-map-grid { position: relative; min-height: 480px; }
+  .ws-map-canvas { height: 58dvh; min-height: 380px; }
+  .ws-map-grid { position: relative; }
   /* Any contextual selection (event, cluster or country): the
      intelligence panel becomes a bottom sheet so the map stays
      visible; the sheet scrolls independently. `top: auto` and

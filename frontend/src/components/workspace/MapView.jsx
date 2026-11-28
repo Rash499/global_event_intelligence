@@ -102,14 +102,10 @@ export default function MapView({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [globeResetKey, setGlobeResetKey] = useState(0);
   const [flatResetSignal, setFlatResetSignal] = useState(0);
-  const [playing, setPlaying] = useState(false);
   const canvasRef = useRef(null);
   // Dual map surface (worldmonitor pattern): 3D globe or flat 2D map, same
   // data and click routing either way.
   const [viewMode, setViewMode] = useState("globe");
-  // Time replay: when set, only events that had occurred by
-  // (window start + replayDays) are shown. Null = live (whole window).
-  const [replayDays, setReplayDays] = useState(null);
 
   const allLayersOn = enabledLayers.length === MAP_LAYERS.length;
   const categoriesParam = useMemo(
@@ -166,26 +162,8 @@ export default function MapView({
   const displayItems = fallbackActive ? fallbackLayer.data.items : items;
   const displayData = fallbackActive ? fallbackLayer.data : layer.data;
 
-  // Time replay works over the already-fetched rows: an event is visible
-  // when its occurrence time is at or before the replay cutoff. Events
-  // without an occurrence time are hidden during replay (and counted in
-  // the replay note) rather than silently kept or dropped.
-  const replayActive = replayDays !== null && replayDays < days;
-  const replayCutoffMs = useMemo(
-    () =>
-      replayActive
-        ? Date.now() - (days - replayDays) * 24 * 60 * 60 * 1000
-        : null,
-    [replayActive, replayDays, days]
-  );
   const visibleItems = useMemo(() => {
     let rows = displayItems;
-    if (replayActive && replayCutoffMs !== null) {
-      rows = rows.filter((event) => {
-        const t = event.occurred_at ? Date.parse(event.occurred_at) : NaN;
-        return Number.isFinite(t) && t <= replayCutoffMs;
-      });
-    }
     // Advanced filters apply to the same fetched rows the markers use.
     if (minImportance !== "") {
       const floor = Number(minImportance);
@@ -207,8 +185,7 @@ export default function MapView({
       rows = rows.filter((event) => event.country_code === countryFilter);
     }
     return rows;
-  }, [displayItems, replayActive, replayCutoffMs, minImportance, minConfidence, countryFilter]);
-  const replayHiddenCount = displayItems.length - visibleItems.length;
+  }, [displayItems, minImportance, minConfidence, countryFilter]);
 
   // Country options for the advanced filter come from the fetched set
   // (before the country filter itself is applied).
@@ -284,42 +261,7 @@ export default function MapView({
   // display anchor, labelled with its count - never disguised as a pin.
   // Suppressed in "coordinates" precision mode, where the user explicitly
   // asked for located incidents only.
-  // During replay the backend shading describes the whole window, so the
-  // aggregates are regrouped from the visible country-level rows instead
-  // (positions still come from the backend's country display anchors).
-  const replayShading = useMemo(() => {
-    if (!replayActive) return null;
-    const anchors = new Map(
-      shading
-        .filter((row) => row.latitude != null && row.longitude != null)
-        .map((row) => [row.country_code, row])
-    );
-    const grouped = new Map();
-    for (const event of countryLevel) {
-      const anchor = anchors.get(event.country_code);
-      if (!anchor) continue;
-      const entry =
-        grouped.get(event.country_code) ||
-        {
-          country_code: event.country_code,
-          country: event.country || anchor.country,
-          events: 0,
-          max_severity: null,
-          latitude: anchor.latitude,
-          longitude: anchor.longitude,
-          is_country_aggregate: true,
-        };
-      entry.events += 1;
-      if (event.severity != null) {
-        entry.max_severity =
-          entry.max_severity == null ? event.severity : Math.max(entry.max_severity, event.severity);
-      }
-      grouped.set(event.country_code, entry);
-    }
-    return [...grouped.values()];
-  }, [replayActive, shading, countryLevel]);
-
-  const effectiveShading = replayShading ?? shading;
+  const effectiveShading = shading;
 
   // One dot per country-level event, arranged in a small deterministic
   // golden-angle spiral around the country's display anchor (the same
@@ -444,22 +386,6 @@ export default function MapView({
   const detailEvent =
     detail.data && selected && detail.data.id === selected.id ? detail.data : null;
 
-  // Chronological playback: step the replay cursor through the window.
-  useEffect(() => {
-    if (!playing) return undefined;
-    const timer = window.setInterval(() => {
-      setReplayDays((current) => {
-        const next = (current ?? 0) + days / 24;
-        if (next >= days) {
-          setPlaying(false);
-          return null;
-        }
-        return next;
-      });
-    }, 650);
-    return () => window.clearInterval(timer);
-  }, [playing, days]);
-
   const toggleFullscreen = useCallback(() => {
     const node = canvasRef.current;
     if (!node) return;
@@ -492,8 +418,6 @@ export default function MapView({
     setCountryFilter("");
     setEnabledLayers(ALL_LAYER_IDS);
     setDays(7);
-    setReplayDays(null);
-    setPlaying(false);
   }, []);
 
   const activeFilterChips = useMemo(() => {
@@ -506,9 +430,8 @@ export default function MapView({
     if (minConfidence !== "") chips.push({ id: "confidence", label: `Confidence ≥ ${minConfidence}`, clear: () => setMinConfidence("") });
     if (countryFilter) chips.push({ id: "country", label: `Country: ${countryOptions.find((option) => option.code === countryFilter)?.name || countryFilter}`, clear: () => setCountryFilter("") });
     if (!allLayersOn) chips.push({ id: "layers", label: `${enabledLayers.length}/${MAP_LAYERS.length} layers`, clear: () => setEnabledLayers(ALL_LAYER_IDS) });
-    if (replayActive) chips.push({ id: "replay", label: "Time replay active", clear: () => { setReplayDays(null); setPlaying(false); } });
     return chips;
-  }, [scope, precision, category, minSeverity, minImportance, minConfidence, countryFilter, countryOptions, allLayersOn, enabledLayers.length, replayActive]);
+  }, [scope, precision, category, minSeverity, minImportance, minConfidence, countryFilter, countryOptions, allLayersOn, enabledLayers.length]);
 
   const handleCountry = useCallback(
     (country) => {
@@ -587,6 +510,20 @@ export default function MapView({
                 </button>
               ))}
             </fieldset>
+            <fieldset className="ws-segmented">
+              <legend>Window</legend>
+              {[1, 7, 30].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  aria-pressed={days === preset}
+                  className={days === preset ? "is-active" : ""}
+                  onClick={() => setDays(preset)}
+                >
+                  {preset === 1 ? "24h" : `${preset}d`}
+                </button>
+              ))}
+            </fieldset>
             <label className="ws-field ws-field-narrow">
               <span>Min severity</span>
               <input
@@ -630,7 +567,6 @@ export default function MapView({
                   type="number" min="1" max="90" value={days}
                   onChange={(event) => {
                     setDays(Math.max(1, Math.min(90, Number(event.target.value) || 1)));
-                    setReplayDays(null);
                   }}
                 />
               </label>
@@ -685,16 +621,6 @@ export default function MapView({
           No major events ({layer.data?.major_definition || "severity ≥ 6.5 or importance ≥ 8"}) were stored in the
           last {days} days, so the map is showing all events in that window instead. Collect more data or widen
           the window to see major events here.
-        </p>
-      )}
-
-      {replayActive && (
-        <p className="ws-inline-note" role="status">
-          Time replay: showing {formatCount(visibleItems.length, "event")} that had occurred by{" "}
-          {new Date(replayCutoffMs).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })} —{" "}
-          {formatCount(replayHiddenCount, "event")} later in (or undated in) the fetched window{" "}
-          {replayHiddenCount === 1 ? "is" : "are"} hidden, and country aggregates are regrouped for this
-          point in time.
         </p>
       )}
 
@@ -778,54 +704,10 @@ export default function MapView({
               <ErrorState error={layer.error} onRetry={layer.reload} title="Map layer unavailable" />
             </div>
           )}
-        </div>
-
-        {mode === "events" && (
-          <div className="ws-timeline-bar" aria-label="Time controls">
-            <fieldset className="ws-segmented">
-              <legend>Window</legend>
-              {[1, 7, 30].map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  aria-pressed={days === preset}
-                  className={days === preset ? "is-active" : ""}
-                  onClick={() => { setDays(preset); setReplayDays(null); setPlaying(false); }}
-                >
-                  {preset === 1 ? "24h" : `${preset}d`}
-                </button>
-              ))}
-            </fieldset>
-            <button type="button" className="ws-button" onClick={() => setPlaying((value) => !value)} aria-pressed={playing}>
-              <Icon name={playing ? "pause" : "play"} size={13} /> {playing ? "Pause" : "Play"}
-            </button>
-            <span className="ws-muted ws-small" role="status">
-              {replayActive
-                ? `Showing events up to ${new Date(replayCutoffMs).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}`
-                : `Live · last ${days} day${days === 1 ? "" : "s"}`}
-            </span>
-            <input
-              className="ws-timeline-slider"
-              type="range"
-              min="0"
-              max={days}
-              step="0.25"
-              value={replayDays ?? days}
-              aria-label="Time replay position in the selected window"
-              onChange={(event) => {
-                const value = Number(event.target.value);
-                setReplayDays(value >= days ? null : value);
-                setPlaying(false);
-                setSelectedCluster(null);
-              }}
-            />
-            {replayActive && (
-              <button type="button" className="ws-button" onClick={() => { setReplayDays(null); setPlaying(false); }}>
-                Back to live
-              </button>
-            )}
+          <div className="ws-map-scroll-hint" aria-hidden="true">
+            {viewMode === "globe" ? "Scroll = page · Ctrl + scroll = zoom · drag = rotate" : "Scroll = page · drag = pan"}
           </div>
-        )}
+        </div>
 
         {mode === "events" && visibleItems.length > 0 && (
           <div className="ws-events-drawer">
@@ -873,6 +755,7 @@ export default function MapView({
         <aside className={selected || selectedCluster || selectedCountryLocal ? "ws-map-aside is-sheet" : "ws-map-aside"}>
           <div className="ws-intel-head">
             <strong>
+              <Icon name={selected ? "pin" : selectedCluster ? "cluster" : selectedCountryLocal ? "countries" : "map"} size={16} />{" "}
               Intelligence ·{" "}
               <span className="ws-intel-context">
                 {selected ? "Event" : selectedCluster ? "Cluster" : selectedCountryLocal ? "Country" : "Global"}
@@ -927,7 +810,6 @@ export default function MapView({
             topCountries={topCountries}
             onSelectCountryRow={selectCountryLocal}
             spatial={spatial}
-            replayActive={replayActive}
             backendCoverage={displayData?.coverage || null}
             effectiveShading={effectiveShading}
             onShadingCountry={selectCountryLocal}
