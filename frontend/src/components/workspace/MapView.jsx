@@ -101,7 +101,7 @@ export default function MapView({
       getMapEvents({
         days,
         precision,
-        limit: scope === "major" ? 2000 : 500,
+        limit: 2000,
         ...(scope === "major" ? { major_only: true } : {}),
         ...(categoriesParam !== null ? { categories: categoriesParam } : {}),
         ...(category ? { category } : {}),
@@ -229,25 +229,41 @@ export default function MapView({
 
   const effectiveShading = replayShading ?? shading;
 
-  const aggregatePoints = useMemo(
-    () =>
-      precision === "coordinates"
-        ? []
-        : effectiveShading
-            .filter((row) => row.latitude != null && row.longitude != null)
-            .map((row) => ({
-              id: `country-aggregate-${row.country_code}`,
-              title: `${row.events} event${row.events === 1 ? "" : "s"} in ${row.country || row.country_code}`,
-              country: row.country,
-              country_code: row.country_code,
-              latitude: row.latitude,
-              longitude: row.longitude,
-              importance: row.max_severity ?? 0,
-              aggregate_count: row.events,
-              is_country_aggregate: true,
-            })),
-    [effectiveShading, precision]
-  );
+  // One dot per country-level event, arranged in a small deterministic
+  // golden-angle spiral around the country's display anchor (the same
+  // anchor the aggregate bubbles used). Every located event is visible
+  // on the map, as on the reference globe; the dot is a display glyph
+  // for "reported in this country", never a claimed incident location -
+  // it is smaller, softer-coloured, and its label says so. Suppressed in
+  // "coordinates" precision mode, where the user explicitly asked for
+  // located incidents only. Unlocated events still get no dot: there is
+  // no honest position for them, and they stay counted in the coverage
+  // panel and the lists instead.
+  const countryPoints = useMemo(() => {
+    if (precision === "coordinates") return [];
+    const anchors = new Map(
+      shading
+        .filter((row) => row.latitude != null && row.longitude != null)
+        .map((row) => [row.country_code, row])
+    );
+    const perCountryIndex = new Map();
+    return countryLevel.flatMap((event) => {
+      const anchor = anchors.get(event.country_code);
+      if (!anchor) return [];
+      const index = perCountryIndex.get(event.country_code) || 0;
+      perCountryIndex.set(event.country_code, index + 1);
+      const angle = index * 2.399963; // golden angle, deterministic
+      const radius = Math.min(2.4, 0.55 * Math.sqrt(index));
+      return [
+        {
+          ...event,
+          latitude: anchor.latitude + radius * Math.sin(angle),
+          longitude: anchor.longitude + radius * Math.cos(angle),
+          is_country_level: true,
+        },
+      ];
+    });
+  }, [countryLevel, shading, precision]);
 
   // Nearby pins are merged into disclosed cluster markers (position = the
   // average of the reported locations) so dense regions stay readable.
@@ -262,8 +278,8 @@ export default function MapView({
   );
 
   const globeEvents = useMemo(
-    () => [...pinPoints, ...aggregatePoints],
-    [pinPoints, aggregatePoints]
+    () => [...pinPoints, ...countryPoints],
+    [pinPoints, countryPoints]
   );
 
   const freshness = displayData?.freshness;
@@ -310,7 +326,7 @@ export default function MapView({
               ? "Country conditions from Open-Meteo. The severity index is an application score, not an official warning."
               : scope === "major"
                 ? `All major events from the last ${days} days (${layer.data?.major_definition || "severity ≥ 6.5 or importance ≥ 8"}). Pins only where a source reported coordinates; country-level events are shaded, not pinned.`
-                : "Pins are plotted only where a source reported coordinates. Country-level events are shaded, not pinned."}
+                : "Every located event gets a dot: pins where a source reported coordinates, smaller country dots where only the country is known (exact location not reported). Unlocated events are counted in the coverage panel, never placed."}
           </p>
         </div>
         <div className="ws-head-meta">
@@ -572,11 +588,11 @@ export default function MapView({
               <div><dt>Plotted pins</dt><dd>{formatNumber(plottable.length)}</dd></div>
               <div><dt>Pin clusters</dt><dd>{formatNumber(clusterPoints.length)}</dd></div>
               <div><dt>Layers on</dt><dd>{enabledLayers.length}/{MAP_LAYERS.length}</dd></div>
-              <div><dt>Country aggregates</dt><dd>{formatNumber(aggregatePoints.length)}</dd></div>
+              <div><dt>Country-level dots</dt><dd>{formatNumber(countryPoints.length)}</dd></div>
               <div><dt>Country-level events</dt><dd>{formatNumber(countryLevel.length)}</dd></div>
               <div><dt>Unknown location</dt><dd>{formatNumber(unknownLocation.length)}</dd></div>
               <div><dt>Scope</dt><dd>{scope === "major" ? `major events · last ${days}d` : `all events · last ${days}d`}</dd></div>
-              <div><dt>Rows fetched</dt><dd>{formatNumber(displayItems.length)} (cap {scope === "major" && !fallbackActive ? 2000 : 500})</dd></div>
+              <div><dt>Rows fetched</dt><dd>{formatNumber(displayItems.length)} (cap {fallbackActive ? 500 : 2000})</dd></div>
             </dl>
             {displayData?.coverage && (
               <p className="ws-muted ws-small">

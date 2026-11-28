@@ -1394,11 +1394,13 @@ def map_events(
 ):
     """Events for the map, with their location precision made explicit.
 
-    The frontend must never plot a country-level event as a point: it would put
-    a fabricated coordinate on the map. So each feature carries
-    ``location_precision`` and the caller decides how to render it (region
-    shading / list instead of a pin). Events without any location are excluded
-    from this layer and reported in ``excluded`` so the count is honest.
+    A country-level event never carries coordinates in ``items``: putting
+    a point on it would fabricate an incident location. Each item carries
+    ``location_precision`` so the caller can render it honestly - the UI
+    draws smaller, disclosed "country dots" for such events from the
+    ``country_shading`` display anchors (never described as incident
+    locations) plus region shading and lists. Events without any
+    location are excluded from placement and counted in ``coverage``.
     """
     since = _iso(datetime.now(timezone.utc) - timedelta(days=days))
     conditions = [
@@ -1606,8 +1608,9 @@ def map_events(
             ],
             "note": (
                 "Pins use coordinates reported by the source or resolved by the "
-                "geocoder. Country-level events are shaded by country and never "
-                "plotted as a point."
+                "geocoder. Country-level events are shaded by country and shown "
+                "as smaller country dots at a display anchor; a country dot is "
+                "not an incident location."
             ),
         },
     }

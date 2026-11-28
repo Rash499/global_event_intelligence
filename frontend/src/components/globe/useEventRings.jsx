@@ -5,6 +5,9 @@ export function useEventRings({ globeRef, events }) {
   useEffect(() => {
     if (!globeRef.current) return;
 
+    // High-importance dots ring, as on the reference globe - including
+    // per-event country dots (the ring sits on the display anchor, like
+    // the dot). Clusters and legacy aggregates do not ring.
     const importantEvents = events.filter(
       (event) =>
         event.latitude !== null &&

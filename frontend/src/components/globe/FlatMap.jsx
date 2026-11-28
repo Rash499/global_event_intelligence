@@ -122,7 +122,9 @@ export default function FlatMap({
               ? 9
               : point.is_country_aggregate
                 ? 8
-                : 3.2 + Math.min(2.8, (point.importance || 0) * 0.3);
+                : point.is_country_level
+                  ? 5
+                  : 3.2 + Math.min(2.8, (point.importance || 0) * 0.3);
             return (
               <g
                 key={point.id}
