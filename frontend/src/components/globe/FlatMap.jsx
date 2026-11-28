@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { loadWorldGeoJSON } from "../../services/worldGeoJson.jsx";
 import { getPolygonCapColor, getPointColor } from "./globeColors";
+import { pointImportance } from "./mapPoints.jsx";
 import {
   FLAT_VIEW_H,
   FLAT_VIEW_W,
@@ -177,7 +178,7 @@ export default function FlatMap({
                 ? 8
                 : point.is_country_level
                   ? 5
-                  : 3.2 + Math.min(2.8, (point.importance || 0) * 0.3);
+                  : 3.2 + Math.min(2.8, pointImportance(point) * 0.3);
             return (
               <g
                 key={point.id}

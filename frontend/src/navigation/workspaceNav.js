@@ -84,14 +84,18 @@ export function navReducer(state, action) {
     case "dashboard":
       return { ...state, ...cleared, page: "dashboard" };
     // Kept for backwards compatibility with existing callers/tests.
+    // Weather is a layer of the map workspace, so it lands on "map"
+    // (it used to land on "overview" back when overview hosted the map).
     case "weather":
-      return { ...state, ...cleared, page: "overview", mode: "weather" };
+      return { ...state, ...cleared, page: "map", mode: "weather" };
     case "historical":
       return { ...state, ...cleared, page: "historical", mode: "events" };
     case "assistant":
       return { ...state, ...cleared, page: "assistant" };
     case "setMode":
-      return { ...state, ...cleared, page: "overview", mode: action.mode };
+      // Mode toggling happens inside the map workspace; it must stay
+      // there rather than bouncing the user to the overview page.
+      return { ...state, ...cleared, page: "map", mode: action.mode };
     case "selectEvent":
       return {
         ...state,
@@ -135,7 +139,7 @@ export function deriveScreen(state) {
   return state.page;
 }
 
-/** True when the shell should render the globe surface. */
+/** True when the current screen is the full map workspace. */
 export function isMapScreen(state) {
-  return deriveScreen(state) === "overview" || deriveScreen(state) === "map";
+  return deriveScreen(state) === "map";
 }

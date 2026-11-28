@@ -371,21 +371,20 @@ function IntelligenceWorkspace({ user, onLogout }) {
             <GlobalEventDashboard events={[]} />
           </main>
         );
+      case "countries":
+        return (
+          <main className="app app-page">
+            <CountriesView onSelectEvent={openEvent} />
+          </main>
+        );
       case "overview":
       default:
+        // Overview is a supporting intelligence summary. The full map
+        // workspace lives only on the "map" screen - rendering a second
+        // MapView here made Overview a competing map dashboard.
         return (
           <main className="app app-page">
             <OverviewView onSelectEvent={openEvent} onNavigate={navigate} />
-            <MapView
-              mode={mode}
-              onModeChange={(next) => dispatch({ type: "setMode", mode: next })}
-              onSelectEvent={openEvent}
-              onSelectCountry={handleCountrySelect}
-              weather={weather}
-              weatherLoading={weatherLoading}
-              onSelectWeather={(item) => dispatch({ type: "selectWeather", weather: item })}
-              selectedCountryCode={selectedCountry?.code}
-            />
           </main>
         );
     }

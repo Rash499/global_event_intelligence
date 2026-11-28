@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { getRingColor } from "./globeColors";
+import { pointImportance } from "./mapPoints.jsx";
 
 export function useEventRings({ globeRef, events }) {
   useEffect(() => {
@@ -12,7 +13,7 @@ export function useEventRings({ globeRef, events }) {
       (event) =>
         event.latitude !== null &&
         event.longitude !== null &&
-        event.importance >= 7 &&
+        pointImportance(event) >= 7 &&
         !event.is_country_aggregate &&
         !event.is_cluster
     );
@@ -22,7 +23,7 @@ export function useEventRings({ globeRef, events }) {
       .ringLat("latitude")
       .ringLng("longitude")
       .ringColor(getRingColor)
-      .ringMaxRadius((event) => 1.8 + event.importance * 0.28)
+      .ringMaxRadius((event) => 1.8 + pointImportance(event) * 0.28)
       .ringPropagationSpeed(1.15)
       .ringRepeatPeriod(1200);
   }, [globeRef, events]);

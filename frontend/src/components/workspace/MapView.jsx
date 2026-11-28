@@ -17,6 +17,7 @@ import {
   layerFreshness,
 } from "../globe/mapLayers.jsx";
 import { clusterMapPoints } from "../globe/mapClustering.jsx";
+import { normalizeMapPoint } from "../globe/mapPoints.jsx";
 import { ErrorState, UpdatedAt } from "./primitives.jsx";
 
 const PRECISION_MODES = [
@@ -89,7 +90,7 @@ export default function MapView({
   const [selectedCountryLocal, setSelectedCountryLocal] = useState(null);
   const [boundaries, setBoundaries] = useState(true);
   const [zoomSignal, setZoomSignal] = useState(null);
-  const [drawerOpen, setDrawerOpen] = useState(true);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [globeResetKey, setGlobeResetKey] = useState(0);
   const [flatResetSignal, setFlatResetSignal] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -214,7 +215,7 @@ export default function MapView({
     () =>
       visibleItems
         .filter((event) => isPlottable(event))
-        .map((event) => ({ ...event, importance: event.severity ?? event.importance ?? 0 })),
+        .map((event) => normalizeMapPoint(event)),
     [visibleItems]
   );
 
@@ -225,7 +226,7 @@ export default function MapView({
     () =>
       visibleItems
         .filter((event) => event.country_code)
-        .map((event) => ({ ...event, importance: event.severity ?? event.importance ?? 0 })),
+        .map((event) => normalizeMapPoint(event)),
     [visibleItems]
   );
 
@@ -422,7 +423,11 @@ export default function MapView({
     () => (selected?.id ? getEvent(selected.id) : Promise.resolve(null)),
     [selected?.id]
   );
-  const detailEvent = detail.data || null;
+  // useApiResource keeps the previous event's data while the next one
+  // loads: only trust detail that belongs to the current selection, so
+  // the panel never shows event A's summary under event B's title.
+  const detailEvent =
+    detail.data && selected && detail.data.id === selected.id ? detail.data : null;
 
   // Chronological playback: step the replay cursor through the window.
   useEffect(() => {
@@ -748,7 +753,7 @@ export default function MapView({
           )}
           {showLegend && mode === "events" && (
             <div className="ws-map-legend" aria-label="Marker legend">
-              <strong>Severity</strong> <span className="ws-legend-dot" style={{ background: "#f43f5e" }} /> Critical <span className="ws-legend-dot" style={{ background: "#f59e0b" }} /> High <span className="ws-legend-dot" style={{ background: "#eab308" }} /> Elevated <span className="ws-legend-dot" style={{ background: "#38bdf8" }} /> Moderate · <span className="ws-legend-sky" /> country-level (display anchor) · <span className="ws-legend-ring" /> importance ≥ 7 · Larger = more important
+              <strong>Colour = severity</strong> <span className="ws-legend-dot" style={{ background: "#ff5d7a" }} /> Critical <span className="ws-legend-dot" style={{ background: "#ff9f43" }} /> High <span className="ws-legend-dot" style={{ background: "#ffd166" }} /> Moderate <span className="ws-legend-dot" style={{ background: "#36b8ff" }} /> Low <span className="ws-legend-dot" style={{ background: "#7d93a8" }} /> Minimal · <span className="ws-legend-sky" /> country-level (display anchor) · <span className="ws-legend-ring" /> ring = importance ≥ 7 · <strong>Size = importance</strong> (unscored events use the baseline size)
               {heatmap && <div className="ws-legend-note">Heatmap brightness = number of located events (reporting density), not severity.</div>}
             </div>
           )}
@@ -852,15 +857,27 @@ export default function MapView({
 {panelOpen && (
         <aside className={selected ? "ws-map-aside is-sheet" : "ws-map-aside"}>
           <div className="ws-intel-head">
-            <strong>Intelligence</strong>
-            <button
-              type="button"
-              className="ws-intel-collapse"
-              aria-label="Collapse intelligence panel"
-              onClick={() => setPanelOpen(false)}
-            >
-              <Icon name="panelRight" size={15} />
-            </button>
+            <strong>
+              Intelligence ·{" "}
+              <span className="ws-intel-context">
+                {selected ? "Event" : selectedCluster ? "Cluster" : selectedCountryLocal ? "Country" : "Global"}
+              </span>
+            </strong>
+            <span>
+              {selected && (
+                <button type="button" className="ws-intel-collapse" onClick={detail.reload} title="Reload event detail">
+                  Refresh
+                </button>
+              )}
+              <button
+                type="button"
+                className="ws-intel-collapse"
+                aria-label="Collapse intelligence panel"
+                onClick={() => setPanelOpen(false)}
+              >
+                <Icon name="panelRight" size={15} />
+              </button>
+            </span>
           </div>
           <MapIntelPanel
             mode={mode}
@@ -872,9 +889,15 @@ export default function MapView({
             onRetryDetail={detail.reload}
             onBackFromEvent={() => { setSelected(null); setSelectedCluster(null); }}
             onOpenInvestigation={(event) => onSelectEvent?.(event)}
+            onOpenRelated={(eventId) => onSelectEvent?.({ id: eventId })}
             selectedCluster={selectedCluster}
             onCloseCluster={() => setSelectedCluster(null)}
             onOpenClusterEvent={(event) => onSelectEvent?.({ id: event.id, event })}
+            onZoomCluster={(cluster) => {
+              if (cluster?.latitude != null && cluster?.longitude != null) {
+                setFocusPoint({ latitude: cluster.latitude, longitude: cluster.longitude, nonce: Date.now() });
+              }
+            }}
             selectedCountry={selectedCountryLocal}
             countryEvents={selectedCountryEvents}
             shadingRow={selectedShadingRow}

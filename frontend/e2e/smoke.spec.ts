@@ -39,3 +39,80 @@ test("login, map loads, alerts view is accessible", async ({ page, request }) =>
   const serious = accessibility.violations.filter((violation) => ["critical", "serious"].includes(violation.impact || ""));
   expect(serious, JSON.stringify(serious.map(({ id, description, nodes }) => ({ id, description, count: nodes.length })))).toEqual([]);
 });
+
+async function loginAndOpen(page, request) {
+  // Best-effort: the first test asserts seeding works; repeat calls
+  // may be rejected once demo rows exist, which is fine here.
+  await request.post(`${api}/api/events/seed`, { data: { confirm: true } });
+  const email = `e2e-layout-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.com`;
+  const register = await request.post(`${api}/api/auth/register`, {
+    data: { display_name: "E2E Layout", email, password: "local-demo-password" },
+  });
+  expect(register.ok()).toBeTruthy();
+  const login = await request.post(`${api}/api/auth/login`, {
+    data: { email, password: "local-demo-password" },
+  });
+  expect(login.ok()).toBeTruthy();
+  const session = await login.json();
+  await page.addInitScript((token) => {
+    window.localStorage.setItem("gei.auth.access_token", token);
+  }, session.access_token);
+  await page.goto("/");
+}
+
+test("countries navigation opens the countries page (not overview)", async ({ page, request }) => {
+  await loginAndOpen(page, request);
+  const navigation = page.getByRole("navigation", { name: "Workspace" });
+  await navigation.getByRole("button", { name: /Countries/ }).click();
+  await expect(page.getByRole("heading", { name: "Country indicators" })).toBeVisible();
+});
+
+test("map dominates the workspace and expands when the panel collapses", async ({ page, request }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await loginAndOpen(page, request);
+
+  const canvas = page.locator(".ws-map-canvas");
+  await expect(canvas).toBeVisible();
+  const viewport = page.viewportSize();
+  const withPanel = await canvas.boundingBox();
+  expect(withPanel).not.toBeNull();
+  // The map is the dominant element: most of the width and height.
+  expect(withPanel.width).toBeGreaterThan(viewport.width * 0.55);
+  expect(withPanel.height).toBeGreaterThan(viewport.height * 0.45);
+
+  await page.getByRole("button", { name: "Collapse intelligence panel" }).click();
+  await expect(page.getByRole("button", { name: "Intelligence", exact: true })).toBeVisible();
+  const collapsed = await canvas.boundingBox();
+  expect(collapsed.width).toBeGreaterThan(withPanel.width + 200);
+});
+
+test("mobile: selecting an event opens a bottom sheet, not a top panel", async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await loginAndOpen(page, request);
+
+  const canvas = page.locator(".ws-map-canvas");
+  await expect(canvas).toBeVisible();
+
+  // Widen the window so seeded demo events are in range, then expand
+  // the (default-collapsed) events drawer and pick an event.
+  await page.getByRole("button", { name: /Advanced filters/ }).click();
+  await page.getByLabel(/Window \(days\)/).fill("90");
+  await page.getByRole("button", { name: /Events in this view/ }).click();
+  const firstEvent = page.locator(".ws-view-list li button").first();
+  await expect(firstEvent).toBeVisible();
+  await firstEvent.click();
+
+  const sheet = page.locator(".ws-map-aside.is-sheet");
+  await expect(sheet).toBeVisible();
+  // getBoundingClientRect: true viewport coordinates for a fixed
+  // element (boundingBox() is offset by the shell's document scroll).
+  const rect = await sheet.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return { top: r.top, bottom: r.bottom, height: r.height, position: getComputedStyle(el).position };
+  });
+  expect(rect.position, `sheet rect=${JSON.stringify(rect)}`).toBe("fixed");
+  // Bottom sheet: anchored to the bottom of the viewport, not the top.
+  expect(Math.abs(rect.bottom - 844), `sheet rect=${JSON.stringify(rect)}`).toBeLessThan(24);
+  expect(rect.top).toBeGreaterThan(200);
+  expect(rect.height).toBeLessThan(844 * 0.75);
+});

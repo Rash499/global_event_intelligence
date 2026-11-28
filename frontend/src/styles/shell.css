@@ -32,7 +32,13 @@
 .app-root.is-map .app-page {
   height: 100%;
   max-width: none;
-  padding: 10px 12px 12px;
+  padding: 8px;
+  /* The legacy `pageIn` entrance animation on .app-page keeps a
+     keyframe transform forever via `both` fill mode, which turns the
+     page container into a containing block for the mobile sheet's
+     position:fixed and anchors it outside the viewport. The map
+     workspace does not need the page intro animation. */
+  animation: none;
 }
 
 /* ------------------------------ Header ---------------------------- */

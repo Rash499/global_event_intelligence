@@ -33,6 +33,28 @@ describe("workspaceNav", () => {
     }
   });
 
+  it("countries section resolves to the countries screen (regression: it used to fall through to overview)", () => {
+    const state = navReducer(initialNavState, { type: "navigate", page: "countries" });
+    expect(state.page).toBe("countries");
+    expect(deriveScreen(state)).toBe("countries");
+    expect(deriveActiveView(state)).toBe("countries");
+    // Selecting a country (map/search) layers the country detail screen
+    // on top, which is a different screen from the countries index.
+    const withCountry = navReducer(state, {
+      type: "selectCountry",
+      country: { code: "LK", name: "Sri Lanka" },
+    });
+    expect(deriveScreen(withCountry)).toBe("country");
+  });
+
+  it("overview and global map are separate screens", () => {
+    const overview = navReducer(initialNavState, { type: "navigate", page: "overview" });
+    expect(deriveScreen(overview)).toBe("overview");
+    const map = navReducer(initialNavState, { type: "navigate", page: "map" });
+    expect(deriveScreen(map)).toBe("map");
+    expect(isMapScreen(map)).toBe(true);
+  });
+
   it("falls back to overview for an unknown section", () => {
     const state = navReducer(initialNavState, { type: "navigate", page: "does-not-exist" });
     expect(deriveScreen(state)).toBe("overview");
@@ -66,7 +88,7 @@ describe("workspaceNav", () => {
 
   it("handles weather mode and detail", () => {
     const weather = reduce([{ type: "weather" }]);
-    expect(deriveScreen(weather)).toBe("overview");
+    expect(deriveScreen(weather)).toBe("map");
     expect(deriveActiveView(weather)).toBe("map");
     expect(isMapScreen(weather)).toBe(true);
     const detail = navReducer(weather, { type: "selectWeather", weather: { country_code: "JP" } });
