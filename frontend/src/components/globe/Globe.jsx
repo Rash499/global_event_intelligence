@@ -68,7 +68,7 @@ export default function Globe({
   useEffect(() => {
     if (!resetSignal) return;
     const globe = globeRef.current;
-    if (globe) globe.pointOfView({ lat: 20, lng: 10, altitude: 2.3 }, 900);
+    if (globe) globe.pointOfView({ lat: 20, lng: 10, altitude: 1.95 }, 900);
   }, [resetSignal]);
 
   useEffect(() => {
@@ -106,7 +106,7 @@ export default function Globe({
         <span>✦</span>
         <div>
           <strong>EXPLORE THE GLOBE</strong>
-          <small>Drag to rotate · Scroll to zoom · Click a marker</small>
+          <small>Drag to rotate · Ctrl + scroll to zoom · Click a marker</small>
         </div>
       </div>
     </div>

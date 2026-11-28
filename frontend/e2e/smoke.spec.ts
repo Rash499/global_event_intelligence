@@ -84,28 +84,48 @@ test("country intelligence: clicking a country renders its detail; switching wor
   await expect(page.getByRole("heading", { name: "Japan" })).toHaveCount(0);
 });
 
-test("geoint workspace scrolls when content exceeds the viewport", async ({ page, request }) => {
+test("geoint workspace: mouse wheel over the map scrolls the page", async ({ page, request }) => {
   await page.setViewportSize({ width: 1366, height: 560 });
   await loginAndOpen(page, request);
 
-  // The workspace view itself is the page-level scroll region.
-  const viewOverflow = await page.locator(".ws-map-view").evaluate((el) => getComputedStyle(el).overflowY);
-  expect(viewOverflow).toBe("auto");
+  // The GEOINT workspace is an ordinary vertically scrolling page whose
+  // scroll region is the shell main column.
+  const main = page.locator(".app-main");
   await expect(page.locator(".ws-map-canvas")).toBeVisible();
+  const scrollable = await main.evaluate(
+    (el) => getComputedStyle(el).overflowY === "auto" || getComputedStyle(el).overflowY === "scroll"
+  );
+  expect(scrollable).toBeTruthy();
+
+  // The replay/timeline "play line" is gone from under the map.
+  await expect(page.locator(".ws-timeline-bar")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Back to live/ })).toHaveCount(0);
+
+  // Wheel downward with the cursor OVER the map canvas: the page must
+  // scroll (the globe must not trap the wheel).
+  const canvas = page.locator(".ws-map-canvas");
+  const box = await canvas.boundingBox();
+  expect(box).not.toBeNull();
+  const mainTop = async () => main.evaluate((el) => el.scrollTop);
+  const before = await mainTop();
+  await page.mouse.move(box.x + box.width / 2, Math.min(box.y + box.height / 2, 540));
+  for (let i = 0; i < 6; i += 1) {
+    await page.mouse.wheel(0, 300);
+    await page.waitForTimeout(120);
+  }
+  await expect.poll(mainTop).toBeGreaterThan(before + 200);
+
+  // Content below the map (the events drawer) becomes visible.
   const drawerHead = page.getByRole("button", { name: /Events in this view/ });
+  await drawerHead.scrollIntoViewIfNeeded();
   await expect(drawerHead).toBeVisible();
 
-  // Scroll the workspace so the drawer below the map becomes
-  // reachable (it used to be clipped behind overflow: hidden
-  // ancestors with no scroll region anywhere). Playwright scrolls
-  // the nearest scrollable ancestor and waits out layout shifts.
-  await drawerHead.scrollIntoViewIfNeeded();
-  const box = await drawerHead.evaluate((el) => {
-    const r = el.getBoundingClientRect();
-    return { top: r.top, bottom: r.bottom };
-  });
-  expect(box.bottom).toBeLessThanOrEqual(560 + 1);
-  expect(box.top).toBeGreaterThanOrEqual(52); // never behind the shell header
+  // And scrolling back up works over the canvas too.
+  for (let i = 0; i < 10; i += 1) {
+    await page.mouse.wheel(0, -400);
+    await page.waitForTimeout(80);
+  }
+  await expect.poll(mainTop).toBeLessThan(120);
 
   // The intelligence panel keeps its own independent scroll.
   const aside = page.locator(".ws-map-aside");
@@ -115,6 +135,32 @@ test("geoint workspace scrolls when content exceeds the viewport", async ({ page
     );
     expect(panelScrollable).toBeTruthy();
   }
+});
+
+test("geoint workspace: clicking an event shows full details with sources", async ({ page, request }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await loginAndOpen(page, request);
+
+  await expect(page.locator(".ws-map-canvas")).toBeVisible();
+  // Widen the window so seeded demo events are in range, then open the
+  // events drawer and pick one, like a user would from the list.
+  await page.getByRole("button", { name: /Advanced filters/ }).click();
+  await page.getByLabel(/Window \(days\)/).fill("90");
+  const drawerHead = page.getByRole("button", { name: /Events in this view/ });
+  await drawerHead.scrollIntoViewIfNeeded();
+  await drawerHead.click();
+  const firstEvent = page.locator(".ws-view-list li button").first();
+  await expect(firstEvent).toBeVisible();
+  await firstEvent.click();
+
+  // The intelligence panel switches to the selected event with its
+  // score metrics and (from the detail endpoint) sources / summary.
+  await expect(page.getByRole("button", { name: /Back to global situation/ })).toBeVisible();
+  await expect(page.getByText("Priority (ranking)")).toBeVisible();
+  const aside = page.locator(".ws-map-aside");
+  await expect(aside).toBeVisible();
+  const detail = await aside.evaluate((el) => el.textContent || "");
+  expect(detail).toMatch(/Summary|Sources|No source articles|source list/i);
 });
 
 test("mobile: intelligence panel starts collapsed so the map is visible first", async ({ page, request }) => {

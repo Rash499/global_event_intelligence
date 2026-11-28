@@ -2,8 +2,8 @@
 /* Application shell: compact header + navigation rail + main column   */
 /*                                                                     */
 /* The root is a 100dvh column: 52px header, then a row of rail +      */
-/* main. The main column scrolls for content pages; on the map         */
-/* workspace it is locked (`.is-map`) so the map owns the viewport.    */
+/* main. The main column scrolls for every workspace, the map          */
+/* included: the map owns the first screen, the page scrolls below it. */
 /* ------------------------------------------------------------------ */
 
 .app-root {
@@ -28,9 +28,12 @@
 }
 .app-main .app { flex: 1 0 auto; width: 100%; }
 
-.app-root.is-map .app-main { overflow: hidden; }
+/* The map workspace is a scrolling page like every other workspace:
+   the map takes the first, dominant screen and the timeline-free
+   content below it (events drawer) is reached by scrolling. Only the
+   page chrome differs (no max-width, minimal padding). */
 .app-root.is-map .app-page {
-  height: 100%;
+  min-height: 100%;
   max-width: none;
   padding: 6px;
   /* The legacy `pageIn` entrance animation on .app-page keeps a

@@ -24,11 +24,12 @@ content:
 - **`components/shell/icons.jsx`** — the single stroke-SVG icon set
   used by the rail, header and map controls (no Unicode glyph icons).
 
-The root is a `100dvh` column (`styles/shell.css`). Content pages
-scroll inside the main column; the map workspace locks it
-(`.app-root.is-map`): no footer, no page scroll — the map owns the
-viewport. Leaving an investigation returns to the previous section
-because event selection never changes the underlying nav page.
+The root is a `100dvh` column (`styles/shell.css`). Every workspace,
+the map included, scrolls vertically inside the main column like an
+ordinary web page: the map owns the first screen and the events
+drawer below it is reached by scrolling down. Leaving an
+investigation returns to the previous section because event selection
+never changes the underlying nav page.
 
 ## Map workspace layout
 
@@ -182,6 +183,43 @@ stays in the `workspaceNav` reducer):
   world still framed); on tablet portrait and phones the
   intelligence panel starts collapsed and any contextual selection
   (event, cluster or country) opens as the bottom sheet (≤860px).
+
+## Refinement pass 4 (webpage scrolling, bigger map, richer panel)
+
+- **Ordinary webpage scrolling**: the GEOINT workspace is no longer
+  a locked full-screen map. The shell's main column scrolls for every
+  workspace; `.ws-map-view` is normal page flow with the events
+  drawer below the map. A plain mouse wheel scrolls the page
+  everywhere, including over the globe: `useGlobeInit` installs a
+  capture-phase wheel policy that keeps plain wheel events from
+  OrbitControls (never `preventDefault`) so browser scroll chaining,
+  scrollbars and keyboards behave like any other page. Zooming the
+  globe is **Ctrl/Cmd + wheel**, the toolbar buttons, or pinch; the
+  canvas carries a hint pill ("Scroll = page · Ctrl + scroll = zoom ·
+  drag = rotate"). E2E asserts real `mouse.wheel()` over the canvas
+  scrolls `.app-main` both ways.
+- **Bigger map + panel**: canvas height is viewport-derived (up to
+  920px) and the intelligence panel column widens to 320–364px,
+  sticky with independent internal scroll; collapsing it still gives
+  the map full width. The print-width 375px segmented-wrap fix stands.
+- **Timeline "play line" removed**: the `.ws-timeline-bar` (Play/
+  Pause, replay slider, Live status, "Back to live") and all replay
+  state/filtering/shading machinery are gone; the 24h/7d/30d presets
+  moved into the filter bar.
+- **Icon-led intelligence panel**: all four contexts (global,
+  country, event, cluster) now open with icon-labelled metric cards
+  (value + proportional meter; severity also colour-coded) and icon
+  fact rows — geography, location, occurrence/first-observed/last-
+  update and reporting are scannable rows instead of prose. The
+  selected-event state shows the story image (hero, from the event
+  or its first sourced article image) and rich source cards with
+  publisher, tier, syndicated/independent and state-affiliation
+  badges and `image_url` thumbnails. Every image uses a `SafeImage`
+  that unmounts itself when the remote file cannot load, so a broken
+  or absent image never shows a torn-image placeholder. Missing
+  scores still render "not assessed" / "not scored" / "—", never 0.
+  New stroke icons (`pin, gauge, flag, trending, shield, newspaper,
+  external, calendar, eye, image`) join the single `icons.jsx` set.
 
 ## Honesty boundaries (unchanged)
 
