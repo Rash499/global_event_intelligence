@@ -68,13 +68,15 @@ const { default: MapView } = await import("./MapView.jsx");
 const { getMapEvents } = await import("../../services/api.jsx");
 
 describe("MapView", () => {
-  it("falls back to all events when no major events exist, and shades country-level events", async () => {
+  it("shows all collected events by default, and shades country-level events", async () => {
     render(<MapView mode="events" />);
 
-    // The user is told why the scope changed instead of seeing a blank map.
+    // The default scope is "all": collected events reach the map without
+    // the major-events detour (no fallback notice is shown).
     await waitFor(() =>
-      expect(screen.getByText(/showing all events in that window instead/i)).toBeInTheDocument()
+      expect(screen.getByText(/Flooding displaces thousands/)).toBeInTheDocument()
     );
+    expect(screen.queryByText(/showing all events in that window instead/i)).not.toBeInTheDocument();
 
     // The country-precision event reaches the globe as shading data even
     // though it can never be a pin.
@@ -93,11 +95,25 @@ describe("MapView", () => {
     expect(screen.getByText(/Flooding displaces thousands/)).toBeInTheDocument();
   });
 
+  it("falls back to all events when the user picks Major and none exist", async () => {
+    render(<MapView mode="events" />);
+    await waitFor(() =>
+      expect(screen.getByText(/Flooding displaces thousands/)).toBeInTheDocument()
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Major events" }));
+
+    // The user is told why the scope changed instead of seeing a blank map.
+    await waitFor(() =>
+      expect(screen.getByText(/showing all events in that window instead/i)).toBeInTheDocument()
+    );
+  });
+
   it("offers registry layers and sends the selection as a categories filter", async () => {
     getMapEvents.mockClear();
     render(<MapView mode="events" />);
     await waitFor(() =>
-      expect(screen.getByText(/showing all events in that window instead/i)).toBeInTheDocument()
+      expect(screen.getByText(/Flooding displaces thousands/)).toBeInTheDocument()
     );
 
     // All seven registry layers are offered, plus the clustering toggle.
@@ -126,7 +142,7 @@ describe("MapView", () => {
   it("switches between globe and flat map surfaces with the same data", async () => {
     render(<MapView mode="events" />);
     await waitFor(() =>
-      expect(screen.getByText(/showing all events in that window instead/i)).toBeInTheDocument()
+      expect(screen.getByText(/Flooding displaces thousands/)).toBeInTheDocument()
     );
     expect(screen.getByTestId("globe")).toBeInTheDocument();
 
@@ -144,7 +160,7 @@ describe("MapView", () => {
   it("time replay hides events that had not occurred yet at the replay point", async () => {
     render(<MapView mode="events" />);
     await waitFor(() =>
-      expect(screen.getByText(/showing all events in that window instead/i)).toBeInTheDocument()
+      expect(screen.getByText(/Flooding displaces thousands/)).toBeInTheDocument()
     );
     // Both fixture events occurred "now"; replaying to the start of the
     // 7-day window must hide both pins and the aggregate, and say so.

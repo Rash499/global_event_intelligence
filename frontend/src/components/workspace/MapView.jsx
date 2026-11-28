@@ -55,10 +55,14 @@ export default function MapView({
   initialFilters,
 }) {
   const [precision, setPrecision] = useState("all");
-  // Default view: all major events of the last 7 days. "Major" is defined by
-  // the backend (severity >= 6.5 or importance >= 8) and echoed back in
-  // `major_definition`, so the map never shows an unexplained subset.
-  const [scope, setScope] = useState("major");
+  // Default view: everything collected in the window. A "major events"
+  // scope (backend-defined: severity >= 6.5 or importance >= 8, echoed in
+  // `major_definition`) is an explicit filter, not the default: with
+  // ordinary news collection almost nothing reaches "major", so a
+  // major-first default showed an empty (or nearly empty) globe while
+  // the events list was full - users reasonably read that as "events
+  // don't show on the map". The scope control stays visible either way.
+  const [scope, setScope] = useState("all");
   const [days, setDays] = useState(7);
   const [category, setCategory] = useState(initialFilters?.category || "");
   const [minSeverity, setMinSeverity] = useState("");

@@ -47,6 +47,7 @@ COUNTRIES: list[dict] = [
     {"code": "KH", "name": "Cambodia", "lat": 12.5657, "lon": 104.9910, "aliases": ["phnom penh"]},
     {"code": "CM", "name": "Cameroon", "lat": 7.3697, "lon": 12.3547, "aliases": ["yaounde", "douala"]},
     {"code": "CA", "name": "Canada", "lat": 56.1304, "lon": -106.3468, "aliases": ["toronto", "vancouver", "ottawa", "montreal"]},
+    {"code": "CV", "name": "Cabo Verde", "lat": 16.0021, "lon": -24.0132, "aliases": ["praia"]},
     {"code": "TD", "name": "Chad", "lat": 15.4542, "lon": 18.7322, "aliases": ["ndjamena"]},
     {"code": "CL", "name": "Chile", "lat": -35.6751, "lon": -71.5430, "aliases": ["santiago"]},
     {"code": "CN", "name": "China", "lat": 35.8617, "lon": 104.1954, "aliases": ["beijing", "shanghai", "hong kong", "guangzhou"]},
@@ -55,6 +56,7 @@ COUNTRIES: list[dict] = [
     {"code": "CG", "name": "Republic of the Congo", "lat": -0.2280, "lon": 15.8277, "aliases": ["brazzaville"]},
     {"code": "CR", "name": "Costa Rica", "lat": 9.7489, "lon": -83.7534, "aliases": ["san jose"]},
     {"code": "HR", "name": "Croatia", "lat": 45.1000, "lon": 15.2000, "aliases": ["zagreb"]},
+    {"code": "CI", "name": "Côte d'Ivoire", "lat": 7.5400, "lon": -5.5471, "aliases": ["abidjan", "yamoussoukro"]},
     {"code": "CU", "name": "Cuba", "lat": 21.5218, "lon": -77.7812, "aliases": ["havana"]},
     {"code": "CY", "name": "Cyprus", "lat": 35.1264, "lon": 33.4299, "aliases": ["nicosia"]},
     {"code": "CZ", "name": "Czechia", "lat": 49.8175, "lon": 15.4730, "aliases": ["prague"]},
@@ -63,9 +65,12 @@ COUNTRIES: list[dict] = [
     {"code": "EC", "name": "Ecuador", "lat": -1.8312, "lon": -78.1834, "aliases": ["quito", "guayaquil"]},
     {"code": "EG", "name": "Egypt", "lat": 26.8206, "lon": 30.8025, "aliases": ["cairo", "alexandria"]},
     {"code": "SV", "name": "El Salvador", "lat": 13.7942, "lon": -88.8965, "aliases": ["san salvador"]},
+    {"code": "SZ", "name": "Eswatini", "lat": -26.5225, "lon": 31.4659, "aliases": ["mbabane"]},
+    {"code": "EE", "name": "Estonia", "lat": 58.5953, "lon": 25.0136, "aliases": ["tallinn"]},
     {"code": "ET", "name": "Ethiopia", "lat": 9.1450, "lon": 40.4897, "aliases": ["addis ababa", "tigray"]},
     {"code": "FI", "name": "Finland", "lat": 61.9241, "lon": 25.7482, "aliases": ["helsinki"]},
     {"code": "FR", "name": "France", "lat": 46.2276, "lon": 2.2137, "aliases": ["paris", "marseille", "lyon"]},
+    {"code": "GM", "name": "Gambia", "lat": 13.4432, "lon": -16.2688, "aliases": ["banjul"]},
     {"code": "GE", "name": "Georgia", "lat": 42.3154, "lon": 43.3569, "aliases": ["tbilisi"]},
     {"code": "DE", "name": "Germany", "lat": 51.1657, "lon": 10.4515, "aliases": ["berlin", "munich", "hamburg", "frankfurt"]},
     {"code": "GH", "name": "Ghana", "lat": 7.9465, "lon": -1.0232, "aliases": ["accra"]},
@@ -153,6 +158,7 @@ COUNTRIES: list[dict] = [
     {"code": "US", "name": "United States", "lat": 37.0902, "lon": -95.7129, "aliases": ["washington", "new york", "los angeles", "chicago", "california", "texas", "florida"]},
     {"code": "UY", "name": "Uruguay", "lat": -32.5228, "lon": -55.7658, "aliases": ["montevideo"]},
     {"code": "UZ", "name": "Uzbekistan", "lat": 41.3775, "lon": 64.5853, "aliases": ["tashkent"]},
+    {"code": "VA", "name": "Vatican City", "lat": 41.9022, "lon": 12.4539, "aliases": ["vatican"]},
     {"code": "VE", "name": "Venezuela", "lat": 6.4238, "lon": -66.5897, "aliases": ["caracas"]},
     {"code": "VN", "name": "Vietnam", "lat": 14.0583, "lon": 108.2772, "aliases": ["hanoi", "ho chi minh"]},
     {"code": "YE", "name": "Yemen", "lat": 15.5527, "lon": 48.5164, "aliases": ["sanaa", "aden", "hodeidah"]},
@@ -175,6 +181,32 @@ NAME_ALIASES = {
     "the gambia": "GM", "cape verde": "CV", "swaziland": "SZ", "eswatini": "SZ",
     "turkiye": "TR", "vatican": "VA", "uae": "AE", "emirates": "AE",
     "congo": "CG", "drc": "CD", "dr congo": "CD",
+    # Demonyms. Wire headlines routinely name the actor, not the country
+    # ("Israeli strike", "Ukrainian offensive", "Indian election"). Without
+    # these, such reporting geolocates to nothing and can never appear on
+    # the map - not even as a country-level aggregate. A demonym only ever
+    # yields country precision (never coordinates), the same honesty rule
+    # as a country name. Ambiguous demonyms (e.g. "korean", "congolese",
+    # "sudanese" pre-2011 usage) are deliberately omitted.
+    "ukrainian": "UA", "russian": "RU", "israeli": "IL", "palestinian": "PS",
+    "chinese": "CN", "indian": "IN", "pakistani": "PK", "iranian": "IR",
+    "iraqi": "IQ", "syrian": "SY", "turkish": "TR", "polish": "PL",
+    "german": "DE", "french": "FR", "british": "GB", "spanish": "ES",
+    "italian": "IT", "greek": "GR", "dutch": "NL", "belgian": "BE",
+    "swiss": "CH", "austrian": "AT", "czech": "CZ", "hungarian": "HU",
+    "romanian": "RO", "bulgarian": "BG", "croatian": "HR", "serbian": "RS",
+    "albanian": "AL", "lithuanian": "LT", "latvian": "LV", "estonian": "EE",
+    "finnish": "FI", "swedish": "SE", "norwegian": "NO", "danish": "DK",
+    "irish": "IE", "portuguese": "PT", "japanese": "JP", "vietnamese": "VN",
+    "thai": "TH", "indonesian": "ID", "malaysian": "MY", "filipino": "PH",
+    "taiwanese": "TW", "egyptian": "EG", "nigerian": "NG", "ethiopian": "ET",
+    "kenyan": "KE", "ghanaian": "GH", "moroccan": "MA", "algerian": "DZ",
+    "libyan": "LY", "somali": "SO", "brazilian": "BR", "mexican": "MX",
+    "canadian": "CA", "australian": "AU", "argentine": "AR", "chilean": "CL",
+    "peruvian": "PE", "colombian": "CO", "venezuelan": "VE", "cuban": "CU",
+    "afghan": "AF", "bangladeshi": "BD", "saudi": "SA", "qatari": "QA",
+    "kuwaiti": "KW", "yemeni": "YE", "jordanian": "JO", "lebanese": "LB",
+    "american": "US", "sri lankan": "LK",
 }
 
 # City -> (lat, lon, admin region name). Used to promote country-level events to
@@ -342,7 +374,12 @@ def _find_country(text: str) -> dict | None:
             return entry
     for alias, code in NAME_ALIASES.items():
         if re.search(rf"(?<![a-z]){re.escape(alias)}(?![a-z])", text):
-            return COUNTRY_BY_CODE.get(code)
+            entry = COUNTRY_BY_CODE.get(code)
+            if entry is not None:
+                return entry
+            # An alias pointing at a country missing from the registry
+            # must degrade to "no match", never to a None entry.
+            continue
     return None
 
 
