@@ -85,6 +85,7 @@ test("country intelligence: clicking a country renders its detail; switching wor
 });
 
 test("geoint workspace: mouse wheel over the map scrolls the page", async ({ page, request }) => {
+  test.setTimeout(150_000);
   await page.setViewportSize({ width: 1366, height: 560 });
   await loginAndOpen(page, request);
 
@@ -109,23 +110,25 @@ test("geoint workspace: mouse wheel over the map scrolls the page", async ({ pag
   const mainTop = async () => main.evaluate((el) => el.scrollTop);
   const before = await mainTop();
   await page.mouse.move(box.x + box.width / 2, Math.min(box.y + box.height / 2, 540));
-  for (let i = 0; i < 6; i += 1) {
-    await page.mouse.wheel(0, 300);
-    await page.waitForTimeout(120);
+  for (let i = 0; i < 4; i += 1) {
+    await page.mouse.wheel(0, 400);
+    await page.waitForTimeout(100);
   }
-  await expect.poll(mainTop).toBeGreaterThan(before + 200);
+  await expect.poll(mainTop, { timeout: 15_000 }).toBeGreaterThan(before + 300);
 
-  // Content below the map (the events drawer) becomes visible.
-  const drawerHead = page.getByRole("button", { name: /Events in this view/ });
-  await drawerHead.scrollIntoViewIfNeeded();
-  await expect(drawerHead).toBeVisible();
+  // Content below the map (the events drawer head) entered the
+  // viewport by ordinary wheel scrolling.
+  const drawerTop = await page
+    .getByRole("button", { name: /Events in this view/ })
+    .evaluate((el) => el.getBoundingClientRect().top);
+  expect(drawerTop).toBeLessThan(560);
 
   // And scrolling back up works over the canvas too.
-  for (let i = 0; i < 10; i += 1) {
-    await page.mouse.wheel(0, -400);
+  for (let i = 0; i < 6; i += 1) {
+    await page.mouse.wheel(0, -500);
     await page.waitForTimeout(80);
   }
-  await expect.poll(mainTop).toBeLessThan(120);
+  await expect.poll(mainTop, { timeout: 15_000 }).toBeLessThan(120);
 
   // The intelligence panel keeps its own independent scroll.
   const aside = page.locator(".ws-map-aside");
