@@ -124,11 +124,11 @@ test("geoint workspace: mouse wheel over the map scrolls the page", async ({ pag
   expect(drawerTop).toBeLessThan(560);
 
   // And scrolling back up works over the canvas too.
-  for (let i = 0; i < 6; i += 1) {
-    await page.mouse.wheel(0, -500);
-    await page.waitForTimeout(80);
+  for (let i = 0; i < 24 && (await mainTop()) >= 120; i += 1) {
+    await page.mouse.wheel(0, -300);
+    await page.waitForTimeout(60);
   }
-  await expect.poll(mainTop, { timeout: 15_000 }).toBeLessThan(120);
+  expect(await mainTop()).toBeLessThan(120);
 
   // The intelligence panel keeps its own independent scroll.
   const aside = page.locator(".ws-map-aside");
