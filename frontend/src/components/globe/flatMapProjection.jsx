@@ -66,5 +66,8 @@ export function pointPlainLabel(point) {
   if (point.is_country_aggregate) {
     return `${point.title} — country-level aggregate, exact locations not reported`;
   }
+  if (point.is_country_level) {
+    return `${point.title} — ${point.country || point.country_code || "country"} (country level, exact location not reported)`;
+  }
   return `${point.title} — ${point.country || "Global"}`;
 }

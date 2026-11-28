@@ -40,6 +40,9 @@ export function getPointColor(event) {
   // Country aggregates are a soft sky bubble, visually distinct from
   // incident pins so nobody mistakes an aggregate for an exact location.
   if (event.is_country_aggregate) return "rgba(125, 211, 252, 0.9)";
+  // Per-event country dots: same soft sky family, slightly transparent -
+  // visibly a "reported in this country" glyph, not an incident pin.
+  if (event.is_country_level) return "rgba(125, 211, 252, 0.78)";
   if (event.importance >= 8) return "#ff3b5c";
   if (event.importance >= 6) return "#ffb020";
   return "#36b8ff";
@@ -72,6 +75,9 @@ export function getPointLabel(event) {
   }
   if (event.is_country_aggregate) {
     return `<div style="background:#07111f;color:white;padding:10px 14px;border-radius:8px;font-family:Arial;max-width:280px;"><strong>${event.title}</strong><br/><small>Country-level aggregate — exact locations not reported. Click to explore this country.</small></div>`;
+  }
+  if (event.is_country_level) {
+    return `<div style="background:#07111f;color:white;padding:10px 14px;border-radius:8px;font-family:Arial;max-width:280px;"><strong>${event.title}</strong><br/><small>${event.country || event.country_code || "Country"} · reported at country level — exact location not reported, dot placed at a country display anchor. Click for the event.</small></div>`;
   }
   return `<div style="background:#07111f;color:white;padding:10px 14px;border-radius:8px;font-family:Arial;max-width:280px;"><strong>${event.title}</strong><br/><small>${event.country || "Global"} · Importance ${event.importance}/10</small></div>`;
 }

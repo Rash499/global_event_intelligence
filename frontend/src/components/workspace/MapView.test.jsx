@@ -78,17 +78,23 @@ describe("MapView", () => {
     );
     expect(screen.queryByText(/showing all events in that window instead/i)).not.toBeInTheDocument();
 
-    // The country-precision event reaches the globe as shading data even
-    // though it can never be a pin.
+    // Every located event reaches the globe: the located incident as a
+    // pin, the country-precision event as a disclosed country dot.
     const lastProps = globeProps.mock.calls.at(-1)[0];
+    expect(lastProps.events).toHaveLength(2);
     // The "near Tokyo" event has coordinates at approximate precision: it
     // must become a pin (a stale whitelist used to drop it silently).
-    expect(lastProps.events.filter((e) => !e.is_country_aggregate)).toHaveLength(1);
-    expect(lastProps.events.find((e) => !e.is_country_aggregate).location_precision).toBe("approximate");
-    // Plus the Sri Lanka country aggregate bubble (labelled, not a pin).
-    const aggregate = lastProps.events.find((e) => e.is_country_aggregate);
-    expect(aggregate.country_code).toBe("LK");
-    expect(aggregate.aggregate_count).toBe(1);
+    const pin = lastProps.events.find((e) => e.location_precision === "approximate");
+    expect(pin).toBeTruthy();
+    expect(pin.is_country_level).toBeFalsy();
+    // The Sri Lanka event is a per-event country dot at the display
+    // anchor (first for its country: no spread offset), flagged so it is
+    // never styled or labelled as an incident pin.
+    const countryDot = lastProps.events.find((e) => e.is_country_level);
+    expect(countryDot.country_code).toBe("LK");
+    expect(countryDot.latitude).toBeCloseTo(7.87);
+    expect(countryDot.longitude).toBeCloseTo(80.77);
+    // Shading still receives both country-coded events.
     expect(lastProps.polygonEvents).toHaveLength(2);
     expect(lastProps.polygonEvents[0].country_code).toBe("LK");
 
@@ -179,4 +185,39 @@ describe("MapView", () => {
       expect(props.events).toHaveLength(2);
     });
   });
+
+  it("draws one country dot per country-level event, spread around the anchor", async () => {
+    getMapEvents.mockImplementation(async () => ({
+      items: [1, 2, 3].map((n) => ({
+        id: 100 + n,
+        title: `Flooding report ${n} in Sri Lanka`,
+        country: "Sri Lanka",
+        country_code: "LK",
+        latitude: null,
+        longitude: null,
+        location_precision: "country",
+        severity: 5,
+        importance: 5,
+        occurred_at: new Date().toISOString(),
+      })),
+      country_shading: [
+        { country_code: "LK", country: "Sri Lanka", events: 3, max_severity: 5, latitude: 7.87, longitude: 80.77, is_country_aggregate: true },
+      ],
+      coverage: { plotted_with_coordinates: 0, country_level_only: 3, no_location: 0 },
+      legend: { note: "test" },
+    }));
+    render(<MapView mode="events" />);
+    await waitFor(() =>
+      expect(screen.getByText(/Country-level dots/)).toBeInTheDocument()
+    );
+    const lastProps = globeProps.mock.calls.at(-1)[0];
+    const dots = lastProps.events.filter((e) => e.is_country_level);
+    // Three events, three dots - none hidden inside a single aggregate.
+    expect(dots).toHaveLength(3);
+    const positions = new Set(dots.map((d) => `${d.latitude.toFixed(3)},${d.longitude.toFixed(3)}`));
+    expect(positions.size).toBe(3);
+    expect(dots[0].latitude).toBeCloseTo(7.87);
+    expect(dots[0].longitude).toBeCloseTo(80.77);
+  });
 });
+

@@ -14,7 +14,7 @@ export function useEventPoints({ globeRef, events, enabled, onSelectEvent }) {
       .pointLat("latitude")
       .pointLng("longitude")
       .pointAltitude((event) =>
-        event.is_country_aggregate || event.is_cluster
+        event.is_country_aggregate || event.is_country_level || event.is_cluster
           ? 0.012
           : 0.035 + Math.min(0.045, event.importance * 0.006)
       )
@@ -23,7 +23,9 @@ export function useEventPoints({ globeRef, events, enabled, onSelectEvent }) {
           ? 0.8
           : event.is_country_aggregate
             ? 0.55
-            : 0.24 + Math.min(0.22, event.importance * 0.025)
+            : event.is_country_level
+              ? 0.34
+              : 0.24 + Math.min(0.22, event.importance * 0.025)
       )
       .pointResolution(20)
       .pointColor(getPointColor)
