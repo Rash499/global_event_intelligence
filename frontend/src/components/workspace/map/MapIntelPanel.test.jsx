@@ -105,6 +105,49 @@ describe("MapIntelPanel", () => {
     expect(screen.getByText("First observed")).toBeInTheDocument();
   });
 
+  it("renders the structured confidence_explanation object without crashing", () => {
+    // Regression: the backend returns confidence_explanation as an
+    // OBJECT ({summary, corroboration_level, …}) and the panel used to
+    // render it directly in a <p>, crashing React ("Objects are not
+    // valid as a React child") whenever a user clicked a map event.
+    render(
+      <MapIntelPanel
+        {...baseProps}
+        selected={quake}
+        detailEvent={{
+          ...quake,
+          sources: [],
+          confidence_explanation: {
+            summary: "Confidence is moderate: reporting comes from 2 independent publishers.",
+            corroboration_level: "multiple_independent",
+            corroboration_description: "Reported independently by multiple publisher families.",
+            independent_publishers: 2,
+            syndicated_publishers: 1,
+            publisher_families: ["Wire A", "Wire B"],
+            duplicate_pairs: [],
+            limitations: ["Single language coverage"],
+            state_reason: "Ongoing event",
+          },
+        }}
+      />
+    );
+    expect(screen.getByText(/Confidence is moderate/)).toBeInTheDocument();
+    expect(screen.getByText(/Reported independently by multiple publisher families/)).toBeInTheDocument();
+    expect(screen.getByText(/1 syndicated/)).toBeInTheDocument();
+    expect(screen.getByText(/Single language coverage/)).toBeInTheDocument();
+  });
+
+  it("still accepts a plain-string confidence_explanation (older records)", () => {
+    render(
+      <MapIntelPanel
+        {...baseProps}
+        selected={quake}
+        detailEvent={{ ...quake, sources: [], confidence_explanation: "Based on 3 independent sources." }}
+      />
+    );
+    expect(screen.getByText("Based on 3 independent sources.")).toBeInTheDocument();
+  });
+
   it("shows loading instead of the previous event's detail while the next loads", () => {
     render(<MapIntelPanel {...baseProps} selected={quake} detailEvent={null} detailLoading />);
     expect(screen.getByText(/Loading event intelligence/)).toBeInTheDocument();
