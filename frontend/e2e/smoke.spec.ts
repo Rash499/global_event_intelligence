@@ -93,12 +93,11 @@ test("geoint workspace scrolls when content exceeds the viewport", async ({ page
   const drawerHead = page.getByRole("button", { name: /Events in this view/ });
   await expect(drawerHead).toBeVisible();
 
-  // Scroll the workspace fully down: the timeline and the events
-  // drawer below the map must end up reachable inside the viewport
-  // (they used to be clipped behind overflow: hidden ancestors).
-  await view.evaluate((el) => {
-    el.scrollTop = el.scrollHeight;
-  });
+  // Scroll the workspace so the drawer below the map becomes
+  // reachable (it used to be clipped behind overflow: hidden
+  // ancestors with no scroll region anywhere). Playwright scrolls
+  // the nearest scrollable ancestor and waits out layout shifts.
+  await drawerHead.scrollIntoViewIfNeeded();
   const box = await drawerHead.evaluate((el) => {
     const r = el.getBoundingClientRect();
     return { top: r.top, bottom: r.bottom };
@@ -143,15 +142,31 @@ test("responsive sweep: no horizontal overflow and the map stays usable", async 
     await page.setViewportSize(size);
     const canvas = page.locator(".ws-map-canvas");
     await expect(canvas, `canvas visible at ${size.width}x${size.height}`).toBeVisible();
-    const overflow = await page.evaluate(() => ({
-      body: document.body.scrollWidth - window.innerWidth,
-      view: (() => {
-        const el = document.querySelector(".ws-map-view");
-        return el ? el.scrollWidth - el.clientWidth : 0;
-      })(),
-    }));
+    const overflow = await page.evaluate(() => {
+      const view = document.querySelector(".ws-map-view");
+      const viewRect = view?.getBoundingClientRect();
+      // Name the widest offending descendant so failures are actionable.
+      let worst = null;
+      if (view && viewRect) {
+        view.querySelectorAll("*").forEach((el) => {
+          const r = el.getBoundingClientRect();
+          if (r.right > viewRect.right + 1 && (!worst || r.right > worst.right)) {
+            worst = {
+              cls: String(el.className).slice(0, 70),
+              overBy: Math.round(r.right - viewRect.right),
+              width: Math.round(r.width),
+            };
+          }
+        });
+      }
+      return {
+        body: document.body.scrollWidth - window.innerWidth,
+        view: view ? view.scrollWidth - view.clientWidth : 0,
+        worst,
+      };
+    });
     expect(overflow.body, `body overflow at ${size.width}x${size.height}`).toBeLessThanOrEqual(1);
-    expect(overflow.view, `workspace overflow at ${size.width}x${size.height}`).toBeLessThanOrEqual(1);
+    expect(overflow.view, `workspace overflow at ${size.width}x${size.height}: ${JSON.stringify(overflow.worst)}`).toBeLessThanOrEqual(1);
     const box = await canvas.boundingBox();
     expect(box.width, `map width at ${size.width}x${size.height}`).toBeGreaterThan(size.width * 0.4);
     expect(box.height, `map height at ${size.width}x${size.height}`).toBeGreaterThan(240);
