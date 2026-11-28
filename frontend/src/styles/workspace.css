@@ -448,6 +448,12 @@
 }
 .ws-segmented button.is-active { background: rgba(66, 201, 255, 0.16); color: var(--cyan-soft); }
 .ws-segmented-small button { padding: 4px 9px; font-size: 10px; }
+/* Segmented groups inside the wrapping map bars must never force
+   horizontal overflow on narrow screens (a 362px group overflowed
+   375px phones by 8px): their buttons wrap to a second row instead,
+   keeping every label fully readable. */
+.ws-filter-bar .ws-segmented,
+.ws-timeline-bar .ws-segmented { min-width: 0; max-width: 100%; flex-wrap: wrap; }
 
 /* ------------------------------------------------------------------ */
 /* Chips                                                               */
