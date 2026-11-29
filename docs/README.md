@@ -44,7 +44,6 @@ tooling: API type generation, git hooks, E2E demo data).
 | [event-investigation.md](features/event-investigation.md) | Event detail, timeline, related events, sources, entities |
 | [country-intelligence.md](features/country-intelligence.md) | Country pages, risk, instability score, severity distribution |
 | [alerts.md](features/alerts.md) | Alert rules, evaluation gates, preferences, delivery |
-| [ai-assistant.md](features/ai-assistant.md) | Grounded assistant, citations, availability behaviour |
 
 Deep dives that predate this structure (kept, still authoritative for
 their topics):

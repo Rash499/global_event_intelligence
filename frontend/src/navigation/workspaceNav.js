@@ -18,7 +18,6 @@
  *   reports     generated intelligence reports + export
  *   system      system status, configuration and data quality
  *   historical  historical explorer
- *   assistant   AI assistant (existing feature, kept as-is)
  *   dashboard   analytics dashboard (existing feature, kept as-is)
  */
 
@@ -30,7 +29,7 @@ export const workspaceSections = [
   { id: "countries", label: "Countries", icon: "◭", group: "Analyse" },
   { id: "entities", label: "Entities", icon: "◇", group: "Analyse" },
   { id: "historical", label: "Historical Intelligence", icon: "⏱", group: "Analyse" },
-  { id: "assistant", label: "AI Assistant", icon: "✦", group: "Intelligence" },
+
   { id: "reports", label: "Reports", icon: "▤", group: "Intelligence" },
   { id: "evaluation", label: "Evaluation", icon: "✓", group: "Intelligence" },
   { id: "providers", label: "Providers", icon: "⇉", group: "Operate" },
@@ -91,8 +90,6 @@ export function navReducer(state, action) {
       return { ...state, ...cleared, page: "map", mode: "weather" };
     case "historical":
       return { ...state, ...cleared, page: "historical", mode: "events" };
-    case "assistant":
-      return { ...state, ...cleared, page: "assistant" };
     case "setMode":
       // Mode toggling happens inside the map workspace; it must stay
       // there rather than bouncing the user to the overview page.

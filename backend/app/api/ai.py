@@ -1,44 +1,23 @@
-"""Phase 3 endpoints for the Global Intelligence Assistant.
+"""Internal AI-processing endpoints.
 
-All endpoints degrade gracefully: they return structured JSON with an
-``AiAnswer``/``AiStatus`` payload instead of failing when Ollama, Qdrant or the
-search index are unavailable, so the frontend can explain the situation and
-Phases 1/2 keep working.
+The conversational assistant endpoints (query/status/suggestions)
+were removed on 2026-11-29 by product decision: AI in this platform
+operates as an internal event-intelligence processing engine
+(classification assist, evidence indexing), not as a chatbot. What
+remains here is the administrator-triggered evidence indexing used
+by that internal pipeline. The retrieval library in `app/rag/`
+stays as internal infrastructure; it has no chat surface.
 """
 
 from fastapi import APIRouter, Depends
 
 from ..config import settings
-from ..rag.indexer import index_pending
-from ..rag.models import AiQueryRequest, IndexRequest, IndexResult
 from ..rag import service as rag_service
+from ..rag.indexer import index_pending
+from ..rag.models import IndexRequest, IndexResult
 from .auth import get_optional_user, require_admin
 
 router = APIRouter(prefix="/api/ai", tags=["ai"])
-
-
-@router.post("/query")
-async def ask(payload: AiQueryRequest, user=Depends(get_optional_user)):
-    """Answer one grounded question with evidence and DB-verified sources."""
-    return await rag_service.answer(payload, settings)
-
-
-@router.get("/status")
-async def assistant_status(
-    refresh: bool = False, user=Depends(get_optional_user)
-):
-    """Availability of the assistant: Ollama, embeddings, vector store, index.
-
-    The result is cached briefly because the UI polls this endpoint; pass
-    ``?refresh=true`` (used after indexing) to bypass the cache.
-    """
-    return await rag_service.status(settings, force=refresh)
-
-
-@router.get("/suggestions")
-async def assistant_suggestions(user=Depends(get_optional_user)):
-    """Starter questions (static + derived from the platform database)."""
-    return rag_service.suggestions(settings)
 
 
 @router.post("/index")
@@ -58,6 +37,6 @@ async def run_index(
         force=payload.force,
         config=settings,
     )
-    # Index counts just changed, so drop the cached status.
+    # Index counts just changed, so drop the cached internal status.
     await rag_service.status(settings, force=True)
     return result

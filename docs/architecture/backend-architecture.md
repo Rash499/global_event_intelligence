@@ -36,7 +36,7 @@ router is included separately in `main.py`.
 | `api/statistics.py` | `/api` | global + overview statistics |
 | `api/ingestion.py` | `/api` | `POST /ingestion/run` (admin), `GET /ingestion/status` |
 | `api/interactions.py` | `/api` | interaction summary, event likes/comments (auth required) |
-| `api/ai.py` | `/api/ai` | assistant query/status/suggestions, `POST /index` (admin) |
+| `api/ai.py` | `/api/ai` | internal evidence indexing only: `POST /index` (admin). Chat endpoints removed 2026-11-29 (product decision — no conversational assistant) |
 | `api/health.py` | `/api` | `GET /health` |
 | `weather/routes.py` | `/api/weather` | global weather brief, health |
 

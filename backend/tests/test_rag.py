@@ -864,26 +864,15 @@ def client(seeded_db, monkeypatch):
     return TestClient(app)
 
 
-def test_api_status(client):
-    response = client.get("/api/ai/status")
-    assert response.status_code == 200
-    payload = response.json()
-    assert "enabled" in payload
-    assert "llm_available" in payload
-    assert "indexed_documents" in payload
 
 
-def test_api_suggestions(client):
-    response = client.get("/api/ai/suggestions")
-    assert response.status_code == 200
-    payload = response.json()
-    assert payload["suggestions"]
-    assert all(
-        {"id", "label", "question"} <= set(item) for item in payload["suggestions"]
-    )
-    # Derived suggestions must reflect the seeded database.
-    questions = " ".join(item["question"] for item in payload["suggestions"])
-    assert "Japan" in questions or "natural disaster" in questions
+def test_chatbot_endpoints_are_removed(client):
+    """Product decision (2026-11-29): no conversational assistant.
+    The chat surface must stay gone; the internal indexing endpoint
+    below remains."""
+    assert client.post("/api/ai/query", json={"question": "hi"}).status_code == 404
+    assert client.get("/api/ai/status").status_code == 404
+    assert client.get("/api/ai/suggestions").status_code == 404
 
 
 def test_api_index_endpoint(client, conn):
@@ -911,51 +900,7 @@ def test_api_index_endpoint(client, conn):
     assert payload["scanned"] >= 0
 
 
-def test_api_query_returns_structured_failure_offline(client):
-    response = client.post(
-        "/api/ai/query",
-        json={"question": "What happened in Japan recently?"},
-    )
-    assert response.status_code == 200
-    payload = response.json()
-    # Offline CI: no Ollama reachable, so a structured failure is expected.
-    assert payload["status"] in {
-        "ok",
-        "llm_unavailable",
-        "insufficient_data",
-        "out_of_scope",
-        "ungrounded",
-    }
-    assert "grounded" in payload
-    assert "sources" in payload
-    assert "evidence" in payload
 
-
-def test_api_query_rejects_empty_question(client):
-    response = client.post("/api/ai/query", json={"question": "   "})
-    assert response.status_code == 422
-
-
-def test_api_query_never_returns_invented_sources(client):
-    from app.database.db import get_connection
-
-    response = client.post(
-        "/api/ai/query",
-        json={"question": "What happened in Sri Lanka recently?"},
-    )
-    assert response.status_code == 200
-    payload = response.json()
-
-    conn = get_connection()
-    try:
-        known = {
-            row["url"] for row in conn.execute("SELECT url FROM articles").fetchall()
-        }
-    finally:
-        conn.close()
-    for source in payload["sources"]:
-        assert source["url"] in known
-        assert source["verified_in_database"] is True
 
 
 # ---------------------------------------------------------------------------

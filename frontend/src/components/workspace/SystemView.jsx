@@ -100,7 +100,7 @@ export default function SystemView() {
           <dl className="ws-facts">
             <div><dt>AI ingestion</dt><dd>{data?.ai?.ingestion_enabled ? "enabled" : "disabled"}</dd></div>
             <div><dt>AI classification</dt><dd>{data?.ai?.classification_enabled ? "enabled" : "disabled"}</dd></div>
-            <div><dt>Retrieval assistant</dt><dd>{data?.ai?.rag_enabled ? "enabled" : "disabled"}</dd></div>
+            <div><dt>Evidence indexing (internal)</dt><dd>{data?.ai?.rag_enabled ? "enabled" : "disabled"}</dd></div>
           </dl>
           <SourceNote>
             When AI is disabled the platform still classifies, scores and clusters deterministically. AI output is

@@ -43,7 +43,7 @@ Frontend routing is reducer-based through `frontend/src/navigation/workspaceNav.
 - pytest 8.4 and Ruff 0.14.
 
 ### AI and RAG
-- Optional local Ollama chat and embedding models.
+- Optional local Ollama models for internal processing (classification assist, embeddings). There is NO conversational assistant/chatbot: it was removed by product decision (2026-11-29) and must not be reintroduced — no chat UI, endpoints, or navigation. AI operates internally as an event-intelligence processing engine.
 - Hashing embeddings are the default (`RAG_EMBEDDING_PROVIDER=hashing`, 768 dimensions); Ollama embeddings are optional (`nomic-embed-text`).
 - Vector storage can use SQLite or local/remote Qdrant; `auto` falls back to SQLite.
 - Retrieval combines lexical and vector candidates and validates database-backed citations.
