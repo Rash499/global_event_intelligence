@@ -1,7 +1,7 @@
 import axios from "axios";
 
 /** @typedef {import("./generatedApi").components["schemas"]["AlertRuleRequest"]} AlertRuleRequest */
-import { getAuthToken } from "./authSession.jsx";
+import { getAuthToken, setAuthToken } from "./authSession.jsx";
 
 /**
  * The API base URL is configuration, not a hardcoded localhost address. In
@@ -22,6 +22,27 @@ api.interceptors.request.use((config) => {
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
+
+/** Dispatched when the stored session is rejected mid-use (expired or
+ * revoked), so the auth provider can drop the dead session and return
+ * the user to the signed-out state instead of leaving every panel in
+ * a generic error state with a signed-in header. */
+export const SESSION_EXPIRED_EVENT = "gei:session-expired";
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const status = error?.response?.status;
+    const url = String(error?.config?.url || "");
+    // 401s from the auth endpoints themselves mean "wrong credentials"
+    // or an expired-token probe at startup - not a mid-session expiry.
+    if (status === 401 && !url.includes("/auth/") && getAuthToken()) {
+      setAuthToken(null);
+      window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
+    }
+    return Promise.reject(error);
+  }
+);
 
 export const registerAccount = async (account) => {
   const response = await api.post("/auth/register", account);

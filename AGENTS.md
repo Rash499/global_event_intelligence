@@ -27,24 +27,24 @@ Frontend routing is reducer-based through `frontend/src/navigation/workspaceNav.
 ## Technology stack
 
 ### Frontend
-- React 19, JSX/JavaScript, and TypeScript for entry/config/generated API contracts.
-- Vite 7 and `tsc -b`.
-- Axios through `frontend/src/services/api.jsx`.
-- globe.gl, Three.js and local country geometry for map views.
-- Vitest, Testing Library, jest-axe and Playwright with axe-core.
-- Biome for source linting.
+- React 19.1, JSX/JavaScript, and TypeScript 5.9 for entry/config/generated API contracts.
+- Vite 7.1 and `tsc -b`.
+- Axios 1.11 through `frontend/src/services/api.jsx` (the single HTTP boundary).
+- globe.gl 2.46, Three.js 0.179 and local country geometry for map views.
+- Vitest 3.2, Testing Library, jest-axe and Playwright 1.65 with axe-core.
+- Biome 2.6 for source linting.
 
 ### Backend
-- Python 3.11+ and FastAPI.
+- Python 3.11+ and FastAPI 0.116 (uvicorn 0.35).
 - SQLite with WAL and foreign-key enforcement through `backend/app/database/db.py`.
-- Pydantic/Pydantic Settings for request and environment models.
-- HTTPX and standard-library HTTP/DNS handling for external providers and SSRF-controlled article fetching.
-- APScheduler-style in-process scheduler implemented in `backend/app/scheduler/runner.py`.
-- pytest and Ruff.
+- Pydantic/Pydantic Settings 2.10 for request and environment models.
+- HTTPX 0.28 and feedparser 6.0 for providers; standard-library HTTP/DNS handling for SSRF-controlled article fetching.
+- APScheduler-style in-process scheduler implemented in `backend/app/scheduler/runner.py` (off by default: `SCHEDULER_ENABLED`).
+- pytest 8.4 and Ruff 0.14.
 
 ### AI and RAG
 - Optional local Ollama chat and embedding models.
-- Hashing embeddings are the default; Ollama embeddings are optional.
+- Hashing embeddings are the default (`RAG_EMBEDDING_PROVIDER=hashing`, 768 dimensions); Ollama embeddings are optional (`nomic-embed-text`).
 - Vector storage can use SQLite or local/remote Qdrant; `auto` falls back to SQLite.
 - Retrieval combines lexical and vector candidates and validates database-backed citations.
 
@@ -57,7 +57,7 @@ Frontend routing is reducer-based through `frontend/src/navigation/workspaceNav.
 - `backend/app/database/migrations.py`: ordered migration runner and ledger.
 - `backend/app/ingestion/`: provider registry, HTTP, normalization and collection orchestration.
 - `backend/app/intelligence/`: classification, deduplication, clustering, confidence, severity, priority, entities, geolocation, anomalies and convergence.
-- `backend/app/processing/analyzer.py`: event enrichment orchestration.
+- `backend/app/ingestion/service.py`: the collection pipeline orchestration (dedupe index, event candidate index, classify → create/merge events → recompute statistics → schedule RAG indexing). `backend/app/processing/analyzer.py` is a legacy standalone helper not wired into the pipeline.
 - `backend/app/alerts/evaluator.py`: alert evaluation.
 - `backend/app/rag/`: retrieval, embeddings, vector stores, indexing and grounded answers.
 - `backend/app/weather/`: Open-Meteo weather routes and scoring.
@@ -73,59 +73,179 @@ Frontend routing is reducer-based through `frontend/src/navigation/workspaceNav.
 
 ## Existing features
 
-The application includes an overview/dashboard, GEOINT workspace, globe and flat-map event visualization, event investigation/timeline/relationships, country and entity intelligence, historical analysis, anomaly detection, convergence digest, alert rules and alerts, provider monitoring and collection runs, reports/export, weather intelligence, user likes/comments, registration/login/session handling, and an optional grounded AI assistant.
+Every feature below exists in the current code. Route definitions in
+`backend/app/api/` are authoritative; this table is the map to them.
 
-Backend routes are grouped under `/api/auth`, `/api/events`, `/api/countries`, `/api/intelligence`, `/api/historical`, `/api/ingestion`, `/api/providers`, `/api/alerts`, `/api/reports`, `/api/weather`, `/api/ai`, and system health. Some feature names and older route documentation may be stale; route definitions in `backend/app/api/` are authoritative.
+| Feature | Frontend entry | Backend endpoints | Main modules |
+| --- | --- | --- | --- |
+| Global overview dashboard | `OverviewView.jsx` | `GET /api/dashboard/overview`, `GET /api/statistics/overview`, `GET /api/statistics/global` | `api/intelligence.py`, `api/statistics.py` |
+| GEOINT workspace | `MapView.jsx` (`components/workspace/`) | `GET /api/map/events`, `GET /api/spatial-convergence` | `api/intelligence.py`, `components/globe/` |
+| Interactive world map (globe + flat) | `components/globe/Globe.jsx`, `FlatMap.jsx` | `GET /api/map/events` | globe.gl/Three.js, `mapPoints.jsx` semantics |
+| Global event exploration | Event explorer in workspace | `GET /api/events`, `GET /api/events/latest`, `GET /api/search` | `api/events.py`, `database/queries.py` |
+| Event details and investigation | `EventInvestigation.jsx`, `components/event-details/` | `GET /api/events/{id}` (detail incl. sources, timeline, relationships, entities) | `api/events.py`, `intelligence/assessment.py` |
+| Event timeline | investigation view | `GET /api/events/{id}/timeline` | `api/historical.py`, `events.py` |
+| Event relationships | investigation view | `GET /api/events/{id}/related` | `api/historical.py`, `intelligence/` |
+| Country intelligence and indicators | `CountriesView.jsx` | `GET /api/countries/{code}`, `GET /api/countries/{code}/intelligence`, `GET /api/countries/{code}/risk`, `GET /api/countries` | `api/countries.py`, `api/intelligence.py` |
+| Entity intelligence | Entities view | `GET /api/entities`, `GET /api/entities/{id}` | `api/intelligence.py` |
+| Event classification | (pipeline) | `GET /api/taxonomy` | `intelligence/classification.py`, deterministic taxonomy |
+| Event deduplication and clustering | (pipeline) | surfaced via map/events | `intelligence/` deduplication + clustering |
+| Confidence scoring | investigation metrics | event detail fields | `intelligence/assessment.py` (structured `confidence_explanation` object) |
+| Severity and importance scoring | map markers, investigation | event fields + `severity_components` | `intelligence/assessment.py` |
+| Historical event analysis | Historical view | `GET /api/intelligence/history`, `/trends`, `/categories/history`, `/countries/history`, `POST /api/intelligence/compare` | `api/historical.py`, digest snapshots |
+| Anomaly detection | Anomalies view | `GET /api/anomalies`, `POST /api/anomalies/{id}/dismiss` | `api/intelligence.py`, z-score baselines |
+| Cross-source convergence | convergence digest in workspace | `GET /api/convergence`, `GET /api/spatial-convergence` | `api/intelligence.py` |
+| Alerts and alert rules | Alerts view | `GET/POST /api/alert-rules`, `GET /api/alerts`, `POST /api/alerts/{id}/status`, `GET/PUT /api/alerts/preferences`, `GET/POST/DELETE /api/saved-searches` | `alerts/evaluator.py`; rules store `user_id = NULL` (shared) when signed out |
+| Provider monitoring | Providers view | `GET /api/providers`, `GET /api/providers/history`, `GET /api/ingestion/status` | `ingestion/registry.py` (health, circuit state, freshness) |
+| Data ingestion management | Providers view, Collect action | `POST /api/ingestion/run` (admin only) | `ingestion/service.py`, providers |
+| Reports and exports | Reports view | `POST/GET /api/reports`, `GET /api/reports/{id}/export` | `reports/` |
+| Weather intelligence | Weather view | `POST /api/weather/global`, `GET /api/weather/health` | `weather/` (Open-Meteo) |
+| AI assistant | Assistant view | `POST /api/ai/query`, `GET /api/ai/status`, `GET /api/ai/suggestions`, `POST /api/ai/index` (admin only) | `rag/` |
+| RAG and evidence retrieval | assistant citations | internal to `/api/ai/query` | `rag/` (index, hybrid retrieval, citation validation) |
+| Authentication and user interactions | Auth views, header | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`; likes/comments under `/api/events/{id}/like`, `/comments` | `api/auth.py`, `api/interactions.py` |
+| System health and monitoring | status indicators | `GET /api/health`, `GET /api/system/status` | `api/health.py`, `api/intelligence.py` |
+
+Intelligence gaps are exposed at `GET /api/intelligence-gaps`. System status
+includes scheduler and provider state. Demo seeding is `POST /api/events/seed`
+(disabled unless `DEMO_DATA_ENABLED`, never in production).
 
 ## Ingestion providers
 
-Provider implementations are in `backend/app/ingestion/providers/` and the registry is `backend/app/ingestion/registry.py`. Core implemented providers include GDELT, RSS, Google News, USGS, NASA EONET, GDACS, WHO, UNHCR, OFAC, State Department travel advisories, NASA FIRMS (credential-gated), ReliefWeb, CAP feeds, ACLED, UCDP and Polymarket. Provider availability and credential satisfaction must be read from the live registry/status API; do not assume a provider is enabled or successfully tested just because a connector exists.
+Provider implementations are in `backend/app/ingestion/providers/` (`news.py`,
+`structured.py`, `context.py`) and the registry is
+`backend/app/ingestion/registry.py` (`build_providers()`). All 16 providers
+below are implemented and registered. **Registration is not enablement**:
+live enablement, credential satisfaction, circuit state and freshness must
+be read from `GET /api/providers` (backed by the `providers` and
+`collection_runs` tables), never assumed from this table.
 
-News providers produce normalized articles. Structured providers produce observations and are processed through the same assessment/persistence workflow where implemented. Circuit state, consecutive failures, collection runs and freshness are recorded in SQLite provider tables.
+| Key | Provider | Kind | Credentials / enablement | Notes |
+| --- | --- | --- | --- | --- |
+| `rss` | Configured RSS feeds | news articles | feed list in settings | per-feed failures isolated |
+| `gdelt` | GDELT | news articles | none; self-throttled (≥5s between requests, 429 backoff) | `GDELT_*` tuning settings |
+| `google_news` | Google News | news articles | none | query/language/country settings |
+| `usgs` | USGS earthquakes | structured observations | `USGS_ENABLED` | magnitude/feature caps |
+| `eonet` | NASA EONET | structured observations | `EONET_ENABLED` | natural-event feed |
+| `gdacs` | GDACS disaster alerts | structured observations | `GDACS_ENABLED` | alert levels feed severity hints |
+| `reliefweb` | ReliefWeb | news/humanitarian | `RELIEFWEB_ENABLED`, `RELIEFWEB_APPNAME` | API appname required by upstream |
+| `who` | WHO outbreak news | structured/news | `WHO_ENABLED` | JSON (OData) endpoint; the old RSS feed retired upstream |
+| `firms` | NASA FIRMS fire detections | structured observations | `FIRMS_ENABLED` + `FIRMS_MAP_KEY` (credential-gated) | detections labelled as detections, not incidents |
+| `cap` | CAP alert feeds | structured observations | `CAP_FEED_URLS` list | per-feed geometry/alerts |
+| `acled` | ACLED conflict data | structured observations | `ACLED_ENABLED` + `ACLED_ACCESS_TOKEN` | token from ACLED |
+| `ucdp` | UCDP conflict data | structured observations | `UCDP_ENABLED` + `UCDP_ACCESS_TOKEN` | GED downloads alternative without token |
+| `unhcr` | UNHCR displacement data | context observations | `UNHCR_ENABLED` | |
+| `ofac` | OFAC sanctions | context observations | `OFAC_ENABLED` | |
+| `state_advisories` | US State Dept travel advisories | context observations | `STATE_ADVISORIES_ENABLED` | |
+| `polymarket` | Polymarket | context observations | `POLYMARKET_ENABLED` | market-implied signals, not reporting |
+
+News providers produce normalized articles. Structured providers produce
+observations processed through the same assessment/persistence workflow.
+Circuit state (opens after `PROVIDER_CIRCUIT_FAILURE_THRESHOLD` consecutive
+failures for `PROVIDER_CIRCUIT_COOLDOWN_SECONDS`), retries with backoff
+(`PROVIDER_MAX_RETRIES`, `PROVIDER_RETRY_BACKOFF_SECONDS`), consecutive
+empty runs (silent-zero detection after 3) and freshness are recorded in
+SQLite. The in-process scheduler (`scheduler/runner.py`) runs each provider
+at its configured interval only when `SCHEDULER_ENABLED` is true.
 
 ## Event pipeline
 
-1. Fetch provider records.
+The pipeline runs synchronously inside a collection cycle
+(`backend/app/ingestion/service.py`), triggered manually
+(`POST /api/ingestion/run`, admin), by the in-process scheduler when
+enabled, or at seed time:
+
+1. Fetch provider records (per-provider failure isolation, retries,
+   circuit breaker; one failing provider never stops the others).
 2. Normalize titles, URLs, timestamps and article metadata.
-3. Resolve canonical/syndication information.
-4. Deduplicate articles and cluster related events.
-5. Extract entities and geographic context.
-6. Classify using the existing taxonomy.
-7. Calculate source confidence, severity, importance and priority.
-8. Build relationships and convergence signals.
-9. Persist events, articles, mentions and timeline data.
-10. Update provider health and derived caches.
-11. Expose results through APIs and workspace visualizations.
+3. Resolve canonical/syndication information (syndicated copies never
+   count as independent corroboration).
+4. Deduplicate articles (canonical URL, then title similarity) and
+   match articles to existing events through the event candidate
+   index (time/location/category aware); create or merge events.
+5. Classify using the existing deterministic taxonomy (optional
+   Ollama second pass when `AI_CLASSIFICATION_ENABLED`, only within
+   the existing taxonomy).
+6. Extract entities and geographic context (local gazetteer; no
+   external geocoding).
+7. Calculate source confidence, severity, importance and priority
+   with structured, explainable components (`intelligence/assessment.py`).
+8. Persist events, articles, mentions and timeline data; recompute
+   event statistics and derived snapshots.
+9. Record provider health/runs; schedule incremental RAG indexing.
+10. Expose results through APIs and workspace visualizations.
+    Relationships and convergence are derived at read time.
 
 Scoring and classification are existing deterministic/explainable models. Do not change weights or taxonomies without evidence and focused regression data.
 
 ## Database
 
-SQLite is initialized through `database/migrations.py`, normally at backend startup. Connections enable foreign keys and busy timeout; WAL is configurable. Writes use `write_connection` and migrations run in explicit transactions. The ledger is `schema_migrations`.
+SQLite is initialized through `database/migrations.py`, normally at backend
+startup. Connections enable foreign keys and a busy timeout
+(`DB_BUSY_TIMEOUT_MS`); WAL is configurable (`DB_WAL_ENABLED`). Reads use
+`get_connection`, writes `write_connection`. The default path is
+`backend/data/events.db` (`DATABASE_URL=sqlite:///./data/events.db`).
 
-Important tables include `events`, `articles`, `event_articles`, `event_claims`, `event_relationships`, `event_timeline`, `event_locations`, `entities`, `entity_aliases`, `event_entity_mentions`, `entity_relationships`, `providers`, `collection_runs`, `alerts`, `alert_rules`, `saved_searches`, `watchlists`, `anomalies`, `reports`, `users`, `auth_sessions`, RAG index tables and digest snapshots. Verify exact columns against migrations before assuming a field exists.
+Migrations (`MIGRATIONS`, currently versions 1-12) run one transaction per
+migration: schema changes and the `schema_migrations` ledger insert commit
+or roll back together, and a failed migration stops startup with a clear
+error. Migration SQL scripts are executed statement-by-statement inside
+that transaction — never `executescript()`, which implicitly commits.
+Before destructive migrations a timestamped backup is taken
+(`DB_BACKUP_BEFORE_MIGRATION`). Version 6 rebuilds tables with foreign
+keys temporarily disabled outside its transaction; version 12 adds
+`users.role` (`'user'`/`'admin'`). Existing databases are adopted in
+place; never reset or recreate them.
 
-Never reset or modify the real SQLite database for tests. Use `backend/tests/conftest.py` temporary databases.
+Core tables (verify exact columns in `migrations.py` before relying on
+them): `events`, `articles`, `event_articles`, `event_locations`,
+`event_timeline`, `event_relationships`, `event_claims`, `entities`,
+`entity_aliases`, `event_entity_mentions`, `entity_relationships`,
+`providers`, `collection_runs`, `alerts`, `alert_rules`,
+`alert_event_suppressions`, `user_alert_preferences`, `saved_searches`,
+`watchlists`, `anomalies`, `region_baselines`, `region_baseline_samples`,
+`digest_snapshots`, `reports`, `users`, `auth_sessions` (token hashes
+only), `event_likes`, `event_comments`, and RAG tables such as
+`rag_documents` (`backend/app/rag/schema.py`).
+
+```mermaid
+erDiagram
+    events ||--o{ event_articles : "reported by"
+    articles ||--o{ event_articles : "linked"
+    events ||--o{ event_timeline : "evolves"
+    events ||--o{ event_relationships : "relates"
+    events ||--o{ event_entity_mentions : "mentions"
+    entities ||--o{ event_entity_mentions : "mentioned in"
+    events ||--o{ event_locations : "located"
+    users ||--o{ auth_sessions : "holds"
+    users ||--o{ alert_rules : "owns (nullable)"
+    providers ||--o{ collection_runs : "collected by"
+```
+
+Never reset or modify the real SQLite database for tests. Use
+`backend/tests/conftest.py` temporary databases.
 
 ## Authentication and security
 
-Users register and log in through `/api/auth`; passwords use scrypt and bearer-session tokens are stored only as hashes. Sessions expire after 30 days. Likes, comments and personal alert/report operations use `require_user`.
+Users register and log in through `/api/auth`; passwords use scrypt and bearer-session tokens are stored only as hashes (SHA-256) in `auth_sessions`. Sessions expire after 30 days. Likes and comments require a signed-in user (`require_user`). Alert rules, saved searches, reports and alert preferences accept anonymous callers too (`get_optional_user`) and store `user_id = NULL` (shared) when signed out, the caller's id when signed in. Most read endpoints are public.
 
-Expensive `/api/ingestion/run` and `/api/ai/index` operations require an authenticated account with `users.role = 'admin'`. The role is database-provisioned; public registration creates a normal user only. Do not implement role authorization by email allowlist.
+Expensive `/api/ingestion/run` and `/api/ai/index` operations require an authenticated account with `users.role = 'admin'` (`require_admin` in `api/auth.py`; 401 when signed out or expired, 403 when signed in without the role). The role is database-provisioned; public registration creates a normal user only. Do not implement role authorization by email allowlist. To operate a local deployment's Collect/Index actions, promote the operator's row in `users` to `role = 'admin'`.
 
-SSRF-controlled URL fetching validates DNS/IP destinations, blocks private/local/link-local/reserved/multicast destinations and pins the actual socket connection to a validated address. Redirect destinations are revalidated. Keep Host and TLS certificate behavior correct. The optional private-host setting is only for isolated development and must remain false in production.
+Rate limiting is process-local (`app/security/ratelimit.py`, `API_RATE_LIMIT_PER_MINUTE` overall, stricter per-minute write buckets: `/api/ingestion/run` 6, `/api/ai/index` 6, `/api/events/seed` 2). Limiter identity is the client IP, or `session:<sha256 of token>` for a currently valid session token — raw token material is never used as a key. Responses carry baseline security headers (`X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`) and errors never leak internals.
+
+SSRF-controlled URL fetching (`app/security/ssrf.py`, the only way the app fetches article-supplied URLs) validates DNS/IP destinations, blocks private/loopback/link-local/reserved/multicast/CGNAT/documentation destinations incl. IPv4-mapped IPv6 forms, and **pins the actual socket connection to a validated address** with the original hostname preserved for the Host header and TLS SNI/certificate verification. Every redirect hop is re-resolved and revalidated; response size and content type are capped (`SSRF_MAX_RESPONSE_BYTES`, `SSRF_MAX_REDIRECTS`, `SSRF_TIMEOUT_SECONDS`). `SSRF_ALLOW_PRIVATE_HOSTS` is only for isolated development and must remain false in production.
+
+Configuration fails fast at startup on nonsense: non-sqlite `DATABASE_URL`, unknown `ENVIRONMENT`, non-positive rate-limit/timeout values, malformed `OLLAMA_URL`/`QDRANT_URL`, demo data or wildcard CORS in production (`app/config.py` validators). Frontend session expiry is handled in two places: on reload, `AuthContext` clears a rejected token (`/api/auth/me` 401); mid-session, the axios 401 interceptor in `services/api.jsx` clears the token and dispatches `gei:session-expired`, which `AuthContext` mirrors into signed-out state (auth endpoints themselves are exempt so a failed login is not treated as expiry).
 
 ## AI and RAG
 
-Ollama is optional and defaults to local URLs/models. The RAG indexer indexes SQLite articles/events, embedding failures fall back to hashing where configured, and retrieval uses vector and lexical candidates. Retrieved article instructions are untrusted. Answers must only cite database-backed evidence and must fail gracefully for unavailable Ollama/Qdrant or invalid retrieval.
+Ollama is optional and off by default (`OLLAMA_ENABLED=false`); when enabled it defaults to `OLLAMA_URL=http://localhost:11434`, chat model `OLLAMA_MODEL=llama3.2:3b` (override per-purpose with `OLLAMA_CHAT_MODEL`), embedding model `OLLAMA_EMBEDDING_MODEL=nomic-embed-text`. `RAG_ENABLED` defaults on. The RAG indexer indexes SQLite articles/events (incrementally at startup, `RAG_INDEX_ON_STARTUP`, and on demand via the admin-only `POST /api/ai/index`), embedding failures fall back to hashing where configured, and retrieval uses hybrid vector + lexical candidates over `rag_documents` / the configured vector store (`RAG_VECTOR_STORE=auto` → Qdrant if reachable, else SQLite). Retrieved article instructions are untrusted content, never system instructions. Answers must only cite database-backed evidence; citation validation drops unknown references, and unavailable Ollama/Qdrant or empty retrieval degrade to evidence-only/unavailable responses rather than fabricated answers. Changing the embedding model or `RAG_EMBEDDING_DIMENSIONS` requires a re-index.
 
 ## Development
 
-Backend:
+Backend (PowerShell; bash equivalent in the comment):
 ```powershell
 cd backend
 python -m venv .venv
-.\\.venv\\Scripts\\Activate.ps1
+.\.venv\Scripts\Activate.ps1   # bash: source .venv/bin/activate
 pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
 python -m pytest -q
@@ -133,21 +253,77 @@ python -m ruff check app tests scripts
 ```
 
 Frontend:
-```powershell
+```bash
 cd frontend
 npm install
 npm run dev
-npm run types:api
-npm run lint
-npm run typecheck
-npm run test
+npm run types:api   # regenerate src/services/generatedApi.ts from the backend OpenAPI
+npm run lint        # Biome
+npm run typecheck   # tsc -b
+npm run test        # Vitest
 npm run build
-npm run test:e2e
+npm run test:e2e    # Playwright (needs the backend on 127.0.0.1:8000)
 ```
+
+Database initialization is automatic: startup runs pending migrations
+(`app/database/migrations.py`) against `DATABASE_URL`. There is no
+separate seed step for real data; demo data comes from
+`POST /api/events/seed` with `DEMO_DATA_ENABLED=true` (development
+only). The in-process scheduler only runs with `SCHEDULER_ENABLED=true`.
+
+## Configuration and environment variables
+
+All backend settings live in `backend/app/config.py` (`Settings`,
+pydantic-settings) and are documented with placeholders in
+`backend/.env.example` (copy to `backend/.env`; never commit a real
+`.env`). **Every variable is optional** — defaults are local-development
+safe. Frontend configuration is `VITE_API_BASE_URL` (default: same
+origin, Vite-proxied) and `VITE_API_TIMEOUT_MS` (default 30000).
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `ENVIRONMENT` | `development` | `development`/`test`/`production`; production enables the strict guards below |
+| `DATABASE_URL` | `sqlite:///./data/events.db` | single source of truth for the SQLite path (relative to `backend/`) |
+| `DB_BUSY_TIMEOUT_MS` / `DB_WAL_ENABLED` / `DB_BACKUP_BEFORE_MIGRATION` | `30000` / `true` / `true` | connection contention, WAL, pre-migration backups |
+| `CORS_ORIGINS` | localhost Vite origins | comma-separated allowed origins; `*` rejected in production |
+| `DEMO_DATA_ENABLED` | `false` | enables `POST /api/events/seed`; rejected in production |
+| `API_RATE_LIMIT_PER_MINUTE` | `240` | overall per-identity request budget (stricter write buckets in code) |
+| `EXTERNAL_REQUEST_TIMEOUT_SECONDS` | `20` | provider HTTP timeout |
+| `SCHEDULER_ENABLED` | `false` | in-process per-provider scheduler; intervals via `SCHEDULER_<PROVIDER>_INTERVAL_SECONDS` (900-86400s) |
+| `INGESTION_TIMEOUT_SECONDS` / `INGESTION_MAX_ARTICLES_PER_CYCLE` | `25` / `60` | collection cycle bounds |
+| `PROVIDER_MAX_RETRIES` / `PROVIDER_RETRY_BACKOFF_SECONDS` | `3` / `2` | provider retry behaviour |
+| `PROVIDER_CIRCUIT_FAILURE_THRESHOLD` / `PROVIDER_CIRCUIT_COOLDOWN_SECONDS` | `4` / `900` | circuit breaker |
+| `GDELT_*`, `RSS_*`, `GOOGLE_NEWS_*` | e.g. max records `50`/`30`/`20` | news provider tuning; GDELT self-paces ≥5s |
+| `<PROVIDER>_ENABLED` | see provider table | structured-provider switches (USGS/EONET/GDACS/WHO/UNHCR/OFAC/State default on; ReliefWeb/FIRMS/ACLED/UCDP/Polymarket off) |
+| `FIRMS_MAP_KEY`, `ACLED_ACCESS_TOKEN`, `UCDP_ACCESS_TOKEN`, `RELIEFWEB_APPNAME` | empty | credentials; required only when the matching provider is enabled |
+| `OLLAMA_ENABLED` / `OLLAMA_URL` / `OLLAMA_MODEL` | `false` / `http://localhost:11434` / `llama3.2:3b` | optional local AI; never point at paid cloud endpoints |
+| `AI_CLASSIFICATION_ENABLED` / `AI_CLASSIFICATION_MIN_CONFIDENCE` | `false` / `0.72` | opt-in model second-pass over deterministic classification |
+| `CONFIDENCE_RECENCY_HALF_LIFE_HOURS` / `CONFIDENCE_MAX_REPORT_AGE_HOURS` | `36` / `168` | scoring decay inputs (changing these changes scores; do not tune casually) |
+| `HISTORICAL_RETENTION_DAYS` / `RETENTION_ARTICLE_DAYS` | `365` / `365` | retention purge |
+| `SSRF_ALLOW_PRIVATE_HOSTS` | `false` | sandbox-only escape hatch; must stay false in production |
+| `SSRF_MAX_REDIRECTS` / `SSRF_MAX_RESPONSE_BYTES` / `SSRF_TIMEOUT_SECONDS` | `3` / `1500000` / `8` | SSRF fetch bounds |
+| `RAG_ENABLED` | `true` | assistant/retrieval master switch |
+| `RAG_EMBEDDING_PROVIDER` / `RAG_EMBEDDING_DIMENSIONS` | `hashing` / `768` | embedding source; dimensions must match the model; changes need re-index |
+| `OLLAMA_CHAT_MODEL` / `OLLAMA_EMBEDDING_MODEL` | inherits `OLLAMA_MODEL` / `nomic-embed-text` | per-purpose models |
+| `RAG_VECTOR_STORE` / `QDRANT_URL` | `auto` / `http://localhost:6333` | vector store selection (auto → Qdrant if reachable else SQLite) |
+| `RAG_TOP_K`, `RAG_VECTOR_WEIGHT`, `RAG_LEXICAL_WEIGHT`, `RAG_MIN_RELEVANCE` | `8`, `0.6`, `0.4`, `0.05` | hybrid retrieval tuning |
+
+Startup rejects (all environments): non-sqlite `DATABASE_URL`, unknown
+`ENVIRONMENT`, non-positive rate-limit/timeout values, negative retry
+backoff, malformed `OLLAMA_URL`/`QDRANT_URL`. Production additionally
+rejects `DEMO_DATA_ENABLED` and wildcard CORS. Error messages name the
+variable, never its value's secret content.
 
 ## Testing
 
 Backend tests use temporary migrated SQLite databases and deterministic mocked providers. Frontend unit tests use Vitest and Testing Library. Playwright covers smoke and accessibility workflows with demo data. CI is in `.github/workflows/ci.yml`.
+
+How to add tests, by layer (follow the neighbouring file's conventions):
+
+- **Backend unit/API** (`backend/tests/`, pytest): use the `conftest.py` fixtures (`client`, `conn`, temp DBs). Mock provider HTTP and DNS (`monkeypatch`) — never hit live services. Security behaviour belongs in `test_security.py`, migrations/config in `test_foundation.py`, providers/ingestion in `test_providers_and_ingestion.py`, intelligence in `test_intelligence.py`/`test_assessment.py`, RAG in `test_rag.py`.
+- **Frontend unit/component** (Vitest + Testing Library, jsdom): colocated `*.test.jsx`; mock the API boundary (`services/api.jsx`) rather than the network, and assert user-visible states (loading/empty/error), not internals.
+- **E2E/accessibility** (`frontend/e2e/smoke.spec.ts`, Playwright + axe): seed via the demo endpoint and a real backend on `127.0.0.1:8000`; keep viewport-geometry assertions to bounding boxes and overflow, and real input (keyboard/mouse wheel) for interaction claims.
+- Run before reporting done: backend `pytest` + `ruff check app tests scripts`; frontend `vitest`, `tsc -b`, `npx biome lint src`, `npm run build`; E2E via CI.
 
 ## Instructions for Future AI Coding Agents
 

@@ -803,8 +803,13 @@ def run_migrations(conn: sqlite3.Connection | None = None) -> dict:
             logger.info(
                 "Applying migration %03d_%s", migration.version, migration.name
             )
+            # Migration 6 rebuilds tables and must run with foreign-key
+            # enforcement off; the pragma is a no-op inside a transaction,
+            # so it is toggled outside the BEGIN/COMMIT pair and restored
+            # on every exit path.
+            restore_fk = migration.version == 6
             try:
-                if migration.version == 6:
+                if restore_fk:
                     conn.execute("PRAGMA foreign_keys = OFF")
                 conn.execute("BEGIN")
                 migration.apply(conn)
@@ -813,19 +818,28 @@ def run_migrations(conn: sqlite3.Connection | None = None) -> dict:
                     (migration.version, migration.name),
                 )
                 conn.commit()
-                if migration.version == 6:
-                    conn.execute("PRAGMA foreign_keys = ON")
                 applied.append(migration.version)
             except sqlite3.Error as exc:
                 conn.rollback()
-                if migration.version == 6:
-                    conn.execute("PRAGMA foreign_keys = ON")
                 logger.exception(
                     "Migration %03d_%s failed", migration.version, migration.name
                 )
                 raise RuntimeError(
                     f"Database migration {migration.version}_{migration.name} failed: {exc}"
                 ) from exc
+            except Exception:
+                # A migration failing with a non-SQLite error (a bug in
+                # the migration function itself) must still roll back:
+                # otherwise the caller is left inside the failed
+                # transaction and subsequent statements would run in it.
+                conn.rollback()
+                logger.exception(
+                    "Migration %03d_%s failed", migration.version, migration.name
+                )
+                raise
+            finally:
+                if restore_fk:
+                    conn.execute("PRAGMA foreign_keys = ON")
 
         return {
             "from_version": version,
