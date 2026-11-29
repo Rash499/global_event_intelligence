@@ -1,9 +1,10 @@
 import asyncio
 import logging
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
 from ..ingestion.service import ingest
+from .auth import require_admin
 
 router = APIRouter(prefix="/api")
 logger = logging.getLogger(__name__)
@@ -12,7 +13,10 @@ _ingestion_lock = asyncio.Lock()
 
 
 @router.post("/ingestion/run")
-async def run_ingestion(providers: str | None = None):
+async def run_ingestion(
+    providers: str | None = None,
+    _admin=Depends(require_admin),
+):
     """Run one ingestion cycle at a time.
 
     The ingestion pipeline talks to several remote feeds and optionally Ollama.

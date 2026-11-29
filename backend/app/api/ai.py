@@ -12,7 +12,7 @@ from ..config import settings
 from ..rag.indexer import index_pending
 from ..rag.models import AiQueryRequest, IndexRequest, IndexResult
 from ..rag import service as rag_service
-from .auth import get_optional_user
+from .auth import get_optional_user, require_admin
 
 router = APIRouter(prefix="/api/ai", tags=["ai"])
 
@@ -43,7 +43,9 @@ async def assistant_suggestions(user=Depends(get_optional_user)):
 
 @router.post("/index")
 async def run_index(
-    payload: IndexRequest | None = None, user=Depends(get_optional_user)
+    payload: IndexRequest | None = None,
+    user=Depends(get_optional_user),
+    _admin=Depends(require_admin),
 ) -> IndexResult:
     """Run (or re-run) incremental indexing of the SQLite database.
 

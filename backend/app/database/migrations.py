@@ -68,7 +68,21 @@ def add_index(conn: sqlite3.Connection, name: str, target: str) -> None:
 
 
 def _exec(conn: sqlite3.Connection, sql: str) -> None:
-    conn.executescript(sql)
+    """Execute a SQL script without implicitly committing the transaction.
+
+    ``sqlite3.Connection.executescript()`` implicitly commits an active
+    transaction before it starts.  Migration statements must instead be
+    executed individually so the runner's ledger update and schema changes
+    remain in the same transaction.
+    """
+    statement = ""
+    for line in sql.splitlines():
+        statement = f"{statement}\n{line}" if statement else line
+        if sqlite3.complete_statement(statement):
+            conn.execute(statement)
+            statement = ""
+    if statement.strip():
+        conn.execute(statement)
 
 
 # ----------------------------------------------------------------------
@@ -573,9 +587,7 @@ def _m006_foreign_keys(conn: sqlite3.Connection) -> None:
     point at a deleted event are removed (they were already unreachable) after
     being counted in the log.
     """
-    conn.execute("PRAGMA foreign_keys = OFF")
-    try:
-        for table, ddl, copy_columns in (
+    for table, ddl, copy_columns in (
             (
                 "event_articles",
                 """CREATE TABLE event_articles_new (
@@ -607,20 +619,20 @@ def _m006_foreign_keys(conn: sqlite3.Connection) -> None:
                 )""",
                 "id, event_id, user_id, author, body, created_at",
             ),
-        ):
-            if table not in _tables(conn):
-                continue
-            conn.execute(ddl)
-            conn.execute(
-                f"INSERT OR IGNORE INTO {table}_new ({copy_columns}) "
-                f"SELECT {copy_columns} FROM {table}"
-            )
-            conn.execute(f"DROP TABLE {table}")
-            conn.execute(f"ALTER TABLE {table}_new RENAME TO {table}")
+    ):
+        if table not in _tables(conn):
+            continue
+        conn.execute(ddl)
+        conn.execute(
+            f"INSERT OR IGNORE INTO {table}_new ({copy_columns}) "
+            f"SELECT {copy_columns} FROM {table}"
+        )
+        conn.execute(f"DROP TABLE {table}")
+        conn.execute(f"ALTER TABLE {table}_new RENAME TO {table}")
 
-        _exec(
-            conn,
-            """
+    _exec(
+        conn,
+        """
 CREATE INDEX IF NOT EXISTS idx_event_articles_article
     ON event_articles(article_id);
 CREATE INDEX IF NOT EXISTS idx_event_articles_event
@@ -630,9 +642,7 @@ CREATE INDEX IF NOT EXISTS idx_event_comments_event
 CREATE INDEX IF NOT EXISTS idx_event_likes_event
     ON event_likes(event_id);
 """,
-        )
-    finally:
-        conn.execute("PRAGMA foreign_keys = ON")
+    )
 
 
 def _m007_source_credibility(conn: sqlite3.Connection) -> None:
@@ -712,6 +722,15 @@ def _m011_anomaly_z_score(conn: sqlite3.Connection) -> None:
     add_column(conn, "anomalies", "z_score", "REAL")
 
 
+def _m012_user_roles(conn: sqlite3.Connection) -> None:
+    add_column(
+        conn,
+        "users",
+        "role",
+        "TEXT NOT NULL DEFAULT 'user'",
+    )
+
+
 MIGRATIONS: list[Migration] = [
     Migration(1, "bootstrap_schema", _m001_bootstrap),
     Migration(2, "article_provenance", _m002_article_provenance),
@@ -724,6 +743,7 @@ MIGRATIONS: list[Migration] = [
     Migration(9, "region_baselines", _m009_region_baselines),
     Migration(10, "digest_snapshots", _m010_digest_snapshots),
     Migration(11, "anomaly_z_score", _m011_anomaly_z_score),
+    Migration(12, "user_roles", _m012_user_roles),
 ]
 
 LATEST_VERSION = max(m.version for m in MIGRATIONS)
@@ -784,6 +804,8 @@ def run_migrations(conn: sqlite3.Connection | None = None) -> dict:
                 "Applying migration %03d_%s", migration.version, migration.name
             )
             try:
+                if migration.version == 6:
+                    conn.execute("PRAGMA foreign_keys = OFF")
                 conn.execute("BEGIN")
                 migration.apply(conn)
                 conn.execute(
@@ -791,9 +813,13 @@ def run_migrations(conn: sqlite3.Connection | None = None) -> dict:
                     (migration.version, migration.name),
                 )
                 conn.commit()
+                if migration.version == 6:
+                    conn.execute("PRAGMA foreign_keys = ON")
                 applied.append(migration.version)
             except sqlite3.Error as exc:
                 conn.rollback()
+                if migration.version == 6:
+                    conn.execute("PRAGMA foreign_keys = ON")
                 logger.exception(
                     "Migration %03d_%s failed", migration.version, migration.name
                 )

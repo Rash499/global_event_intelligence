@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -202,7 +204,27 @@ async def rate_limit(request: Request, call_next):
     # Identity is the caller's token subject when present, otherwise the peer
     # address. The token is not logged or stored.
     auth = request.headers.get("authorization", "")
-    identity = auth[-24:] if auth else (request.client.host if request.client else "unknown")
+    identity = request.client.host if request.client else "unknown"
+    if auth.lower().startswith("bearer ") and auth.split(None, 1)[1].strip():
+        token = auth.split(None, 1)[1].strip()
+        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        from .database.db import get_connection
+
+        conn = get_connection()
+        try:
+            valid = conn.execute(
+                """
+                SELECT 1
+                FROM auth_sessions
+                WHERE token_hash = ?
+                  AND expires_at > ?
+                """,
+                (token_hash, datetime.now(timezone.utc).isoformat()),
+            ).fetchone()
+            if valid:
+                identity = f"session:{token_hash}"
+        finally:
+            conn.close()
     limiter = get_limiter(settings.api_rate_limit_per_minute)
     allowed, remaining, retry_after = limiter.check(identity, path)
     if not allowed:

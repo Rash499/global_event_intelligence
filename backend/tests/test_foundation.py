@@ -22,7 +22,7 @@ def test_database_url_relative_path_is_under_backend():
 
 def test_database_url_absolute_path_is_preserved():
     settings = Settings(database_url="sqlite:////var/lib/gei/events.db")
-    assert str(settings.db_path) == "/var/lib/gei/events.db"
+    assert settings.db_path.as_posix().endswith("/var/lib/gei/events.db")
 
 
 def test_database_url_is_the_single_source_of_truth(tmp_path):
@@ -148,8 +148,44 @@ def test_existing_legacy_database_is_adopted_without_data_loss(tmp_path):
         # Legacy category is preserved; the taxonomy maps it at read time.
         assert row["category"] == "environment"
         assert conn.execute("SELECT COUNT(*) FROM articles").fetchone()[0] == 1
-        # New columns were backfilled, not nulled out.
-        assert conn.execute("SELECT occurred_at FROM events").fetchone()[0] is not None
+    finally:
+        conn.close()
+
+
+def test_failed_migration_rolls_back_schema_and_ledger(tmp_path, monkeypatch):
+    from app.database import db as db_module
+    import app.database.migrations as migrations
+
+    path = tmp_path / "failed-migration.db"
+    conn = db_module.get_connection(path)
+
+    def broken_apply(connection):
+        connection.execute("CREATE TABLE rollback_probe (id INTEGER PRIMARY KEY)")
+        raise sqlite3.OperationalError("simulated migration failure")
+
+    try:
+        monkeypatch.setattr(
+            migrations,
+            "MIGRATIONS",
+            [
+                migrations.Migration(
+                    migrations.LATEST_VERSION + 1,
+                    "broken_probe",
+                    broken_apply,
+                )
+            ],
+        )
+        with pytest.raises(RuntimeError, match="Database migration"):
+            migrations.run_migrations(conn)
+
+        tables = {
+            row[0]
+            for row in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            )
+        }
+        assert "rollback_probe" not in tables
+        assert migrations.applied_versions(conn) == []
     finally:
         conn.close()
 

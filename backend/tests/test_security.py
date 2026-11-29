@@ -58,6 +58,47 @@ def test_public_url_is_allowed(monkeypatch):
     assert validate_url("https://example.com/article") == "https://example.com/article"
 
 
+def test_public_ipv6_destination_is_allowed(monkeypatch):
+    import socket
+
+    monkeypatch.setattr(
+        socket,
+        "getaddrinfo",
+        lambda host, port, **kwargs: [
+            (socket.AF_INET6, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", ("2606:4700:4700::1111", 443, 0, 0))
+        ],
+    )
+    assert validate_url("https://example.com/article") == "https://example.com/article"
+
+
+def test_mixed_public_and_private_dns_is_rejected(monkeypatch):
+    import socket
+
+    monkeypatch.setattr(
+        socket,
+        "getaddrinfo",
+        lambda host, port, **kwargs: [
+            (socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", ("93.184.216.34", 443)),
+            (socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", ("10.0.0.4", 443)),
+        ],
+    )
+    with pytest.raises(SsrfError):
+        validate_url("https://mixed.example/article")
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://[::ffff:127.0.0.1]/x",
+        "http://[::ffff:10.0.0.1]/x",
+        "http://[::ffff:169.254.169.254]/x",
+    ],
+)
+def test_ipv4_mapped_ipv6_destinations_are_rejected(url):
+    with pytest.raises(SsrfError):
+        validate_url(url)
+
+
 def test_dns_failure_is_rejected(monkeypatch):
     import socket
 
@@ -80,85 +121,52 @@ def test_hostname_resolving_to_private_ip_is_rejected(monkeypatch):
         validate_url("https://rebind.example.com/x")
 
 
-def test_safe_fetch_revalidates_each_redirect():
+def test_safe_fetch_revalidates_each_redirect(monkeypatch):
     """A redirect pointing at an internal address is refused, not followed."""
     import asyncio
-    import httpx
 
     from app.security import ssrf
+    async def fake_pinned(url, addresses, port, timeout, max_bytes):
+        return 302, {"location": "http://169.254.169.254/latest/meta-data/"}, b"", url
 
-    class FakeResponse:
-        status_code = 302
-        headers = {"location": "http://169.254.169.254/latest/meta-data/"}
-
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *exc):
-            return False
-
-    class FakeClient:
-        def __init__(self, *args, **kwargs):
-            pass
-
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *exc):
-            return False
-
-        def stream(self, method, url):
-            return FakeResponse()
-
-    original_client = httpx.AsyncClient
-    httpx.AsyncClient = FakeClient
+    original = ssrf._read_pinned_response
+    original_resolve = ssrf._resolve_valid_addresses
+    ssrf._read_pinned_response = fake_pinned
+    monkeypatch.setattr(
+        ssrf,
+        "_resolve_valid_addresses",
+        lambda url, allow_private=None: (["93.184.216.34"], 443),
+    )
     try:
         with pytest.raises(SsrfError):
             asyncio.run(ssrf.safe_fetch("https://example.com/article"))
     finally:
-        httpx.AsyncClient = original_client
+        ssrf._read_pinned_response = original
+        ssrf._resolve_valid_addresses = original_resolve
 
 
-def test_safe_fetch_blocks_non_html_content_types():
+def test_safe_fetch_blocks_non_html_content_types(monkeypatch):
     """Binary/unknown content types are not fetched into the app."""
     import asyncio
-    import httpx
 
     from app.security import ssrf
+    async def fake_pinned(url, addresses, port, timeout, max_bytes):
+        return 200, {"content-type": "application/octet-stream"}, b"binary", url
 
-    class FakeResponse:
-        status_code = 200
-        headers = {"content-type": "application/octet-stream"}
-
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *exc):
-            return False
-
-        async def aiter_bytes(self):
-            yield b"binary"
-
-    class FakeClient:
-        def __init__(self, *args, **kwargs):
-            pass
-
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *exc):
-            return False
-
-        def stream(self, method, url):
-            return FakeResponse()
-
-    original_client = httpx.AsyncClient
-    httpx.AsyncClient = FakeClient
+    original = ssrf._read_pinned_response
+    original_resolve = ssrf._resolve_valid_addresses
+    ssrf._read_pinned_response = fake_pinned
+    monkeypatch.setattr(
+        ssrf,
+        "_resolve_valid_addresses",
+        lambda url, allow_private=None: (["93.184.216.34"], 443),
+    )
     try:
         with pytest.raises(SsrfError):
             asyncio.run(ssrf.safe_fetch("https://example.com/file.bin"))
     finally:
-        httpx.AsyncClient = original_client
+        ssrf._read_pinned_response = original
+        ssrf._resolve_valid_addresses = original_resolve
 
 
 # ----------------------------------------------------------------------
@@ -241,3 +249,64 @@ def test_read_endpoints_report_remaining_budget(client):
 def test_health_is_never_rate_limited(client):
     for _ in range(300):
         assert client.get("/api/health").status_code == 200
+
+
+def test_ingestion_run_requires_admin(client, conn, monkeypatch):
+    unauthenticated = client.post("/api/ingestion/run")
+    assert unauthenticated.status_code == 401
+
+    registered = client.post(
+        "/api/auth/register",
+        json={
+            "email": "regular@example.com",
+            "password": "password123",
+            "display_name": "Regular User",
+        },
+    )
+    assert registered.status_code == 201
+    regular = client.post(
+        "/api/auth/login",
+        json={"email": "regular@example.com", "password": "password123"},
+    )
+    regular_token = regular.json()["access_token"]
+    forbidden = client.post(
+        "/api/ingestion/run",
+        headers={"Authorization": f"Bearer {regular_token}"},
+    )
+    assert forbidden.status_code == 403
+
+    conn.execute(
+        "UPDATE users SET role = 'admin' WHERE email = ?",
+        ("regular@example.com",),
+    )
+    conn.commit()
+
+    async def fake_ingest(providers=None):
+        return {"providers": providers or []}
+
+    monkeypatch.setattr("app.api.ingestion.ingest", fake_ingest)
+    allowed = client.post(
+        "/api/ingestion/run",
+        headers={"Authorization": f"Bearer {regular_token}"},
+    )
+    assert allowed.status_code == 200
+
+
+def test_ai_index_requires_admin(client, conn):
+    registered = client.post(
+        "/api/auth/register",
+        json={
+            "email": "user@example.com",
+            "password": "password123",
+            "display_name": "User",
+        },
+    )
+    assert registered.status_code == 201
+    token = registered.json()["access_token"]
+
+    forbidden = client.post(
+        "/api/ai/index",
+        json={"limit": 10},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert forbidden.status_code == 403
