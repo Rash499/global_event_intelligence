@@ -757,7 +757,7 @@ export default function MapView({
             </div>
           )}
 
-          <div className="ws-timeline-bar" aria-label="Timeline mode">
+          <div className="ws-live-timeline" aria-label="Timeline mode">
             <fieldset className="ws-segmented">
               <legend>Timeline</legend>
               <button

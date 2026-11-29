@@ -167,7 +167,7 @@
 
 /* Phase 5: map timeline bar + country heat panel. */
 
-.ws-timeline-bar {
+.ws-live-timeline {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
