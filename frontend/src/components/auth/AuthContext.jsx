@@ -8,6 +8,7 @@ import {
 } from "react";
 
 import {
+  SESSION_EXPIRED_EVENT,
   getCurrentAccount,
   loginAccount,
   logoutAccount,
@@ -44,6 +45,15 @@ export function AuthProvider({ children }) {
     return () => {
       active = false;
     };
+  }, []);
+
+  // Mid-session expiry: the API client clears the stored token and
+  // broadcasts the event (see services/api.jsx); mirror it in state
+  // so the UI returns to the signed-out state immediately.
+  useEffect(() => {
+    const onExpired = () => setUser(null);
+    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
   }, []);
 
   const establishSession = useCallback((session) => {

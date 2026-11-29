@@ -169,6 +169,201 @@ def test_safe_fetch_blocks_non_html_content_types(monkeypatch):
         ssrf._resolve_valid_addresses = original_resolve
 
 
+class _FakeReader:
+    """Minimal asyncio.StreamReader stand-in over a fixed byte buffer."""
+
+    def __init__(self, payload: bytes):
+        self._buffer = bytearray(payload)
+
+    async def readline(self) -> bytes:
+        index = self._buffer.find(b"\n")
+        if index == -1:
+            line = bytes(self._buffer)
+            self._buffer.clear()
+            return line
+        line = bytes(self._buffer[: index + 1])
+        del self._buffer[: index + 1]
+        return line
+
+    async def readexactly(self, size: int) -> bytes:
+        chunk = bytes(self._buffer[:size])
+        del self._buffer[:size]
+        if len(chunk) < size:
+            raise AssertionError("fake response exhausted")
+        return chunk
+
+    async def read(self, size: int = -1) -> bytes:
+        if size is None or size < 0:
+            size = len(self._buffer)
+        chunk = bytes(self._buffer[:size])
+        del self._buffer[:size]
+        return chunk
+
+
+class _FakeWriter:
+    def __init__(self):
+        self.written = bytearray()
+
+    def write(self, data: bytes) -> None:
+        self.written.extend(data)
+
+    async def drain(self) -> None:
+        return None
+
+    def close(self) -> None:
+        return None
+
+    async def wait_closed(self) -> None:
+        return None
+
+
+def _hermetic_dns(monkeypatch, mapping):
+    import socket
+
+    def fake_getaddrinfo(host, port, **kwargs):
+        address = mapping[host]
+        family = socket.AF_INET6 if ":" in address else socket.AF_INET
+        return [(family, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", (address, port))]
+
+    monkeypatch.setattr(socket, "getaddrinfo", fake_getaddrinfo)
+
+
+def test_safe_fetch_connects_to_the_validated_ip_not_the_hostname(monkeypatch):
+    """SEC-01 core property: the socket is opened against an address
+    produced by validation (never a fresh DNS lookup by the HTTP
+    layer), while Host/SNI still carry the original hostname."""
+    import asyncio
+
+    from app.security import ssrf
+
+    _hermetic_dns(monkeypatch, {"example.com": "93.184.216.34"})
+    writer = _FakeWriter()
+    reader = _FakeReader(
+        b"HTTP/1.1 200 OK\r\n"
+        b"Content-Type: text/html; charset=utf-8\r\n"
+        b"Content-Length: 5\r\n\r\n"
+        b"hello"
+    )
+    seen = {}
+
+    async def fake_open_connection(host, port, **kwargs):
+        seen["host"] = host
+        seen["port"] = port
+        seen["server_hostname"] = kwargs.get("server_hostname")
+        return reader, writer
+
+    monkeypatch.setattr(asyncio, "open_connection", fake_open_connection)
+    result = asyncio.run(ssrf.safe_fetch("https://example.com/article"))
+
+    assert seen == {"host": "93.184.216.34", "port": 443, "server_hostname": "example.com"}
+    request = bytes(writer.written).decode("ascii")
+    assert request.startswith("GET /article HTTP/1.1")
+    assert "Host: example.com" in request
+    assert result.status_code == 200
+    assert result.text == "hello"
+    assert result.final_url == "https://example.com/article"
+
+
+def test_safe_fetch_rejects_oversized_content_length(monkeypatch):
+    import asyncio
+
+    from app.security import ssrf
+
+    _hermetic_dns(monkeypatch, {"example.com": "93.184.216.34"})
+    writer = _FakeWriter()
+    reader = _FakeReader(
+        b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 10\r\n\r\n0123456789"
+    )
+
+    async def fake_open_connection(host, port, **kwargs):
+        return reader, writer
+
+    monkeypatch.setattr(asyncio, "open_connection", fake_open_connection)
+    with pytest.raises(SsrfError):
+        asyncio.run(ssrf.safe_fetch("https://example.com/big", max_bytes=4))
+
+
+def test_safe_fetch_rejects_oversized_chunked_body(monkeypatch):
+    import asyncio
+
+    from app.security import ssrf
+
+    _hermetic_dns(monkeypatch, {"example.com": "93.184.216.34"})
+    writer = _FakeWriter()
+    reader = _FakeReader(
+        b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nTransfer-Encoding: chunked\r\n\r\n"
+        b"4\r\n0123\r\n4\r\n4567\r\n0\r\n\r\n"
+    )
+
+    async def fake_open_connection(host, port, **kwargs):
+        return reader, writer
+
+    monkeypatch.setattr(asyncio, "open_connection", fake_open_connection)
+    with pytest.raises(SsrfError):
+        asyncio.run(ssrf.safe_fetch("https://example.com/chunked", max_bytes=5))
+
+
+def test_safe_fetch_rejects_redirect_to_localhost(monkeypatch):
+    """Redirect hops are revalidated with the real resolver: a hop to
+    localhost is refused before any connection is attempted."""
+    import asyncio
+
+    from app.security import ssrf
+
+    _hermetic_dns(monkeypatch, {"example.com": "93.184.216.34"})
+    writer = _FakeWriter()
+    reader = _FakeReader(
+        b"HTTP/1.1 302 Found\r\nLocation: http://localhost:8000/admin\r\nContent-Length: 0\r\n\r\n"
+    )
+
+    async def fake_open_connection(host, port, **kwargs):
+        writer_target.append(host)
+        return reader, writer
+
+    writer_target = []
+    monkeypatch.setattr(asyncio, "open_connection", fake_open_connection)
+    with pytest.raises(SsrfError):
+        asyncio.run(ssrf.safe_fetch("http://example.com/start"))
+    assert writer_target == ["93.184.216.34"]  # localhost hop never connected
+
+
+def test_safe_fetch_enforces_the_redirect_limit(monkeypatch):
+    import asyncio
+
+    from app.security import ssrf
+
+    calls = []
+
+    async def fake_pinned(url, addresses, port, timeout, max_bytes):
+        calls.append(url)
+        return 302, {"location": f"https://example.com/hop-{len(calls)}"}, b"", url
+
+    monkeypatch.setattr(ssrf, "_read_pinned_response", fake_pinned)
+    monkeypatch.setattr(
+        ssrf,
+        "_resolve_valid_addresses",
+        lambda url, allow_private=None: (["93.184.216.34"], 443),
+    )
+    with pytest.raises(SsrfError):
+        asyncio.run(ssrf.safe_fetch("https://example.com/hop-0"))
+    assert len(calls) == 4  # initial request + 3 permitted redirects
+
+
+def test_safe_fetch_timeout_becomes_a_generic_ssrf_error(monkeypatch):
+    import asyncio
+
+    from app.security import ssrf
+
+    _hermetic_dns(monkeypatch, {"example.com": "93.184.216.34"})
+
+    async def hanging_open_connection(host, port, **kwargs):
+        raise TimeoutError("simulated connect timeout")
+
+    monkeypatch.setattr(asyncio, "open_connection", hanging_open_connection)
+    with pytest.raises(SsrfError):
+        asyncio.run(ssrf.safe_fetch("https://example.com/slow"))
+
+
 # ----------------------------------------------------------------------
 # API hardening
 # ----------------------------------------------------------------------
@@ -310,3 +505,33 @@ def test_ai_index_requires_admin(client, conn):
         headers={"Authorization": f"Bearer {token}"},
     )
     assert forbidden.status_code == 403
+
+
+def test_expired_session_is_rejected_on_admin_routes(client, conn):
+    """SEC-02: an expired session is unauthenticated (401), even for a
+    user whose role would otherwise pass the admin check."""
+    registered = client.post(
+        "/api/auth/register",
+        json={
+            "email": "expired-admin@example.com",
+            "password": "password123",
+            "display_name": "Expired Admin",
+        },
+    )
+    assert registered.status_code == 201
+    token = registered.json()["access_token"]
+    conn.execute(
+        "UPDATE users SET role = 'admin' WHERE email = ?",
+        ("expired-admin@example.com",),
+    )
+    conn.execute(
+        "UPDATE auth_sessions SET expires_at = '2000-01-01T00:00:00+00:00'"
+    )
+    conn.commit()
+
+    for path in ("/api/ingestion/run", "/api/ai/index"):
+        response = client.post(
+            path,
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert response.status_code == 401, path

@@ -39,6 +39,36 @@ def test_non_sqlite_database_url_is_rejected():
         Settings(database_url="postgresql://user:pw@localhost/db")
 
 
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"api_rate_limit_per_minute": 0},
+        {"api_rate_limit_per_minute": -10},
+        {"external_request_timeout_seconds": 0},
+        {"ingestion_timeout_seconds": -1.0},
+        {"db_busy_timeout_ms": 0},
+        {"provider_retry_backoff_seconds": -0.5},
+        {"ollama_url": "localhost:11434"},
+        {"ollama_url": "ftp://example.invalid"},
+        {"qdrant_url": "not-a-url"},
+    ],
+)
+def test_nonsense_configuration_is_rejected_at_startup(overrides):
+    """OPS-01: values that cannot work fail fast with a clear error
+    instead of surfacing as broken behaviour at request time."""
+    with pytest.raises(Exception):
+        Settings(**overrides)
+
+
+def test_valid_configuration_still_accepted():
+    settings = Settings(
+        ollama_url="http://localhost:11434",
+        qdrant_url="https://qdrant.example:6333",
+        provider_retry_backoff_seconds=0,
+    )
+    assert settings.api_rate_limit_per_minute > 0
+
+
 def test_invalid_environment_is_rejected():
     with pytest.raises(Exception):
         Settings(environment="staging")
@@ -148,6 +178,8 @@ def test_existing_legacy_database_is_adopted_without_data_loss(tmp_path):
         # Legacy category is preserved; the taxonomy maps it at read time.
         assert row["category"] == "environment"
         assert conn.execute("SELECT COUNT(*) FROM articles").fetchone()[0] == 1
+        # New columns were backfilled, not nulled out.
+        assert conn.execute("SELECT occurred_at FROM events").fetchone()[0] is not None
     finally:
         conn.close()
 
@@ -185,6 +217,104 @@ def test_failed_migration_rolls_back_schema_and_ledger(tmp_path, monkeypatch):
             )
         }
         assert "rollback_probe" not in tables
+        assert migrations.applied_versions(conn) == []
+    finally:
+        conn.close()
+
+
+def test_rerunning_migrations_applies_nothing_twice(tmp_path):
+    """DB-01: already-applied migrations must never execute again."""
+    from app.database import db as db_module
+    from app.database.migrations import run_migrations
+
+    conn = db_module.get_connection(tmp_path / "twice.db")
+    try:
+        first = run_migrations(conn)
+        assert first["applied"], "first run should apply the migration chain"
+        second = run_migrations(conn)
+        assert second["applied"] == []
+        assert second["to_version"] == first["to_version"]
+    finally:
+        conn.close()
+
+
+def test_failed_multi_statement_script_rolls_back_every_statement(tmp_path, monkeypatch):
+    """DB-01: `_exec` runs scripts statement-by-statement inside the
+    migration transaction, so a failure mid-script must not leave the
+    earlier statements committed (the old executescript behaviour)."""
+    from app.database import db as db_module
+    import app.database.migrations as migrations
+
+    def broken_script(connection):
+        migrations._exec(
+            connection,
+            """
+            CREATE TABLE exec_probe (id INTEGER PRIMARY KEY);
+            INSERT INTO exec_probe (id) VALUES (1);
+            INSERT INTO missing_table_xyz (id) VALUES (2);
+            """,
+        )
+
+    conn = db_module.get_connection(tmp_path / "script.db")
+    try:
+        monkeypatch.setattr(
+            migrations,
+            "MIGRATIONS",
+            [
+                migrations.Migration(
+                    migrations.LATEST_VERSION + 1,
+                    "broken_script",
+                    broken_script,
+                )
+            ],
+        )
+        with pytest.raises(RuntimeError, match="Database migration"):
+            migrations.run_migrations(conn)
+        tables = {
+            row[0]
+            for row in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            )
+        }
+        assert "exec_probe" not in tables
+        assert migrations.applied_versions(conn) == []
+    finally:
+        conn.close()
+
+
+def test_migration_python_error_still_rolls_back(tmp_path, monkeypatch):
+    """DB-01: a migration failing with a non-SQLite error must not
+    leave the connection inside the failed transaction."""
+    from app.database import db as db_module
+    import app.database.migrations as migrations
+
+    def broken_python(connection):
+        connection.execute("CREATE TABLE python_probe (id INTEGER PRIMARY KEY)")
+        raise ValueError("bug inside the migration function")
+
+    conn = db_module.get_connection(tmp_path / "python-error.db")
+    try:
+        monkeypatch.setattr(
+            migrations,
+            "MIGRATIONS",
+            [
+                migrations.Migration(
+                    migrations.LATEST_VERSION + 1,
+                    "broken_python",
+                    broken_python,
+                )
+            ],
+        )
+        with pytest.raises(ValueError, match="bug inside the migration function"):
+            migrations.run_migrations(conn)
+        assert not conn.in_transaction
+        tables = {
+            row[0]
+            for row in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            )
+        }
+        assert "python_probe" not in tables
         assert migrations.applied_versions(conn) == []
     finally:
         conn.close()

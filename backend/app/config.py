@@ -347,6 +347,31 @@ class Settings(BaseSettings):
                 )
         return self
 
+    @model_validator(mode="after")
+    def _sanity_guards(self) -> "Settings":
+        # Nonsense values fail fast at startup in every environment:
+        # they cannot be meaningful configuration, and discovering them
+        # at request time would surface as broken behaviour instead of
+        # an actionable message. Valid development values (including
+        # all defaults) are unaffected.
+        for name in (
+            "api_rate_limit_per_minute",
+            "db_busy_timeout_ms",
+            "external_request_timeout_seconds",
+            "ingestion_timeout_seconds",
+        ):
+            if getattr(self, name) <= 0:
+                raise ValueError(f"{name.upper()} must be a positive number")
+        if self.provider_retry_backoff_seconds < 0:
+            raise ValueError("PROVIDER_RETRY_BACKOFF_SECONDS cannot be negative")
+        for name in ("ollama_url", "qdrant_url"):
+            value = (getattr(self, name) or "").strip()
+            if value:
+                parsed = urlparse(value)
+                if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+                    raise ValueError(f"{name.upper()} must be an http(s) URL")
+        return self
+
     # ------------------------------------------------------------------
     # Derived values
     # ------------------------------------------------------------------
