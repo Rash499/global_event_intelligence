@@ -8,7 +8,7 @@ email-validator==2.2.0
 # without it; deterministic classification is the default path).
 # ollama==0.6.1
 # Testing
-pytest==8.4.2
+pytest==9.2.0
 pytest-asyncio==1.2.0
 pytest-cov==7.1.0
 ruff==0.14.10
