@@ -317,7 +317,7 @@ test("realtime: live status, notifications, historical hold and return to live",
   // Historical mode must hold live updates and label itself; Live resumes.
   const navigation = page.getByRole("navigation", { name: "Workspace" });
   await navigation.getByRole("button", { name: /Map/ }).click();
-  await page.getByRole("button", { name: "Historical" }).click();
+  await page.getByRole("button", { name: "Historical", exact: true }).click();
   await expect(page.getByText(/Historical view — live updates paused/)).toBeVisible();
   await page.getByRole("button", { name: "Return to live" }).click();
   await expect(page.getByText(/Live — the globe and feed update/)).toBeVisible();
