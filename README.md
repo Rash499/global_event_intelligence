@@ -5,6 +5,14 @@
 
 An MVP AI-powered global news/event intelligence map.
 
+> **Documentation:** the maintained documentation set starts at
+> [docs/README.md](docs/README.md) — architecture, engineering
+> practices, feature notes and runbooks. (`Global_Event_Intelligence_System_Architecture.md`
+> and `Ollama_intergration.md` at the repo root are earlier design
+> documents; where they conflict with the docs set, the docs set and
+> the source code win.) AI coding agents: read
+> [AGENTS.md](AGENTS.md) first.
+
 ## Architecture
 
 News Sources (GDELT + RSS + Google News RSS)

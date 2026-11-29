@@ -325,21 +325,63 @@ How to add tests, by layer (follow the neighbouring file's conventions):
 - **E2E/accessibility** (`frontend/e2e/smoke.spec.ts`, Playwright + axe): seed via the demo endpoint and a real backend on `127.0.0.1:8000`; keep viewport-geometry assertions to bounding boxes and overflow, and real input (keyboard/mouse wheel) for interaction claims.
 - Run before reporting done: backend `pytest` + `ruff check app tests scripts`; frontend `vitest`, `tsc -b`, `npx biome lint src`, `npm run build`; E2E via CI.
 
-## Instructions for Future AI Coding Agents
+## Rules for AI coding agents (mandatory)
 
-1. Read `AGENTS.md` before touching source code.
-2. Inspect the existing implementation before proposing a replacement.
-3. Preserve all working functionality.
-4. Avoid unnecessary refactoring.
-5. Do not change unrelated files.
-6. Follow existing architectural patterns.
-7. Preserve API contracts and database compatibility.
-8. Add regression tests for bug fixes.
-9. Never use production data for destructive tests.
-10. Never expose credentials.
-11. Verify all changes before reporting completion.
-12. Report files changed and reasons for each change.
-13. Identify any unverified assumptions.
-14. Do not claim a feature is working merely because it compiles.
+The detailed documentation set lives in `docs/` — start at
+`docs/README.md`, then the topic-relevant docs under
+`docs/architecture/`, `docs/engineering/`, `docs/features/` and
+`docs/runbooks/`. Keep those docs and this file updated for approved
+changes.
+
+### Mandatory rules
+
+1. Inspect the existing implementation before modifying anything.
+2. Understand the repository before proposing changes.
+3. Preserve existing functionality.
+4. Preserve backward compatibility unless an approved change requires otherwise.
+5. Avoid duplicating existing functionality (derive from or reuse the code that exists; e.g. score accessors live in `components/globe/mapPoints.jsx`, explanation rendering in `ConfidenceExplanation`).
+6. Do not silently remove functionality. Removal needs an explicit, verified reason and human approval.
+7. Do not replace working implementations without a verified reason.
+8. Never introduce mock data into production code. (Demo data is only ever seeded through the explicit, production-rejected `DEMO_DATA_ENABLED` path.)
+9. Never fabricate intelligence findings, sources, confidence or scores. Missing data renders as unassessed/not-scored/"—"; the backend's structured component fields (`severity_components`, `confidence_explanation`, …) arrive as JSON objects — render them field-by-field, never interpolate an object into JSX and never stringify-guess them.
+10. Never expose secrets, credentials, API keys or sensitive configuration — not in code, tests, docs or logs. Placeholders only (`.env.example`).
+11. Always follow authentication and authorization requirements (`require_user` arguments; `require_admin` for ingestion runs and RAG indexing; role is DB-provisioned, never self-assigned at registration).
+12. Validate inputs at the boundary (Pydantic/FastAPI routes; frontend form validation).
+13. Handle external provider failures gracefully (retries, circuit breaker, silent-zero detection already exist — reuse them; one provider failing must never stop others).
+14. Use database transactions correctly (writes via `write_connection`; migrations are one transaction each, applied statements one-by-one — never `executescript` inside a migration; never edit an applied migration; never reset/recreate a real database).
+15. Add or update tests for changed behaviour. Use isolated temporary databases; never the real `backend/data/events.db`.
+16. Run relevant validation before reporting completion, and report the actual numbers.
+17. Report untested or unverified behavior explicitly. "Could not run X because Y" is required information, not an admission to hide.
+18. Update documentation when behaviour, routes, configuration or workflows change.
+
+### Change-scope control
+
+- Before editing: identify the exact issue, locate the implementation and its callers, find the smallest safe correction, check existing test coverage.
+- Change only what the task requires. If the file list grows beyond the task's scope mid-work, stop and say so.
+- A smaller safe change beats a larger unnecessary one. No stack changes, redesigns, new dependencies, or broad rewrites without explicit approval.
+- Only fetch article/supplied URLs through `app/security/ssrf.py` (`safe_fetch`); never validate-then-fetch with a general client.
+
+### Definition of done
+
+- [ ] Task requirements implemented as scoped (nothing silently dropped, nothing extra).
+- [ ] Relevant test suite(s) run and passing; new/updated tests cover the changed behaviour; no test weakened or deleted to get green.
+- [ ] Lint/typecheck/build run where applicable (see the Testing section above).
+- [ ] No application behaviour changed outside the task's stated scope; API contracts and DB compatibility preserved.
+- [ ] Documentation updated (or explicitly noted as unchanged-with-reason).
+- [ ] Completion report produced with actual test counts; unverified items named.
+
+### Agent completion report format
+
+Always report completion in this shape:
+
+```
+TASK SUMMARY:            <what was asked, one or two lines>
+FILES CHANGED:           <path — reason, per file>
+ARCHITECTURAL IMPACT:    <contracts/DB/config affected, or "none">
+TESTING:                 <suites + actual counts; suites not run and why>
+SECURITY REVIEW:         <boundaries touched; new fetch/auth/config surface, or "none">
+DOCUMENTATION:           <updated / added / intentionally unchanged>
+REMAINING ISSUES:        <unverified items, pre-existing failures, follow-ups>
+```
 
 Keep this file updated for approved architectural changes.
