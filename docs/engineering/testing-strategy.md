@@ -46,6 +46,80 @@ Vitest, build), **E2E smoke and accessibility**.
   real pages). Keep geometry assertions to bounding boxes/overflow;
   expect the suite to take minutes, not seconds.
 
+## Coverage reporting and thresholds
+
+Coverage is measured in CI and locally with the same tooling; the
+reports are uploaded as GitHub Actions artifacts (`backend-coverage`,
+`frontend-coverage`, 14-day retention).
+
+| Suite | Tool | Command | Baseline (2026-11) | Gate |
+| --- | --- | --- | --- | --- |
+| Backend | pytest-cov (`pytest-cov==7.1.0` in `backend/requirements.txt`) | `cd backend && .venv/bin/python -m pytest -q --cov=app --cov-report=term --cov-report=xml --cov-fail-under=70` | 75% lines | **fail under 70%** |
+| Frontend | `@vitest/coverage-v8` (already a devDependency) | `cd frontend && npx vitest run --coverage` | 71% lines / 81% branches / 63% functions (over the `vite.config.ts` include set) | lines/statements **55%**, functions **60%**, branches **75%** (in `vite.config.ts`) |
+
+Rules:
+
+- Gates are set **below measured baselines** with margin for
+  environment noise. They exist to catch significant regressions,
+  not to chase a percentage.
+- Raise gates gradually as coverage genuinely improves. **Never
+  lower a gate silently** — a lowering needs justification in the PR
+  (e.g. a large new module landed with its own test plan).
+- Coverage is a floor, not a target: prioritize critical logic
+  (intelligence pipeline, auth/SSRF, API validation) over inflating
+  the number. Known-thin areas at baseline: `scheduler/runner.py`,
+  `weather/scoring.py`, `rag/llm.py`, and the legacy unwired
+  `processing/analyzer.py` (0% — it is not part of the pipeline; see
+  `docs/architecture/backend-architecture.md`).
+
+## Regression, performance and failure-handling suites
+
+- **Critical regression tests** live with their domains
+  (`test_intelligence.py`, `test_assessment.py` + `eval_dataset.json`,
+  `test_providers_and_ingestion.py`, `test_security.py`) — the
+  intelligence pipeline (dedupe/clustering, classification, scoring
+  ranges, honest geography) is the most heavily pinned area by design.
+- **API validation / failure handling**: `test_api_validation.py`
+  pins malformed JSON, wrong field types, oversized fields, invalid
+  query types, inverted/unparseable date ranges, anonymous access to
+  personal endpoints, 404s, and non-leaking error surfaces.
+- **Performance smoke tests**: `backend/tests/test_performance.py`
+  (1500 synthetic events through `/api/map/events` and `/api/events`
+  with generous time tripwires) and
+  `frontend/src/components/globe/mapDataPerformance.test.jsx`
+  (5000-point normalize+cluster). Tripwires catch pathological
+  regressions; they are not benchmarks.
+- **Synthetic fixtures**: `backend/tests/factories.py`
+  (deterministic events across categories/regions, located and
+  country-only) and `frontend/src/test/factories.js` (`makeEvent`).
+  Tests never depend on live providers, Ollama, or the network.
+
+## CI quality gates (`.github/workflows/ci.yml`)
+
+Three jobs gate every PR into `master` (names are the required
+status checks — see [github-branch-protection.md](github-branch-protection.md)):
+
+- **Backend tests**: Ruff → application import validation
+  (`from app.main import app`) → pytest with the coverage gate.
+- **Frontend checks**: API-contract regeneration drift check → Biome
+  lint → `tsc -b` → Vitest with coverage gates → production build.
+- **E2E smoke and accessibility**: Playwright + axe against a
+  demo-seeded real backend.
+
+The workflow runs with `permissions: contents: read`. Dependabot
+(`.github/dependabot.yml`) opens weekly pip/npm/actions update PRs;
+they merge only through the same gates plus human approval — nothing
+auto-merges.
+
+### When a gate fails
+
+1. Read the failing job's annotations/summary first (CI writes
+   failure summaries for pytest/vitest).
+2. Reproduce locally with the exact command from the table above.
+3. Fix the cause. Never disable a job, a test, or a coverage gate to
+   get green — see the no-weakening rules below and in
+   [change-management.md](change-management.md).
+
 ## Writing a new test
 
 1. Find the neighbouring test file for the module you changed and

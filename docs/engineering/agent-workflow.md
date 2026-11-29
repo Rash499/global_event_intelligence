@@ -75,11 +75,16 @@ files (or deviations explained).
 
 - Add/update tests for changed behaviour; run the validation set for
   the touched layers ([testing-strategy.md](testing-strategy.md)).
+- The automated quality gates are part of the definition of done:
+  backend coverage gate (`--cov-fail-under=70`), frontend coverage
+  thresholds (`vite.config.ts`), contract-drift check, lint,
+  typecheck, build, and CI's three jobs. A red gate is a failed
+  task, not an obstacle to route around.
 - Record **actual results** (commands, pass/fail counts). A suite
   that could not run is reported with the reason — never claimed as
   passed.
-- Never weaken, delete, or skip an existing test to make a suite
-  pass.
+- Never weaken, delete, or skip an existing test — or lower a
+  coverage threshold — to make a suite pass.
 
 Exit condition: validation evidence recorded; acceptance criteria
 each marked verified or explicitly unverified.

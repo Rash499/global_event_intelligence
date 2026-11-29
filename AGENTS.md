@@ -318,6 +318,8 @@ variable, never its value's secret content.
 
 Backend tests use temporary migrated SQLite databases and deterministic mocked providers. Frontend unit tests use Vitest and Testing Library. Playwright covers smoke and accessibility workflows with demo data. CI is in `.github/workflows/ci.yml`.
 
+Coverage gates (anti-regression floors, measured baselines in `docs/engineering/testing-strategy.md`): backend pytest runs with `--cov-fail-under=70` in CI; frontend Vitest coverage thresholds live in `frontend/vite.config.ts` (`test.coverage.thresholds`). Synthetic fixtures: `backend/tests/factories.py`, `frontend/src/test/factories.js`. API failure-handling is pinned in `backend/tests/test_api_validation.py`; performance tripwires in `backend/tests/test_performance.py` and `frontend/src/components/globe/mapDataPerformance.test.jsx`. Never lower a coverage gate or disable a check to make CI pass.
+
 How to add tests, by layer (follow the neighbouring file's conventions):
 
 - **Backend unit/API** (`backend/tests/`, pytest): use the `conftest.py` fixtures (`client`, `conn`, temp DBs). Mock provider HTTP and DNS (`monkeypatch`) — never hit live services. Security behaviour belongs in `test_security.py`, migrations/config in `test_foundation.py`, providers/ingestion in `test_providers_and_ingestion.py`, intelligence in `test_intelligence.py`/`test_assessment.py`, RAG in `test_rag.py`.

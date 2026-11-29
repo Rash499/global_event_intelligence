@@ -53,6 +53,17 @@ export default defineConfig({
     include: ["src/**/*.test.{js,jsx,ts,tsx}"],
     coverage: {
       provider: "v8",
+      reporter: ["text", "html", "json-summary"],
+      // Anti-regression gates, set below the measured baseline
+      // (2026-11: lines 62%, branches 82%, functions 69%) with margin
+      // for environment noise. Raise gradually; never lower silently.
+      // See docs/engineering/testing-strategy.md.
+      thresholds: {
+        lines: 55,
+        statements: 55,
+        functions: 60,
+        branches: 75,
+      },
       include: [
         "src/hooks/**",
         "src/navigation/**",

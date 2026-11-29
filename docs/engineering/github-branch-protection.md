@@ -63,6 +63,14 @@ requiring ≥1 approval has a hard limitation:
 - The agent's self-review is **never** a substitute: the agent must
   not approve PRs as if it were an independent reviewer.
 
+### Also enable (Settings → Code security and analysis)
+
+- ✅ **Secret scanning** and **Push protection** — GitHub-native,
+  no workflow code needed. These are the repository's secret-scanning
+  control; no third-party scanner action is used.
+- ✅ **Dependabot alerts** (the version-update PRs are already
+  configured in `.github/dependabot.yml`).
+
 ### CODEOWNERS
 
 `.github/CODEOWNERS` is intentionally **not** created. With a single
@@ -76,6 +84,10 @@ project gains multiple maintainers with distinct areas.
 
 - [ ] Open a throwaway PR and confirm merging is blocked until all
       three checks pass.
+- [ ] Confirm secret scanning + push protection are on (push a
+      throwaway branch containing a fake key pattern in a test
+      commit and confirm GitHub blocks/flags it — then delete the
+      branch; never use a real credential for this).
 - [ ] Confirm force-push to `master` is rejected.
 - [ ] Confirm a PR with unresolved conversations cannot merge.
 - [ ] Update this document's status line to `IMPLEMENTED` with the
