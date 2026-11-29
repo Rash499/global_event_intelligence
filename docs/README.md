@@ -28,8 +28,9 @@ Status labels used across the docs: `IMPLEMENTED`,
 | [coding-standards.md](engineering/coding-standards.md) | Existing Python/JS conventions, naming, layering, error handling |
 | [testing-strategy.md](engineering/testing-strategy.md) | Suites per layer, fixtures, commands, how to add tests |
 | [security-guidelines.md](engineering/security-guidelines.md) | Implemented protections vs. residual risks (auth, SSRF, rate limits, config guards) |
-| [agent-workflow.md](engineering/agent-workflow.md) | The mandatory AI-agent workflow, parallel-work rules, review gates |
-| [change-management.md](engineering/change-management.md) | Branch/PR/commit practice, migration & API-compat review, rollback |
+| [agent-workflow.md](engineering/agent-workflow.md) | The single-agent workflow: six sequential roles, task template, engineering checklist |
+| [change-management.md](engineering/change-management.md) | Branch/PR/commit practice, risk classification, approval gates, migration & API-compat review, rollback |
+| [github-branch-protection.md](engineering/github-branch-protection.md) | Manual GitHub settings for protecting `master` — NOT yet configured |
 
 See also [engineering-practices.md](engineering-practices.md) (repo
 tooling: API type generation, git hooks, E2E demo data).

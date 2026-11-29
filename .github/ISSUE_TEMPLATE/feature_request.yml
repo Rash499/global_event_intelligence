@@ -1,0 +1,71 @@
+name: Feature request
+description: Propose new functionality or a change in behaviour
+title: "[feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        New functionality needs acceptance criteria before
+        implementation. Security-sensitive, schema, scoring, or
+        provider-contract changes require explicit human approval
+        (see AGENTS.md).
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What problem should this solve, and for whom?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behaviour
+      description: What should happen after the change?
+    validations:
+      required: true
+  - type: textarea
+    id: current
+    attributes:
+      label: Current behaviour
+      description: How does the system behave today in this area?
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope and out-of-scope
+      description: Modules/files likely affected, and what must remain untouched.
+    validations:
+      required: false
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: How will we know this is done and correct?
+      placeholder: |
+        - [ ] Required functionality works.
+        - [ ] Existing functionality remains intact.
+        - [ ] Tests cover the new behaviour.
+        - [ ] Documentation is updated.
+    validations:
+      required: true
+  - type: dropdown
+    id: risk
+    attributes:
+      label: Risk assessment
+      description: See docs/engineering/change-management.md (change-risk classification).
+      options:
+        - LOW — text, styling, isolated non-sensitive change
+        - MEDIUM — new API/workflow, provider or processing change
+        - HIGH — schema, auth, SSRF, scoring/taxonomy, production config, dependency, removal
+        - Not sure — classify with the maintainer
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other approaches, and why this one is preferred.
+    validations:
+      required: false
