@@ -1,0 +1,127 @@
+{
+  "dataset": "golden_holdout",
+  "version": "1.0.0",
+  "split": "held_out",
+  "description": "HELD-OUT evaluation dataset. Do not tune prompts, rules, thresholds or code against these cases during ordinary development. Changes require a dataset version bump and human approval (see docs/architecture/intelligence-evaluation.md).",
+  "cases": [
+    {
+      "id": "hold-001",
+      "difficulty": "easy",
+      "title": "Magnitude 6.1 earthquake shakes Mexico City, no major damage reported",
+      "description": "A magnitude 6.1 earthquake shook Mexico City on Sunday, swaying buildings and prompting evacuations. Authorities reported no major damage or casualties.",
+      "publisher": "Example Wire",
+      "publisher_domain": "examplewire.example",
+      "published_at": "2026-11-15T17:00:00Z",
+      "url": "https://example.invalid/hold-001",
+      "expected": {"category": "natural_disaster", "event_country_code": "MX", "latitude": 19.43, "longitude": -99.13, "location_expectation": "located", "importance": 7},
+      "cluster_id": "cluster-mexico-quake",
+      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Held-out disaster case (North America)."}
+    },
+    {
+      "id": "hold-002",
+      "difficulty": "easy",
+      "title": "Opposition candidate wins presidential election in Argentina",
+      "description": "The opposition candidate won Argentina's presidential election on Sunday, defeating the incumbent in a runoff in Buenos Aires. The president-elect pledged economic reforms.",
+      "publisher": "Global News Service",
+      "publisher_domain": "globalnews.example",
+      "published_at": "2026-11-16T02:00:00Z",
+      "url": "https://example.invalid/hold-002",
+      "expected": {"category": "political_development", "event_country_code": "AR", "latitude": -34.6, "longitude": -58.38, "location_expectation": "located", "importance": 7},
+      "cluster_id": "cluster-argentina-election",
+      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Held-out politics case (South America)."}
+    },
+    {
+      "id": "hold-003",
+      "difficulty": "medium",
+      "title": "Drone strike damages oil depot across the border, officials say",
+      "description": "A drone strike damaged an oil depot across the border on Friday, officials said, in an attack neither side immediately claimed. The fire was extinguished within hours.",
+      "publisher": "Regional Post",
+      "publisher_domain": "regionalpost.example",
+      "published_at": "2026-11-14T05:30:00Z",
+      "url": "https://example.invalid/hold-003",
+      "expected": {"category": "armed_conflict", "event_country_code": null, "latitude": null, "longitude": null, "location_expectation": "unresolved", "importance": 6},
+      "cluster_id": "cluster-border-drone",
+      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Held-out ambiguous border case; no country may be assigned."}
+    },
+    {
+      "id": "hold-004",
+      "difficulty": "easy",
+      "title": "Measles cases rise in Texas as vaccination rates fall, health officials warn",
+      "description": "Measles cases rose in Texas this month as vaccination rates fell, state health officials warned, urging parents to ensure children are immunised.",
+      "publisher": "Example Wire",
+      "publisher_domain": "examplewire.example",
+      "published_at": "2026-11-15T14:00:00Z",
+      "url": "https://example.invalid/hold-004",
+      "expected": {"category": "public_health", "event_country_code": "US", "latitude": 31.97, "longitude": -99.9, "location_expectation": "country_only", "importance": 5},
+      "cluster_id": "cluster-texas-measles",
+      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Held-out health case, country-level geography."}
+    },
+    {
+      "id": "hold-005",
+      "difficulty": "easy",
+      "title": "Oil prices jump after OPEC announces surprise production cut",
+      "description": "Oil prices jumped on Monday after OPEC announced a surprise production cut. Energy stocks rose as analysts revised their forecasts for the quarter.",
+      "publisher": "Global News Service",
+      "publisher_domain": "globalnews.example",
+      "published_at": "2026-11-16T08:15:00Z",
+      "url": "https://example.invalid/hold-005",
+      "expected": {"category": "economic_financial", "event_country_code": null, "latitude": null, "longitude": null, "location_expectation": "unresolved", "importance": 5},
+      "cluster_id": "cluster-opec-cut",
+      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Held-out economy case with no single event location."}
+    },
+    {
+      "id": "hold-006",
+      "difficulty": "medium",
+      "title": "Two trains collide near Cairo, killing at least 12 passengers",
+      "description": "Two trains collided near Cairo on Wednesday, killing at least 12 passengers and injuring dozens. Egypt's transport ministry said an investigation into the cause was under way.",
+      "publisher": "Example Wire",
+      "publisher_domain": "examplewire.example",
+      "published_at": "2026-11-13T09:45:00Z",
+      "url": "https://example.invalid/hold-006",
+      "expected": {"category": "transportation", "event_country_code": "EG", "latitude": 30.04, "longitude": 31.24, "location_expectation": "located", "importance": 7},
+      "cluster_id": "cluster-cairo-trains",
+      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Held-out transport case (Middle East/Africa)."}
+    },
+    {
+      "id": "hold-007",
+      "difficulty": "hard",
+      "title": "UN Security Council calls emergency meeting after Mediterranean naval incident",
+      "description": "The UN Security Council called an emergency meeting in New York after a naval incident in the Mediterranean. Diplomats said several member states urged restraint.",
+      "publisher": "Global News Service",
+      "publisher_domain": "globalnews.example",
+      "published_at": "2026-11-14T19:00:00Z",
+      "url": "https://example.invalid/hold-007",
+      "expected": {"category": "international_relations", "event_country_code": "US", "latitude": 40.71, "longitude": -74.01, "location_expectation": "located", "importance": 6},
+      "cluster_id": "cluster-un-meeting",
+      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Meeting held in New York (event location); the Mediterranean incident is the subject. Hard actor-vs-location case."}
+    },
+    {
+      "id": "hold-008",
+      "difficulty": "easy",
+      "title": "Massive data breach exposes records of 40 million bank customers in India",
+      "description": "A massive data breach exposed records of 40 million bank customers in India, the country's computer emergency response team confirmed. Banks said payment systems were unaffected.",
+      "publisher": "Regional Post",
+      "publisher_domain": "regionalpost.example",
+      "published_at": "2026-11-15T11:20:00Z",
+      "url": "https://example.invalid/hold-008",
+      "expected": {"category": "cyber_technology", "event_country_code": "IN", "latitude": 21.15, "longitude": 79.09, "location_expectation": "country_only", "importance": 6},
+      "cluster_id": "cluster-india-breach",
+      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Held-out cyber case (Asia), country-level geography."}
+    }
+  ],
+  "duplicate_pairs": [
+    {"id": "hpair-001", "a_id": "hold-001", "b_id": "hold-006", "expected_duplicate": false, "note": "Different events, categories and countries. Must not merge."}
+  ],
+  "source_scenarios": [
+    {
+      "id": "hsrc-two-independent",
+      "note": "Two independent publishers on the same story.",
+      "articles": [
+        {"title": "Two trains collide near Cairo, killing at least 12 passengers", "publisher": "Example Wire", "publisher_domain": "examplewire.example", "url": "https://examplewire.example/t1", "published_at": "2026-11-13T09:45:00Z"},
+        {"title": "At least 12 dead in train collision outside Cairo", "publisher": "Global News Service", "publisher_domain": "globalnews.example", "url": "https://globalnews.example/t2", "published_at": "2026-11-13T10:10:00Z"}
+      ],
+      "expected_independent_publishers": 2,
+      "expected_syndicated_publishers": 0
+    }
+  ]
+}

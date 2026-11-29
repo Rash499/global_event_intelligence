@@ -19,6 +19,7 @@ Status labels used across the docs: `IMPLEMENTED`,
 | [database-design.md](architecture/database-design.md) | SQLite configuration, tables, relationships, migrations, retention, backup |
 | [ingestion-pipeline.md](architecture/ingestion-pipeline.md) | All 16 providers, scheduling, normalization, dedupe, retries, circuit breaker, health |
 | [intelligence-pipeline.md](architecture/intelligence-pipeline.md) | Dedup/clustering, classification, geolocation, scoring, relationships, alerts, history |
+| [intelligence-evaluation.md](architecture/intelligence-evaluation.md) | Golden datasets, evaluation engine/metrics, baselines, regression gates, dashboard (Phase 4) |
 | [ai-rag-architecture.md](architecture/ai-rag-architecture.md) | Ollama, embeddings, vector stores, hybrid retrieval, citations, failure modes |
 
 ## Engineering

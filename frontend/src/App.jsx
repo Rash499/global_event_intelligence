@@ -23,6 +23,7 @@ const EntitiesView = lazy(() => import("./components/workspace/EntitiesView"));
 const AlertsView = lazy(() => import("./components/workspace/AlertsView"));
 const ProvidersView = lazy(() => import("./components/workspace/ProvidersView"));
 const ReportsView = lazy(() => import("./components/workspace/ReportsView"));
+const EvaluationView = lazy(() => import("./components/workspace/EvaluationView"));
 const SystemView = lazy(() => import("./components/workspace/SystemView"));
 const CountryDashboard = lazy(() => import("./components/CountryDashboard"));
 const GlobalEventDashboard = lazy(() => import("./components/GlobalEventDashboard"));
@@ -350,6 +351,12 @@ function IntelligenceWorkspace({ user, onLogout }) {
         return (
           <main className="app app-page">
             <ReportsView onSelectEvent={openEvent} />
+          </main>
+        );
+      case "evaluation":
+        return (
+          <main className="app app-page">
+            <EvaluationView />
           </main>
         );
       case "system":

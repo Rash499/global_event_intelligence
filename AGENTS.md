@@ -351,7 +351,7 @@ changes.
 12. Validate inputs at the boundary (Pydantic/FastAPI routes; frontend form validation).
 13. Handle external provider failures gracefully (retries, circuit breaker, silent-zero detection already exist — reuse them; one provider failing must never stop others).
 14. Use database transactions correctly (writes via `write_connection`; migrations are one transaction each, applied statements one-by-one — never `executescript` inside a migration; never edit an applied migration; never reset/recreate a real database).
-15. Add or update tests for changed behaviour. Use isolated temporary databases; never the real `backend/data/events.db`.
+15. Add or update tests for changed behaviour. Use isolated temporary databases; never the real `backend/data/events.db`. Additionally: any change to classification, deduplication, clustering, geolocation, severity/importance/confidence scoring, or source-independence logic must be evaluated against the golden dataset before reporting done (`cd backend && .venv/bin/python scripts/run_evaluation.py --compare-baseline`, include the result). The dev split is the tuning/CI set; the held-out split (`--dataset holdout`) is measurement-only — never tune rules, prompts, or thresholds against it, and never edit ground-truth labels or `backend/evaluation/baselines/dev-baseline.json` to make a regression disappear (baseline updates need human approval; see `docs/architecture/intelligence-evaluation.md`).
 16. Run relevant validation before reporting completion, and report the actual numbers.
 17. Report untested or unverified behavior explicitly. "Could not run X because Y" is required information, not an admission to hide.
 18. Update documentation when behaviour, routes, configuration or workflows change.

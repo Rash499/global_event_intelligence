@@ -32,6 +32,7 @@ export const workspaceSections = [
   { id: "historical", label: "Historical Intelligence", icon: "⏱", group: "Analyse" },
   { id: "assistant", label: "AI Assistant", icon: "✦", group: "Intelligence" },
   { id: "reports", label: "Reports", icon: "▤", group: "Intelligence" },
+  { id: "evaluation", label: "Evaluation", icon: "✓", group: "Intelligence" },
   { id: "providers", label: "Providers", icon: "⇉", group: "Operate" },
   { id: "system", label: "System", icon: "⚙", group: "Operate" },
 ];
