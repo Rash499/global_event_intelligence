@@ -402,6 +402,7 @@ class Settings(BaseSettings):
     def cap_feed_url_list(self) -> list[str]:
         return [url.strip() for url in self.cap_feed_urls.split(",") if url.strip()]
 
+
     @property
     def gdelt_language_list(self) -> list[str]:
         return [lang.strip() for lang in self.gdelt_languages.split(",") if lang.strip()]

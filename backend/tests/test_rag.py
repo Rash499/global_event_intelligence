@@ -886,8 +886,25 @@ def test_api_suggestions(client):
     assert "Japan" in questions or "natural disaster" in questions
 
 
-def test_api_index_endpoint(client):
-    response = client.post("/api/ai/index")
+def test_api_index_endpoint(client, conn):
+    registered = client.post(
+        "/api/auth/register",
+        json={
+            "email": "rag-admin@example.com",
+            "password": "password123",
+            "display_name": "RAG Admin",
+        },
+    )
+    conn.execute(
+        "UPDATE users SET role = 'admin' WHERE email = ?",
+        ("rag-admin@example.com",),
+    )
+    conn.commit()
+    token = registered.json()["access_token"]
+    response = client.post(
+        "/api/ai/index",
+        headers={"Authorization": f"Bearer {token}"},
+    )
     assert response.status_code == 200
     payload = response.json()
     assert payload["status"] in {"ok", "partial", "unavailable", "disabled"}

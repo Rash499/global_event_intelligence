@@ -19,13 +19,13 @@ Protections:
 
 from __future__ import annotations
 
+import asyncio
 import ipaddress
 import logging
 import socket
+import ssl
 from dataclasses import dataclass
 from urllib.parse import urljoin, urlparse
-
-import httpx
 
 from ..config import settings
 
@@ -87,11 +87,7 @@ def _is_blocked_ip(address: str) -> bool:
     return any(ip in network for network in BLOCKED_NETWORKS if network.version == ip.version)
 
 
-def validate_url(url: str, allow_private: bool | None = None) -> str:
-    """Validate scheme/host and resolve DNS, rejecting internal targets.
-
-    Returns the normalised URL. Raises :class:`SsrfError` otherwise.
-    """
+def _resolve_valid_addresses(url: str, allow_private: bool | None = None) -> tuple[list[str], int]:
     if not url or not isinstance(url, str):
         raise SsrfError("Empty URL")
 
@@ -111,27 +107,46 @@ def validate_url(url: str, allow_private: bool | None = None) -> str:
     if hostname in BLOCKED_HOSTNAMES or hostname.endswith(".local") or hostname.endswith(".internal"):
         raise SsrfError("Target host is not permitted")
 
-    # A literal IP is checked directly; a hostname must resolve to safe addresses.
+    try:
+        port = parsed.port or (443 if parsed.scheme.lower() == "https" else 80)
+    except ValueError as exc:
+        raise SsrfError("URL has an invalid port") from exc
     try:
         literal = ipaddress.ip_address(hostname)
+    except ValueError:
+        literal = None
+
+    if literal is not None:
         if not (allow_private or settings.ssrf_allow_private_hosts) and _is_blocked_ip(str(literal)):
             raise SsrfError("Target address is not permitted")
-        return url.strip()
-    except ValueError:
-        pass
+        return [str(literal)], port
 
     try:
-        infos = socket.getaddrinfo(hostname, parsed.port or (443 if parsed.scheme == "https" else 80))
+        infos = socket.getaddrinfo(
+            hostname,
+            port,
+            family=socket.AF_UNSPEC,
+            type=socket.SOCK_STREAM,
+        )
     except socket.gaierror as exc:
         raise SsrfError("Hostname could not be resolved") from exc
 
-    addresses = {info[4][0] for info in infos if info[4]}
+    addresses = list(dict.fromkeys(info[4][0] for info in infos if info[4]))
     if not addresses:
         raise SsrfError("Hostname could not be resolved")
     if not (allow_private or settings.ssrf_allow_private_hosts):
         for address in addresses:
             if _is_blocked_ip(address):
                 raise SsrfError("Target resolves to a non-public address")
+    return addresses, port
+
+
+def validate_url(url: str, allow_private: bool | None = None) -> str:
+    """Validate scheme/host and resolve DNS, rejecting internal targets.
+
+    Returns the normalised URL. Raises :class:`SsrfError` otherwise.
+    """
+    _resolve_valid_addresses(url, allow_private)
     return url.strip()
 
 
@@ -139,6 +154,151 @@ def _check_content_type(content_type: str) -> None:
     main = (content_type or "").split(";")[0].strip().lower()
     if main and main not in ALLOWED_CONTENT_TYPES:
         raise SsrfError(f"Unsupported content type: {main}")
+
+
+async def _read_pinned_response(
+    url: str,
+    addresses: list[str],
+    port: int,
+    timeout: float,
+    max_bytes: int,
+) -> tuple[int, dict[str, str], bytes, str]:
+    parsed = urlparse(url)
+    hostname = parsed.hostname
+    if hostname is None:
+        raise SsrfError("URL has no hostname")
+
+    ssl_context = None
+    if parsed.scheme.lower() == "https":
+        ssl_context = ssl.create_default_context()
+
+    target = parsed.path or "/"
+    if parsed.query:
+        target = f"{target}?{parsed.query}"
+    default_port = 443 if parsed.scheme.lower() == "https" else 80
+    host_header = hostname
+    if port != default_port:
+        host_header = f"{host_header}:{port}"
+
+    request = (
+        f"GET {target} HTTP/1.1\r\n"
+        f"Host: {host_header}\r\n"
+        "User-Agent: GlobalEventIntelligence/1.0\r\n"
+        "Accept: text/html,application/xhtml+xml\r\n"
+        "Connection: close\r\n\r\n"
+    ).encode("ascii", errors="strict")
+
+    last_error: Exception | None = None
+    for address in addresses:
+        try:
+            reader, writer = await asyncio.wait_for(
+                asyncio.open_connection(
+                    address,
+                    port,
+                    ssl=ssl_context,
+                    server_hostname=hostname if ssl_context is not None else None,
+                ),
+                timeout=timeout,
+            )
+            try:
+                writer.write(request)
+                await asyncio.wait_for(writer.drain(), timeout=timeout)
+
+                status_line = await asyncio.wait_for(reader.readline(), timeout=timeout)
+                if not status_line:
+                    raise SsrfError("Upstream returned an empty response")
+                parts = status_line.decode("iso-8859-1", errors="replace").strip().split(" ", 2)
+                if len(parts) < 2:
+                    raise SsrfError("Invalid HTTP response")
+                try:
+                    status_code = int(parts[1])
+                except ValueError as exc:
+                    raise SsrfError("Invalid HTTP response status") from exc
+
+                headers: dict[str, str] = {}
+                while True:
+                    line = await asyncio.wait_for(reader.readline(), timeout=timeout)
+                    if line in (b"\r\n", b"\n", b""):
+                        break
+                    name, sep, value = line.decode("iso-8859-1", errors="replace").partition(":")
+                    if sep:
+                        headers[name.strip().lower()] = value.strip()
+
+                body = await asyncio.wait_for(
+                    _read_response_body(reader, headers, max_bytes),
+                    timeout=timeout,
+                )
+                return status_code, headers, body, url
+            finally:
+                writer.close()
+                await writer.wait_closed()
+        except (
+            TimeoutError,
+            asyncio.TimeoutError,
+            asyncio.IncompleteReadError,
+            ssl.SSLError,
+            OSError,
+        ) as exc:
+            last_error = exc
+
+    if last_error is not None:
+        raise SsrfError(f"Request failed: {type(last_error).__name__}")
+    raise SsrfError("No validated destination address was available")
+
+
+async def _read_response_body(
+    reader: asyncio.StreamReader,
+    headers: dict[str, str],
+    max_bytes: int,
+) -> bytes:
+    transfer_encoding = headers.get("transfer-encoding", "").lower()
+    if "chunked" in transfer_encoding:
+        chunks: list[bytes] = []
+        total = 0
+        while True:
+            size_line = await reader.readline()
+            if not size_line:
+                break
+            size_text = size_line.split(b";", 1)[0].strip()
+            try:
+                size = int(size_text, 16)
+            except ValueError as exc:
+                raise SsrfError("Invalid chunked HTTP response") from exc
+            if size == 0:
+                await reader.readline()
+                break
+            if total + size > max_bytes:
+                raise SsrfError("Response exceeds the configured size limit")
+            chunks.append(await reader.readexactly(size))
+            total += size
+            await reader.readexactly(2)
+        return b"".join(chunks)
+
+    content_length = headers.get("content-length")
+    if content_length:
+        try:
+            length = int(content_length)
+        except ValueError as exc:
+            raise SsrfError("Invalid HTTP response length") from exc
+        if length < 0:
+            raise SsrfError("Invalid HTTP response length")
+        if length > max_bytes:
+            raise SsrfError("Response exceeds the configured size limit")
+        return await reader.readexactly(length)
+    chunks = []
+    total = 0
+    while True:
+        remaining = max_bytes - total
+        if remaining <= 0:
+            if await reader.read(1):
+                raise SsrfError("Response exceeds the configured size limit")
+            return b"".join(chunks)
+        chunk = await reader.read(min(64 * 1024, remaining))
+        if not chunk:
+            break
+        chunks.append(chunk)
+        total += len(chunk)
+    return b"".join(chunks)
 
 
 async def safe_fetch(
@@ -154,46 +314,40 @@ async def safe_fetch(
     allowed = allowed_content_types or ALLOWED_CONTENT_TYPES
     max_redirects = max(0, settings.ssrf_max_redirects)
 
-    current = validate_url(url)
-    async with httpx.AsyncClient(
-        timeout=timeout,
-        follow_redirects=False,
-        headers={"User-Agent": "GlobalEventIntelligence/1.0"},
-    ) as client:
-        for hop in range(max_redirects + 1):
-            try:
-                async with client.stream("GET", current) as response:
-                    if response.status_code in {301, 302, 303, 307, 308}:
-                        location = response.headers.get("location")
-                        if not location or hop >= max_redirects:
-                            raise SsrfError("Too many redirects")
-                        current = validate_url(urljoin(current, location))
-                        continue
+    current = url.strip()
+    for hop in range(max_redirects + 1):
+        addresses, port = _resolve_valid_addresses(current)
+        status_code, headers, body, _ = await _read_pinned_response(
+            current,
+            addresses,
+            port,
+            timeout,
+            max_bytes,
+        )
 
-                    if response.status_code >= 400:
-                        raise SsrfError(f"Upstream responded with status {response.status_code}")
+        if status_code in {301, 302, 303, 307, 308}:
+            location = headers.get("location")
+            if not location or hop >= max_redirects:
+                raise SsrfError("Too many redirects")
+            current = urljoin(current, location)
+            continue
 
-                    content_type = response.headers.get("content-type", "")
-                    main = content_type.split(";")[0].strip().lower()
-                    if main and main not in allowed:
-                        raise SsrfError("Unsupported content type")
+        if status_code >= 400:
+            raise SsrfError(f"Upstream responded with status {status_code}")
 
-                    chunks: list[bytes] = []
-                    total = 0
-                    async for chunk in response.aiter_bytes():
-                        total += len(chunk)
-                        if total > max_bytes:
-                            break
-                        chunks.append(chunk)
+        content_type = headers.get("content-type", "")
+        main = content_type.split(";")[0].strip().lower()
+        if main and main not in allowed:
+            raise SsrfError("Unsupported content type")
+        if len(body) > max_bytes:
+            raise SsrfError("Response exceeds the configured size limit")
 
-                    return FetchResult(
-                        url=url,
-                        status_code=response.status_code,
-                        content_type=main or "unknown",
-                        text=b"".join(chunks).decode("utf-8", errors="replace"),
-                        final_url=str(response.url),
-                    )
-            except httpx.HTTPError as exc:
-                raise SsrfError(f"Request failed: {type(exc).__name__}") from exc
+        return FetchResult(
+            url=url,
+            status_code=status_code,
+            content_type=main or "unknown",
+            text=body.decode("utf-8", errors="replace"),
+            final_url=current,
+        )
 
     raise SsrfError("Too many redirects")

@@ -19,6 +19,7 @@ from collections import OrderedDict
 # Route prefixes that mutate state and therefore get a stricter budget.
 WRITE_BUCKETS = {
     "/api/ingestion/run": 6,
+    "/api/ai/index": 6,
     "/api/events/seed": 2,
     "/api/reports": 12,
     "/api/alerts": 60,

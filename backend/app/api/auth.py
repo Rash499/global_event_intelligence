@@ -108,6 +108,25 @@ def require_user(user=Depends(get_optional_user)):
     return user
 
 
+def require_admin(user=Depends(require_user)):
+    """Require an authenticated account explicitly listed as an administrator."""
+    conn = get_connection()
+    try:
+        row = conn.execute(
+            "SELECT role FROM users WHERE id = ?",
+            (user["id"],),
+        ).fetchone()
+    finally:
+        conn.close()
+
+    if not row or row["role"] != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Administrator permission required",
+        )
+    return user
+
+
 @router.post("/register", status_code=status.HTTP_201_CREATED)
 def register(payload: RegistrationRequest):
     email = str(payload.email).strip().lower()
