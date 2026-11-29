@@ -177,6 +177,40 @@ export const getAssistantStatus = async () => {
   return response.data;
 };
 
+// ---------------------------------------------------------------------------
+// Phase 4 - Intelligence evaluation
+// ---------------------------------------------------------------------------
+
+export const getEvaluationDatasets = async () => {
+  const response = await api.get("/evaluation/datasets");
+  return response.data;
+};
+
+export const getEvaluationRuns = async (limit = 50) => {
+  const response = await api.get("/evaluation/runs", { params: { limit } });
+  return response.data;
+};
+
+export const getEvaluationRun = async (runId) => {
+  const response = await api.get(`/evaluation/runs/${runId}`);
+  return response.data;
+};
+
+export const startEvaluationRun = async (dataset = "dev") => {
+  const response = await api.post("/evaluation/runs", { dataset });
+  return response.data;
+};
+
+export const compareEvaluationRuns = async (baseline, candidate) => {
+  const response = await api.get("/evaluation/compare", {
+    params: { baseline, candidate },
+  });
+  return response.data;
+};
+
+export const evaluationExportUrl = (runId, format = "csv") =>
+  `/api/evaluation/runs/${runId}/export?format=${format}`;
+
 export const getAssistantSuggestions = async () => {
   const response = await api.get("/ai/suggestions", { timeout: 15000 });
   return response.data;

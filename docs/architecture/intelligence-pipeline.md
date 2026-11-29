@@ -126,3 +126,11 @@ channel.
 
 Nothing in the system fabricates findings: unreported locations,
 scores or sources render as unlocated/unassessed/absent.
+
+## Measuring this pipeline
+
+Every stage above is evaluated reproducibly against golden datasets
+(classification, deduplication, clustering, geography, importance,
+confidence calibration, source verification), with a stored baseline
+and CI regression gates: see
+[intelligence-evaluation.md](intelligence-evaluation.md).

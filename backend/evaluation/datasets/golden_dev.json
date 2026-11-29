@@ -1,0 +1,385 @@
+{
+  "dataset": "golden_dev",
+  "version": "1.0.0",
+  "split": "development",
+  "description": "Development golden dataset for intelligence evaluation. Labels are human-authored ground truth; never feed expected values into the pipeline. See CHANGELOG.md for version history.",
+  "cases": [
+    {
+      "id": "dev-001",
+      "difficulty": "easy",
+      "title": "Magnitude 7.2 earthquake strikes off the coast of Sendai, Japan",
+      "description": "A magnitude 7.2 earthquake struck off the coast of Sendai in Miyagi prefecture on Tuesday, shaking buildings in Tokyo and triggering a brief tsunami advisory. No casualties were reported in the first hours.",
+      "publisher": "Example Wire",
+      "publisher_domain": "examplewire.example",
+      "published_at": "2026-11-20T06:12:00Z",
+      "url": "https://example.invalid/dev-001",
+      "expected": {"category": "natural_disaster", "event_country_code": "JP", "latitude": 38.27, "longitude": 141.02, "location_expectation": "located", "importance": 9},
+      "cluster_id": "cluster-sendai-quake",
+      "duplicate_group": "dup-sendai-a",
+      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Clear single-event disaster report with explicit location."}
+    },
+    {
+      "id": "dev-002",
+      "difficulty": "easy",
+      "title": "Strong quake hits northern Japan; tsunami advisory issued",
+      "description": "A strong earthquake hit northern Japan early Tuesday, with shaking felt in Sendai and a tsunami advisory issued for the Miyagi coast. Officials said inspections of nuclear facilities found no abnormalities.",
+      "publisher": "Global News Service",
+      "publisher_domain": "globalnews.example",
+      "published_at": "2026-11-20T06:40:00Z",
+      "url": "https://example.invalid/dev-002",
+      "expected": {"category": "natural_disaster", "event_country_code": "JP", "latitude": 38.27, "longitude": 141.02, "location_expectation": "located", "importance": 9},
+      "cluster_id": "cluster-sendai-quake",
+      "duplicate_group": "dup-sendai-a",
+      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Same Sendai earthquake as dev-001, rewritten headline."}
+    },
+    {
+      "id": "dev-003",
+      "difficulty": "medium",
+      "title": "Japan quake: residents return home as tsunami advisory lifted",
+      "description": "Residents along the Miyagi coast returned home after authorities lifted the tsunami advisory issued following the morning earthquake near Sendai. Train services in northern Japan resumed by the afternoon.",
+      "publisher": "Regional Post",
+      "publisher_domain": "regionalpost.example",
+      "published_at": "2026-11-20T11:05:00Z",
+      "url": "https://example.invalid/dev-003",
+      "expected": {"category": "natural_disaster", "event_country_code": "JP", "latitude": 38.27, "longitude": 141.02, "location_expectation": "located", "importance": 8},
+      "cluster_id": "cluster-sendai-quake",
+      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Update to the same Sendai event, later the same day."}
+    },
+    {
+      "id": "dev-004",
+      "difficulty": "easy",
+      "title": "Magnitude 6.8 earthquake recorded near Port Vila, Vanuatu",
+      "description": "A magnitude 6.8 earthquake was recorded near Port Vila, Vanuatu, on Wednesday. The Pacific Tsunami Warning Center said no destructive tsunami was expected.",
+      "publisher": "Example Wire",
+      "publisher_domain": "examplewire.example",
+      "published_at": "2026-11-21T02:15:00Z",
+      "url": "https://example.invalid/dev-004",
+      "expected": {"category": "natural_disaster", "event_country_code": "VU", "latitude": -17.74, "longitude": 168.31, "location_expectation": "located", "importance": 7},
+      "cluster_id": "cluster-vanuatu-quake",
+      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Different earthquake from dev-001 despite similar headline shape; must not be merged with the Japan event."}
+    },
+    {
+      "id": "dev-005",
+      "difficulty": "easy",
+      "title": "Russian missile strike hits energy infrastructure in Kharkiv, Ukraine",
+      "description": "A Russian missile strike hit energy infrastructure in Kharkiv overnight, cutting power to thousands of households, Ukrainian officials said. Air defences intercepted several other missiles over the region.",
+      "publisher": "Global News Service",
+      "publisher_domain": "globalnews.example",
+      "published_at": "2026-11-20T03:30:00Z",
+      "url": "https://example.invalid/dev-005",
+      "expected": {"category": "armed_conflict", "event_country_code": "UA", "latitude": 49.99, "longitude": 36.23, "location_expectation": "located", "importance": 8},
+      "cluster_id": "cluster-kharkiv-strike",
+      "duplicate_group": "dup-kharkiv-a",
+      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Actor (Russia) differs from event location (Ukraine)."}
+    },
+    {
+      "id": "dev-006",
+      "difficulty": "medium",
+      "title": "Power cuts across Kharkiv region after overnight missile attack",
+      "description": "Thousands of households in the Kharkiv region were without power on Thursday after an overnight missile attack damaged energy infrastructure, according to the regional governor.",
+      "publisher": "Regional Post",
+      "publisher_domain": "regionalpost.example",
+      "published_at": "2026-11-20T05:10:00Z",
+      "url": "https://example.invalid/dev-006",
+      "expected": {"category": "armed_conflict", "event_country_code": "UA", "latitude": 49.99, "longitude": 36.23, "location_expectation": "located", "importance": 8},
+      "cluster_id": "cluster-kharkiv-strike",
+      "duplicate_group": "dup-kharkiv-a",
+      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Same Kharkiv strike as dev-005 from a second publisher."}
+    },
+    {
+      "id": "dev-007",
+      "difficulty": "hard",
+      "title": "Shelling reported near the border as tensions rise",
+      "description": "Artillery shelling was reported near the border overnight, with both sides accusing each other of opening fire first. No casualties were confirmed and officials gave few details about the exact location.",
+      "publisher": "Example Wire",
+      "publisher_domain": "examplewire.example",
+      "published_at": "2026-11-22T01:00:00Z",
+      "url": "https://example.invalid/dev-007",
+      "expected": {"category": "armed_conflict", "event_country_code": null, "latitude": null, "longitude": null, "location_expectation": "unresolved", "importance": 5},
+      "cluster_id": "cluster-border-shelling",
+      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Ambiguous border report; no reliable event country. System must not fabricate a location."}
+    },
+    {
+      "id": "dev-008",
+      "difficulty": "easy",
+      "title": "Kenya floods displace thousands after days of heavy rain in Nairobi",
+      "description": "Floods displaced thousands of people in Nairobi after days of heavy rain overwhelmed drainage systems. The Kenya Red Cross said rescue teams were evacuating residents from low-lying neighbourhoods.",
+      "publisher": "Global News Service",
+      "publisher_domain": "globalnews.example",
+      "published_at": "2026-11-19T09:00:00Z",
+      "url": "https://example.invalid/dev-008",
+      "expected": {"category": "natural_disaster", "event_country_code": "KE", "latitude": -1.29, "longitude": 36.82, "location_expectation": "located", "importance": 7},
+      "cluster_id": "cluster-nairobi-floods",
+      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Nairobi flooding, first incident."}
+    },
+    {
+      "id": "dev-009",
+      "difficulty": "medium",
+      "title": "River bursts its banks in western Kenya, forcing evacuations in Kisumu",
+      "description": "A river burst its banks in western Kenya on Friday, forcing evacuations in Kisumu county. County officials said hundreds of homes were inundated after overnight rainfall.",
+      "publisher": "Regional Post",
+      "publisher_domain": "regionalpost.example",
+      "published_at": "2026-11-21T07:45:00Z",
+      "url": "https://example.invalid/dev-009",
+      "expected": {"category": "natural_disaster", "event_country_code": "KE", "latitude": -0.09, "longitude": 34.77, "location_expectation": "located", "importance": 6},
+      "cluster_id": "cluster-kisumu-floods",
+      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Separate flood incident in the same country two days later; must not be merged with dev-008."}
+    },
+    {
+      "id": "dev-010",
+      "difficulty": "easy",
+      "title": "Brazil's parliament passes landmark tax reform bill",
+      "description": "Brazil's parliament passed a landmark tax reform bill late on Thursday after months of negotiation, in a major legislative victory for the government in Brasília.",
+      "publisher": "Example Wire",
+      "publisher_domain": "examplewire.example",
+      "published_at": "2026-11-20T22:00:00Z",
+      "url": "https://example.invalid/dev-010",
+      "expected": {"category": "political_development", "event_country_code": "BR", "latitude": -15.79, "longitude": -47.88, "location_expectation": "located", "importance": 6},
+      "cluster_id": "cluster-brazil-tax",
+      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Politics, not economy, despite tax subject matter."}
+    },
+    {
+      "id": "dev-011",
+      "difficulty": "medium",
+      "title": "Central bank holds interest rates steady amid inflation concerns in Brazil",
+      "description": "Brazil's central bank held its benchmark interest rate steady on Wednesday, citing persistent inflation concerns, in a decision that split market expectations in São Paulo.",
+      "publisher": "Global News Service",
+      "publisher_domain": "globalnews.example",
+      "published_at": "2026-11-20T18:30:00Z",
+      "url": "https://example.invalid/dev-011",
+      "expected": {"category": "economic_financial", "event_country_code": "BR", "latitude": -23.55, "longitude": -46.63, "location_expectation": "located", "importance": 5},
+      "cluster_id": "cluster-brazil-rates",
+      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Economy counterpart to dev-010; classic politics/economy confusion pair, different events."}
+    },
+    {
+      "id": "dev-012",
+      "difficulty": "easy",
+      "title": "Japan announces $2 billion investment package for Sri Lanka ports",
+      "description": "Japan announced a $2 billion investment package for Sri Lanka's ports on Monday. The agreement, signed in Tokyo, will fund upgrades at Colombo harbour over five years.",
+      "publisher": "Example Wire",
+      "publisher_domain": "examplewire.example",
+      "published_at": "2026-11-23T08:00:00Z",
+      "url": "https://example.invalid/dev-012",
+      "expected": {"category": "economic_financial", "event_country_code": "JP", "latitude": 35.68, "longitude": 139.69, "location_expectation": "located", "importance": 4},
+      "cluster_id": "cluster-japan-lanka-investment",
+      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Announcement made in Tokyo (event location JP); Sri Lanka is the subject/beneficiary, not the event location. Difficult actor-vs-location case."}
+    },
+    {
+      "id": "dev-013",
+      "difficulty": "easy",
+      "title": "Cargo ship collides with tanker in international waters off Singapore",
+      "description": "A cargo ship collided with a tanker in international waters near the Strait of Malacca overnight. Maritime authorities said all crew were rescued and an oil-spill response was under way.",
+      "publisher": "Global News Service",
+      "publisher_domain": "globalnews.example",
+      "published_at": "2026-11-21T15:20:00Z",
+      "url": "https://example.invalid/dev-013",
+      "expected": {"category": "transportation", "event_country_code": null, "latitude": null, "longitude": null, "location_expectation": "unresolved", "importance": 5},
+      "cluster_id": "cluster-malacca-collision",
+      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "International waters; Singapore is a reference point, not the event country."}
+    },
+    {
+      "id": "dev-014",
+      "difficulty": "easy",
+      "title": "Germany and France sign new European defence cooperation treaty in Berlin",
+      "description": "Germany and France signed a new defence cooperation treaty in Berlin on Friday, deepening European military coordination. The ceremony was attended by both heads of government.",
+      "publisher": "Example Wire",
+      "publisher_domain": "examplewire.example",
+      "published_at": "2026-11-20T13:00:00Z",
+      "url": "https://example.invalid/dev-014",
+      "expected": {"category": "international_relations", "event_country_code": "DE", "latitude": 52.52, "longitude": 13.4, "location_expectation": "located", "importance": 6},
+      "cluster_id": "cluster-berlin-treaty",
+      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Diplomatic meeting in a specific city (Berlin, DE) involving two countries."}
+    },
+    {
+      "id": "dev-015",
+      "difficulty": "easy",
+      "title": "Cholera outbreak reported in displacement camps in Sudan",
+      "description": "Health authorities reported a cholera outbreak in displacement camps in Sudan, with dozens of suspected cases. Aid agencies warned that clean water shortages were accelerating the spread.",
+      "publisher": "Global News Service",
+      "publisher_domain": "globalnews.example",
+      "published_at": "2026-11-19T12:00:00Z",
+      "url": "https://example.invalid/dev-015",
+      "expected": {"category": "public_health", "event_country_code": "SD", "latitude": 12.86, "longitude": 30.22, "location_expectation": "country_only", "importance": 6},
+      "cluster_id": "cluster-sudan-cholera",
+      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Country known, no precise place named; coordinates intentionally absent from ground truth."}
+    },
+    {
+      "id": "dev-016",
+      "difficulty": "easy",
+      "title": "Ransomware attack disrupts hospital systems across England",
+      "description": "A ransomware attack disrupted hospital IT systems across England on Tuesday, forcing some trusts to cancel outpatient appointments. The national cyber security centre said it was investigating.",
+      "publisher": "Regional Post",
+      "publisher_domain": "regionalpost.example",
+      "published_at": "2026-11-20T09:40:00Z",
+      "url": "https://example.invalid/dev-016",
+      "expected": {"category": "cyber_technology", "event_country_code": "GB", "latitude": 52.48, "longitude": -1.9, "location_expectation": "country_only", "importance": 6},
+      "cluster_id": "cluster-england-ransomware",
+      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Technology/cyber, country-level geography only."}
+    },
+    {
+      "id": "dev-017",
+      "difficulty": "easy",
+      "title": "Wildfires force evacuations near Athens as heatwave grips Greece",
+      "description": "Wildfires forced evacuations near Athens as a heatwave gripped Greece for a fifth day. Firefighters battled blazes on the outskirts of the capital with water-dropping aircraft.",
+      "publisher": "Example Wire",
+      "publisher_domain": "examplewire.example",
+      "published_at": "2026-11-18T16:00:00Z",
+      "url": "https://example.invalid/dev-017",
+      "expected": {"category": "natural_disaster", "event_country_code": "GR", "latitude": 37.98, "longitude": 23.73, "location_expectation": "located", "importance": 6},
+      "cluster_id": "cluster-athens-wildfire",
+      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Environmental vs natural-disaster boundary case. Labelled natural_disaster on human grounds (evacuation-causing wildfire is a disaster event, cf. EM-DAT classification); documented as a boundary judgement, not fitted to system output."}
+    },
+    {
+      "id": "dev-018",
+      "difficulty": "easy",
+      "title": "Police arrest suspect after stabbing incident at Sydney shopping centre",
+      "description": "Police arrested a suspect after a stabbing incident at a Sydney shopping centre on Saturday. Two people were treated for injuries that were not life-threatening.",
+      "publisher": "Regional Post",
+      "publisher_domain": "regionalpost.example",
+      "published_at": "2026-11-21T04:30:00Z",
+      "url": "https://example.invalid/dev-018",
+      "expected": {"category": "crime_public_safety", "event_country_code": "AU", "latitude": -33.87, "longitude": 151.21, "location_expectation": "located", "importance": 3},
+      "cluster_id": "cluster-sydney-stabbing",
+      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Low-importance local crime; must not be inflated."}
+    },
+    {
+      "id": "dev-019",
+      "difficulty": "easy",
+      "title": "Global markets steady as investors await inflation data",
+      "description": "Global markets were steady on Monday as investors awaited key inflation data later in the week. Analysts said trading volumes were light ahead of the announcement.",
+      "publisher": "Global News Service",
+      "publisher_domain": "globalnews.example",
+      "published_at": "2026-11-23T07:00:00Z",
+      "url": "https://example.invalid/dev-019",
+      "expected": {"category": "economic_financial", "event_country_code": null, "latitude": null, "longitude": null, "location_expectation": "unresolved", "importance": 2},
+      "cluster_id": "cluster-markets-steady",
+      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "No event location in the text; system must leave geography unresolved. Low importance routine market copy."}
+    },
+    {
+      "id": "dev-020",
+      "difficulty": "medium",
+      "title": "Protesters clash with police in Nairobi during cost-of-living demonstrations",
+      "description": "Protesters clashed with police in Nairobi during cost-of-living demonstrations on Thursday. Officers used tear gas to disperse crowds near the parliament building.",
+      "publisher": "Example Wire",
+      "publisher_domain": "examplewire.example",
+      "published_at": "2026-11-20T14:15:00Z",
+      "url": "https://example.invalid/dev-020",
+      "expected": {"category": "protest_unrest", "event_country_code": "KE", "latitude": -1.29, "longitude": 36.82, "location_expectation": "located", "importance": 5},
+      "cluster_id": "cluster-nairobi-protests",
+      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Same city as dev-008 floods but a different event and category; must not be merged."}
+    },
+    {
+      "id": "dev-021",
+      "difficulty": "medium",
+      "title": "Space agency confirms successful launch of climate monitoring satellite",
+      "description": "The space agency confirmed the successful launch of a climate monitoring satellite on Sunday. The satellite will track deforestation and methane emissions from orbit.",
+      "publisher": "Global News Service",
+      "publisher_domain": "globalnews.example",
+      "published_at": "2026-11-22T10:00:00Z",
+      "url": "https://example.invalid/dev-021",
+      "expected": {"category": "cyber_technology", "event_country_code": null, "latitude": null, "longitude": null, "location_expectation": "unresolved", "importance": 3},
+      "cluster_id": "cluster-satellite-launch",
+      "review": {"status": "unreviewed", "reviewed_by": null, "notes": "Science story; taxonomy has no science category, technology_development is the closest fit. Deliberately left unreviewed to exercise review-status reporting."}
+    },
+    {
+      "id": "dev-022",
+      "difficulty": "hard",
+      "title": "Officials say situation calm after reports of unrest in the capital",
+      "description": "Officials said the situation was calm on Monday after unconfirmed social-media reports of unrest in the capital over the weekend. No injuries or arrests were reported and the claims could not be independently verified.",
+      "publisher": "Example Wire",
+      "publisher_domain": "examplewire.example",
+      "published_at": "2026-11-23T09:00:00Z",
+      "url": "https://example.invalid/dev-022",
+      "expected": {"category": "protest_unrest", "event_country_code": null, "latitude": null, "longitude": null, "location_expectation": "unresolved", "importance": 2},
+      "cluster_id": "cluster-unrest-rumour",
+      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Unverified rumour with no named place; low importance, unresolved geography, confidence should stay low."}
+    },
+    {
+      "id": "dev-023",
+      "difficulty": "medium",
+      "title": "Cyclone makes landfall in Fiji, with damage also reported in Vanuatu",
+      "description": "A powerful cyclone made landfall in Fiji on Saturday, flattening homes and cutting communications. Damage was also reported in parts of Vanuatu as the storm tracked west.",
+      "publisher": "Global News Service",
+      "publisher_domain": "globalnews.example",
+      "published_at": "2026-11-21T20:00:00Z",
+      "url": "https://example.invalid/dev-023",
+      "expected": {"category": "natural_disaster", "event_country_code": "FJ", "latitude": -17.71, "longitude": 178.07, "location_expectation": "located", "importance": 8},
+      "cluster_id": "cluster-fiji-cyclone",
+      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Multi-country disaster; primary landfall country (Fiji) is the expected event country."}
+    },
+    {
+      "id": "dev-024",
+      "difficulty": "easy",
+      "title": "Small bakery chain announces two new shops in Wellington",
+      "description": "A small bakery chain announced it will open two new shops in Wellington next month, creating about twenty jobs. The owner said demand had grown steadily over the past year.",
+      "publisher": "Regional Post",
+      "publisher_domain": "regionalpost.example",
+      "published_at": "2026-11-22T06:00:00Z",
+      "url": "https://example.invalid/dev-024",
+      "expected": {"category": "other", "event_country_code": "NZ", "latitude": -41.29, "longitude": 174.78, "location_expectation": "located", "importance": 1},
+      "cluster_id": "cluster-wellington-bakery",
+      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Minimal-importance local business item; calibration anchor at the bottom of the scale. Category 'other': a two-shop bakery opening fits none of economic_financial's subcategories (policy/market/trade/crisis). Geography failure (Wellington unresolved by the gazetteer) is genuine signal."}
+    }
+  ],
+  "duplicate_pairs": [
+    {"id": "pair-001", "a_id": "dev-001", "b_id": "dev-002", "expected_duplicate": true, "note": "Same Sendai earthquake, rewritten headline, different publisher."},
+    {"id": "pair-002", "a_id": "dev-005", "b_id": "dev-006", "expected_duplicate": true, "note": "Same Kharkiv strike, different publisher and wording."},
+    {"id": "pair-003", "a_id": "dev-001", "b_id": "dev-004", "expected_duplicate": false, "note": "Similar earthquake headlines, different events in different countries. Must not merge."},
+    {"id": "pair-004", "a_id": "dev-008", "b_id": "dev-009", "expected_duplicate": false, "note": "Two distinct flood incidents in the same country. Must not merge."},
+    {"id": "pair-005", "a_id": "dev-008", "b_id": "dev-020", "expected_duplicate": false, "note": "Same city, different category and event. Must not merge."},
+    {"id": "pair-006", "a_id": "dev-002", "b_id": "dev-003", "expected_duplicate": true, "note": "Update report on the same Sendai event later the same day."}
+  ],
+  "source_scenarios": [
+    {
+      "id": "src-single",
+      "note": "One publisher reporting alone.",
+      "articles": [
+        {"title": "Magnitude 7.2 earthquake strikes off the coast of Sendai, Japan", "publisher": "Example Wire", "publisher_domain": "examplewire.example", "url": "https://examplewire.example/a1", "published_at": "2026-11-20T06:12:00Z"}
+      ],
+      "expected_independent_publishers": 1,
+      "expected_syndicated_publishers": 0
+    },
+    {
+      "id": "src-independent",
+      "note": "Three publishers independently reporting the same event.",
+      "articles": [
+        {"title": "Magnitude 7.2 earthquake strikes off the coast of Sendai, Japan", "publisher": "Example Wire", "publisher_domain": "examplewire.example", "url": "https://examplewire.example/a1", "published_at": "2026-11-20T06:12:00Z"},
+        {"title": "Strong quake hits northern Japan; tsunami advisory issued", "publisher": "Global News Service", "publisher_domain": "globalnews.example", "url": "https://globalnews.example/b2", "published_at": "2026-11-20T06:40:00Z"},
+        {"title": "Japan quake: residents return home as tsunami advisory lifted", "publisher": "Regional Post", "publisher_domain": "regionalpost.example", "url": "https://regionalpost.example/c3", "published_at": "2026-11-20T11:05:00Z"}
+      ],
+      "expected_independent_publishers": 3,
+      "expected_syndicated_publishers": 0
+    },
+    {
+      "id": "src-aggregated",
+      "note": "One wire report surfaced through aggregators must count once, not three times. Per the platform's documented semantics (deduplication.assess_independence), aggregator pages are excluded entirely: they add neither independent nor syndicated counts.",
+      "articles": [
+        {"title": "Magnitude 7.2 earthquake strikes off the coast of Sendai, Japan", "publisher": "Example Wire", "publisher_domain": "examplewire.example", "url": "https://examplewire.example/a1", "published_at": "2026-11-20T06:12:00Z"},
+        {"title": "Magnitude 7.2 earthquake strikes off the coast of Sendai, Japan", "publisher": "Google News", "publisher_domain": "news.google.com", "url": "https://news.google.com/rss/articles/x1", "published_at": "2026-11-20T06:20:00Z"},
+        {"title": "Magnitude 7.2 earthquake strikes off the coast of Sendai, Japan", "publisher": "Yahoo News", "publisher_domain": "yahoo.com", "url": "https://yahoo.com/news/x2", "published_at": "2026-11-20T06:25:00Z"}
+      ],
+      "expected_independent_publishers": 1,
+      "expected_syndicated_publishers": 0
+    },
+    {
+      "id": "src-republished",
+      "note": "A non-aggregator publisher republishing near-identical wire text counts as syndicated, not independent.",
+      "articles": [
+        {"title": "Magnitude 7.2 earthquake strikes off the coast of Sendai, Japan", "publisher": "Example Wire", "publisher_domain": "examplewire.example", "url": "https://examplewire.example/a1", "published_at": "2026-11-20T06:12:00Z"},
+        {"title": "Magnitude 7.2 earthquake strikes off the coast of Sendai, Japan", "publisher": "Regional Post", "publisher_domain": "regionalpost.example", "url": "https://regionalpost.example/r9", "published_at": "2026-11-20T06:30:00Z"}
+      ],
+      "expected_independent_publishers": 1,
+      "expected_syndicated_publishers": 1
+    },
+    {
+      "id": "src-same-publisher",
+      "note": "Multiple articles from one publisher are not independent corroboration.",
+      "articles": [
+        {"title": "Floods displace thousands in Nairobi", "publisher": "Example Wire", "publisher_domain": "examplewire.example", "url": "https://examplewire.example/f1", "published_at": "2026-11-19T09:00:00Z"},
+        {"title": "Nairobi floods: rescue teams evacuate low-lying neighbourhoods", "publisher": "Example Wire", "publisher_domain": "examplewire.example", "url": "https://examplewire.example/f2", "published_at": "2026-11-19T10:30:00Z"}
+      ],
+      "expected_independent_publishers": 1,
+      "expected_syndicated_publishers": 0
+    }
+  ]
+}

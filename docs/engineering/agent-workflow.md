@@ -80,6 +80,12 @@ files (or deviations explained).
   thresholds (`vite.config.ts`), contract-drift check, lint,
   typecheck, build, and CI's three jobs. A red gate is a failed
   task, not an obstacle to route around.
+- Intelligence-behaviour changes (classification, dedupe, clustering,
+  geolocation, scoring, source independence) additionally require a
+  golden-dataset evaluation run with no regression beyond the stored
+  baseline ([../architecture/intelligence-evaluation.md](../architecture/intelligence-evaluation.md));
+  the CI test `test_dev_evaluation_does_not_regress_beyond_baseline`
+  enforces this, and the completion report includes the comparison.
 - Record **actual results** (commands, pass/fail counts). A suite
   that could not run is reported with the reason — never claimed as
   passed.

@@ -6,6 +6,7 @@ export interface components {
     "CommentRequest": { "body": string };
     "CompareRequest": { "period_a": components["schemas"]["Period"]; "period_b": components["schemas"]["Period"]; "scope"?: Record<string, unknown> };
     "ConversationTurn": { "role": "user" | "assistant"; "content": string };
+    "EvaluationRunRequest": { "dataset"?: string };
     "HTTPValidationError": { "detail"?: Array<components["schemas"]["ValidationError"]> };
     "IndexRequest": { "force"?: boolean; "limit"?: number | null };
     "IndexResult": { "status"?: "ok" | "disabled" | "unavailable" | "partial"; "message"?: string | null; "scanned"?: number; "indexed"?: number; "skipped"?: number; "failed"?: number; "pruned"?: number; "embedding_model"?: string | null; "vector_store"?: string | null; "errors"?: Array<string>; "elapsed_ms"?: number };
@@ -47,6 +48,13 @@ export interface ApiPaths {
   "GET /api/dashboard/overview": unknown;
   "GET /api/entities": unknown;
   "GET /api/entities/{entity_id}": unknown;
+  "GET /api/evaluation/compare": unknown;
+  "GET /api/evaluation/datasets": unknown;
+  "GET /api/evaluation/runs": unknown;
+  "POST /api/evaluation/runs": unknown;
+  "GET /api/evaluation/runs/{run_id}": unknown;
+  "GET /api/evaluation/runs/{run_id}/export": unknown;
+  "GET /api/evaluation/runs/{run_id}/failures": unknown;
   "GET /api/events": unknown;
   "GET /api/events/history": unknown;
   "GET /api/events/latest": unknown;

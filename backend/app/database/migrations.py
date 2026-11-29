@@ -731,6 +731,48 @@ def _m012_user_roles(conn: sqlite3.Connection) -> None:
     )
 
 
+def _m013_evaluation_runs(conn: sqlite3.Connection) -> None:
+    # Intelligence evaluation history (Phase 4). Additive only: two
+    # new tables, no changes to existing schema or data. Article
+    # content is not duplicated — case rows store ids, predictions,
+    # expectations and metric fragments as JSON.
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS evaluation_runs (
+            run_id TEXT PRIMARY KEY,
+            executed_at TEXT NOT NULL,
+            dataset_name TEXT NOT NULL,
+            dataset_version TEXT NOT NULL,
+            dataset_split TEXT NOT NULL,
+            provider TEXT NOT NULL DEFAULT 'deterministic',
+            model TEXT,
+            prompt_version TEXT,
+            taxonomy_version TEXT,
+            total_cases INTEGER NOT NULL DEFAULT 0,
+            passed_cases INTEGER NOT NULL DEFAULT 0,
+            failed_cases INTEGER NOT NULL DEFAULT 0,
+            error_cases INTEGER NOT NULL DEFAULT 0,
+            duration_seconds REAL,
+            metrics TEXT NOT NULL DEFAULT '{}',
+            config TEXT NOT NULL DEFAULT '{}'
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS evaluation_case_results (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            run_id TEXT NOT NULL REFERENCES evaluation_runs(run_id) ON DELETE CASCADE,
+            case_id TEXT NOT NULL,
+            status TEXT NOT NULL,
+            difficulty TEXT,
+            review_status TEXT,
+            predicted TEXT NOT NULL DEFAULT '{}',
+            expected TEXT NOT NULL DEFAULT '{}',
+            errors TEXT NOT NULL DEFAULT '[]',
+            duration_ms REAL
+        )
+    """)
+    add_index(conn, "idx_evaluation_case_results_run", "evaluation_case_results(run_id)")
+
+
 MIGRATIONS: list[Migration] = [
     Migration(1, "bootstrap_schema", _m001_bootstrap),
     Migration(2, "article_provenance", _m002_article_provenance),
@@ -744,6 +786,7 @@ MIGRATIONS: list[Migration] = [
     Migration(10, "digest_snapshots", _m010_digest_snapshots),
     Migration(11, "anomaly_z_score", _m011_anomaly_z_score),
     Migration(12, "user_roles", _m012_user_roles),
+    Migration(13, "evaluation_runs", _m013_evaluation_runs),
 ]
 
 LATEST_VERSION = max(m.version for m in MIGRATIONS)

@@ -3,6 +3,7 @@ from fastapi import APIRouter
 from .ai import router as ai_router
 from .auth import router as auth_router
 from .countries import router as countries_router
+from .evaluation import router as evaluation_router
 from .events import router as events_router
 from .health import router as health_router
 from .historical import router as historical_router
@@ -24,3 +25,4 @@ router.include_router(ingestion_router)
 router.include_router(interactions_router)
 router.include_router(ai_router)
 router.include_router(intelligence_router)
+router.include_router(evaluation_router)
