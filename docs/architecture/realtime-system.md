@@ -116,7 +116,10 @@ The endpoint returns the formula text with the data.
   filter context, and removes withdrawals; the event queue applies
   updates silently and collects *new* events behind a "show" pill so
   scroll and filters are never yanked. The header shows connection
-  state and the notification centre.
+  state and the notification centre. Country intelligence keeps its
+  server-computed aggregates honest by debouncing a targeted API
+  reload when live changes arrive — no client-side score estimates
+  and no full page reload.
 * **Historical mode** (map timeline bar) fetches a stored
   `start`/`end` window, pauses live merging (held changes are
   counted, not applied), supports previous/next 6h steps, play/pause

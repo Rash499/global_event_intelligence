@@ -37,6 +37,14 @@ const SCOPES = [
   { id: "all", label: "All events" },
 ];
 
+/** Convert an ISO instant to the local value a datetime-local input uses. */
+function toLocalInputValue(iso) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 16);
+}
+
 /**
  * Map workspace.
  *
@@ -772,10 +780,10 @@ export default function MapView({
             {timelineMode === "historical" ? (
               <>
                 <label className="ws-field">
-                  <span>As of (UTC)</span>
+                  <span>As of (local time)</span>
                   <input
                     type="datetime-local"
-                    value={historicalEnd.slice(0, 16)}
+                    value={toLocalInputValue(historicalEnd)}
                     onChange={(event) => {
                       const next = new Date(event.target.value);
                       if (!Number.isNaN(next.getTime())) setHistoricalEnd(next.toISOString());
