@@ -162,6 +162,47 @@ export const deleteEventComment = async (eventId, commentId) => {
 
 
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// Phase 5 - Real-time delivery (WebSocket + recovery/read models)
+// ---------------------------------------------------------------------------
+
+/** Absolute ws(s) URL for the single shared realtime socket. */
+export const realtimeSocketUrl = () => {
+  if (API_BASE_URL) {
+    return `${API_BASE_URL.replace(/^http/, "ws")}/api/realtime/ws`;
+  }
+  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+  return `${protocol}//${window.location.host}/api/realtime/ws`;
+};
+
+export const getRealtimeHealth = async () => {
+  const response = await api.get("/realtime/health");
+  return response.data;
+};
+
+export const getRealtimeUpdates = async (sinceSeq = 0, limit = 200) => {
+  const response = await api.get("/realtime/updates", {
+    params: { since_seq: sinceSeq, limit },
+  });
+  return response.data;
+};
+
+export const getRealtimeStatistics = async () => {
+  const response = await api.get("/realtime/statistics");
+  return response.data;
+};
+
+export const getRealtimeHeatmap = async (params = {}) => {
+  const response = await api.get("/realtime/heatmap", { params });
+  return response.data;
+};
+
+export const getRealtimeNotifications = async (params = {}) => {
+  const response = await api.get("/realtime/notifications", { params });
+  return response.data;
+};
+
+// ---------------------------------------------------------------------------
 // Phase 4 - Intelligence evaluation
 // ---------------------------------------------------------------------------
 

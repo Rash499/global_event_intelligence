@@ -1,4 +1,10 @@
 import "@testing-library/jest-dom/vitest";
+
+// Component tests never open real WebSockets: the realtime client is
+// exercised with fake sockets in its own unit tests, and views are
+// tested against mocked REST data. Production code checks this flag
+// before creating the shared socket.
+(window as any).__GEI_DISABLE_REALTIME__ = true;
 import { afterEach } from "vitest";
 import { cleanup } from "@testing-library/react";
 

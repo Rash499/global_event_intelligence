@@ -238,6 +238,7 @@ function IntelligenceWorkspace({ user, onLogout }) {
         collecting={collecting}
         providerHealth={providerHealth}
         alertCount={alertCount}
+        onOpenEvent={openEvent}
         user={user}
         onLogout={onLogout}
         mobileNavOpen={mobileNavOpen}

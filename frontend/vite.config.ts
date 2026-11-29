@@ -22,7 +22,10 @@ export default defineConfig({
       "/api": {
         target: API_TARGET,
         changeOrigin: true,
-        ws: false,
+        // WebSocket proxying is required for the Phase 5 realtime
+        // socket (/api/realtime/ws); without it the dev/preview
+        // socket cannot reach FastAPI.
+        ws: true,
       },
     },
   },

@@ -731,6 +731,24 @@ def _m012_user_roles(conn: sqlite3.Connection) -> None:
     )
 
 
+def _m014_realtime_sequence(conn: sqlite3.Connection) -> None:
+    # Real-time delivery (Phase 5). Additive only: a monotonic
+    # per-event sequence assigned inside the ingestion write
+    # transaction after processing+persistence, so clients can
+    # recover missed updates via /api/realtime/updates?since_seq=.
+    # Existing rows keep 0 ("never published"); the counter table
+    # holds the last assigned sequence for this database.
+    add_column(conn, "events", "realtime_seq", "INTEGER NOT NULL DEFAULT 0")
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS realtime_state (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            last_seq INTEGER NOT NULL DEFAULT 0
+        )
+    """)
+    conn.execute("INSERT OR IGNORE INTO realtime_state (id, last_seq) VALUES (1, 0)")
+    add_index(conn, "idx_events_realtime_seq", "events(realtime_seq)")
+
+
 def _m013_evaluation_runs(conn: sqlite3.Connection) -> None:
     # Intelligence evaluation history (Phase 4). Additive only: two
     # new tables, no changes to existing schema or data. Article
@@ -787,6 +805,7 @@ MIGRATIONS: list[Migration] = [
     Migration(11, "anomaly_z_score", _m011_anomaly_z_score),
     Migration(12, "user_roles", _m012_user_roles),
     Migration(13, "evaluation_runs", _m013_evaluation_runs),
+    Migration(14, "realtime_sequence", _m014_realtime_sequence),
 ]
 
 LATEST_VERSION = max(m.version for m in MIGRATIONS)

@@ -76,6 +76,11 @@ export interface ApiPaths {
   "GET /api/map/events": unknown;
   "GET /api/providers": unknown;
   "GET /api/providers/history": unknown;
+  "GET /api/realtime/health": unknown;
+  "GET /api/realtime/heatmap": unknown;
+  "GET /api/realtime/notifications": unknown;
+  "GET /api/realtime/statistics": unknown;
+  "GET /api/realtime/updates": unknown;
   "GET /api/reports": unknown;
   "POST /api/reports": unknown;
   "GET /api/reports/{report_id}/export": unknown;

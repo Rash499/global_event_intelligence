@@ -7,7 +7,8 @@ import MapIntelPanel from "./map/MapIntelPanel.jsx";
 import { Icon } from "../shell/icons.jsx";
 import WeatherModeToggle from "../weather/WeatherModeToggle.jsx";
 import useApiResource from "../../hooks/useApiResource";
-import { getEvent, getMapEvents, getSpatialConvergence } from "../../services/api.jsx";
+import { getEvent, getMapEvents, getRealtimeHeatmap, getSpatialConvergence } from "../../services/api.jsx";
+import { resyncRealtime, useRealtimeFeed } from "../../realtime/useRealtimeFeed";
 import { formatCount, formatNumber, isPlottable } from "../../services/format.jsx";
 import { formatDateTime } from "../../services/dateFormat.jsx";
 import {
@@ -106,6 +107,18 @@ export default function MapView({
   // Dual map surface (worldmonitor pattern): 3D globe or flat 2D map, same
   // data and click routing either way.
   const [viewMode, setViewMode] = useState("globe");
+  // Phase 5: live vs historical timeline. In historical mode the map
+  // shows a stored start/end window and live socket updates are held
+  // (never merged over history); returning to live resyncs via the
+  // missed-update recovery endpoint before resuming live merges.
+  const [timelineMode, setTimelineMode] = useState("live");
+  const [historicalEnd, setHistoricalEnd] = useState(() => new Date().toISOString());
+  const [playing, setPlaying] = useState(false);
+  const [speed, setSpeed] = useState(1);
+  const heldVersionRef = useRef(0);
+  // Ids that arrived live recently: only these get the arrival ring.
+  const [arrivals, setArrivals] = useState({});
+  const feed = useRealtimeFeed();
 
   const allLayersOn = enabledLayers.length === MAP_LAYERS.length;
   const categoriesParam = useMemo(
@@ -124,18 +137,30 @@ export default function MapView({
 
   const spatial = useApiResource(() => getSpatialConvergence(), []);
 
+  // Historical window: the chosen end minus the selected window
+  // length. Sent as explicit start/end so the backend serves stored
+  // events as they were, not a rolling window ending now.
+  const histWindow = useMemo(() => {
+    if (timelineMode !== "historical") return null;
+    const end = new Date(historicalEnd);
+    if (Number.isNaN(end.getTime())) return null;
+    const start = new Date(end.getTime() - days * 24 * 3600 * 1000);
+    return { start: start.toISOString(), end: end.toISOString() };
+  }, [timelineMode, historicalEnd, days]);
+
   const layer = useApiResource(
     () =>
       getMapEvents({
         days,
         precision,
         limit: 2000,
+        ...(histWindow ? { start: histWindow.start, end: histWindow.end } : {}),
         ...(scope === "major" ? { major_only: true } : {}),
         ...(categoriesParam !== null ? { categories: categoriesParam } : {}),
         ...(category ? { category } : {}),
         ...(minSeverity !== "" ? { min_severity: Number(minSeverity) } : {}),
       }),
-    [days, precision, category, minSeverity, scope, categoriesParam]
+    [days, precision, category, minSeverity, scope, categoriesParam, histWindow]
   );
 
   const items = layer.data?.items || [];
@@ -151,19 +176,129 @@ export default function MapView({
         days,
         precision,
         limit: 500,
+        ...(histWindow ? { start: histWindow.start, end: histWindow.end } : {}),
         ...(categoriesParam !== null ? { categories: categoriesParam } : {}),
         ...(category ? { category } : {}),
         ...(minSeverity !== "" ? { min_severity: Number(minSeverity) } : {}),
       }),
-    [days, precision, category, minSeverity, categoriesParam],
+    [days, precision, category, minSeverity, categoriesParam, histWindow],
     { enabled: majorEmpty }
   );
   const fallbackActive = majorEmpty && (fallbackLayer.data?.items || []).length > 0;
   const displayItems = fallbackActive ? fallbackLayer.data.items : items;
   const displayData = fallbackActive ? fallbackLayer.data : layer.data;
 
+  // Phase 5 live merge: socket updates are layered over the fetched
+  // window without refetching it. Updates replace rows in place,
+  // creations prepend (subject to the same server-side filter
+  // context), withdrawals remove. In historical mode nothing is
+  // merged — history is never overwritten by live traffic.
+  const mergedItems = useMemo(() => {
+    if (timelineMode !== "live") return displayItems;
+    const withdrawn = new Set(feed.withdrawnIds);
+    let rows = displayItems.filter((row) => !withdrawn.has(row.id));
+    const liveById = new Map(feed.liveEvents.map((event) => [event.id, event]));
+    rows = rows.map((row) =>
+      liveById.has(row.id) ? { ...row, ...liveById.get(row.id) } : row
+    );
+    const known = new Set(rows.map((row) => row.id));
+    const layerCategories = categoriesParam === null ? null : categoriesForLayers(enabledLayers);
+    const fresh = feed.liveEvents.filter(
+      (event) =>
+        !known.has(event.id) &&
+        !withdrawn.has(event.id) &&
+        (!category || event.category === category) &&
+        (layerCategories === null || layerCategories.includes(event.category)) &&
+        (minSeverity === "" || (event.severity ?? -1) >= Number(minSeverity))
+    );
+    return [
+      ...fresh.slice(0, 100).map((event) => ({
+        ...event,
+        is_new_arrival: Boolean(arrivals[event.id]),
+      })),
+      ...rows,
+    ];
+  }, [displayItems, feed.liveEvents, feed.withdrawnIds, timelineMode, category, categoriesParam, enabledLayers, minSeverity, arrivals]);
+
+  // Track fresh arrivals (they alone get the one-shot arrival ring)
+  // and prune the marks after ~20 seconds.
+  useEffect(() => {
+    if (timelineMode !== "live") return;
+    const fetchedIds = new Set(displayItems.map((row) => row.id));
+    setArrivals((current) => {
+      const next = { ...current };
+      let changed = false;
+      for (const event of feed.liveEvents) {
+        if (!fetchedIds.has(event.id) && !next[event.id]) {
+          next[event.id] = Date.now();
+          changed = true;
+        }
+      }
+      return changed ? next : current;
+    });
+  }, [feed.liveEvents, displayItems, timelineMode]);
+
+  useEffect(() => {
+    if (!Object.keys(arrivals).length) return undefined;
+    const timer = setInterval(() => {
+      setArrivals((current) => {
+        const cutoff = Date.now() - 20000;
+        const next = Object.fromEntries(
+          Object.entries(current).filter(([, at]) => at > cutoff)
+        );
+        return Object.keys(next).length === Object.keys(current).length ? current : next;
+      });
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [arrivals]);
+
+  // Historical playback: advance the window end in 6-hour steps.
+  useEffect(() => {
+    if (!playing || timelineMode !== "historical") return undefined;
+    const timer = setInterval(() => {
+      setHistoricalEnd((current) => {
+        const next = new Date(new Date(current).getTime() + 6 * 3600 * 1000 * speed);
+        if (next >= new Date()) {
+          setPlaying(false);
+          return new Date().toISOString();
+        }
+        return next.toISOString();
+      });
+    }, 1500);
+    return () => clearInterval(timer);
+  }, [playing, timelineMode, speed]);
+
+  // Country heat (weighted scores from persisted records) is fetched
+  // only while the heatmap is on.
+  const heat = useApiResource(
+    () => getRealtimeHeatmap({ days, ...(category ? { category } : {}) }),
+    [days, category],
+    { enabled: heatmap && mode === "events" && typeof getRealtimeHeatmap === "function" }
+  );
+
+  const enterHistorical = useCallback(() => {
+    heldVersionRef.current = feed.liveVersion;
+    setPlaying(false);
+    setTimelineMode("historical");
+    setHistoricalEnd(new Date().toISOString());
+  }, [feed.liveVersion]);
+
+  const returnToLive = useCallback(async () => {
+    setPlaying(false);
+    setTimelineMode("live");
+    await resyncRealtime();
+    layer.reload();
+  }, [layer]);
+
+  const stepHistorical = useCallback((hours) => {
+    setHistoricalEnd((current) => {
+      const next = new Date(new Date(current).getTime() + hours * 3600 * 1000);
+      return (next > new Date() ? new Date() : next).toISOString();
+    });
+  }, []);
+
   const visibleItems = useMemo(() => {
-    let rows = displayItems;
+    let rows = mergedItems;
     // Advanced filters apply to the same fetched rows the markers use.
     if (minImportance !== "") {
       const floor = Number(minImportance);
@@ -185,7 +320,7 @@ export default function MapView({
       rows = rows.filter((event) => event.country_code === countryFilter);
     }
     return rows;
-  }, [displayItems, minImportance, minConfidence, countryFilter]);
+  }, [mergedItems, minImportance, minConfidence, countryFilter]);
 
   // Country options for the advanced filter come from the fetched set
   // (before the country filter itself is applied).
@@ -613,6 +748,76 @@ export default function MapView({
               <button type="button" className="ws-button" onClick={clearFilters}>Clear all filters</button>
             </div>
           )}
+
+          <div className="ws-timeline-bar" aria-label="Timeline mode">
+            <fieldset className="ws-segmented">
+              <legend>Timeline</legend>
+              <button
+                type="button"
+                aria-pressed={timelineMode === "live"}
+                className={timelineMode === "live" ? "is-active" : ""}
+                onClick={returnToLive}
+              >
+                Live
+              </button>
+              <button
+                type="button"
+                aria-pressed={timelineMode === "historical"}
+                className={timelineMode === "historical" ? "is-active" : ""}
+                onClick={enterHistorical}
+              >
+                Historical
+              </button>
+            </fieldset>
+            {timelineMode === "historical" ? (
+              <>
+                <label className="ws-field">
+                  <span>As of (UTC)</span>
+                  <input
+                    type="datetime-local"
+                    value={historicalEnd.slice(0, 16)}
+                    onChange={(event) => {
+                      const next = new Date(event.target.value);
+                      if (!Number.isNaN(next.getTime())) setHistoricalEnd(next.toISOString());
+                    }}
+                  />
+                </label>
+                <button type="button" className="ws-button" onClick={() => stepHistorical(-6)}>−6h</button>
+                <button
+                  type="button"
+                  className="ws-button"
+                  aria-pressed={playing}
+                  onClick={() => setPlaying((value) => !value)}
+                >
+                  {playing ? "Pause" : "Play"}
+                </button>
+                <button type="button" className="ws-button" onClick={() => stepHistorical(6)}>+6h</button>
+                <label className="ws-field ws-field-narrow">
+                  <span>Speed</span>
+                  <select value={speed} onChange={(event) => setSpeed(Number(event.target.value))}>
+                    <option value={1}>1×</option>
+                    <option value={2}>2×</option>
+                    <option value={4}>4×</option>
+                  </select>
+                </label>
+                <span className="ws-muted ws-small" role="status">
+                  Historical view — live updates paused
+                  {feed.liveVersion > heldVersionRef.current
+                    ? ` (${feed.liveVersion - heldVersionRef.current} held)`
+                    : ""}
+                </span>
+                <button type="button" className="ws-button" onClick={returnToLive}>
+                  Return to live
+                </button>
+              </>
+            ) : (
+              <span className="ws-muted ws-small" role="status">
+                {feed.status === "live"
+                  ? "Live — the globe and feed update as events are processed"
+                  : `Real-time feed: ${feed.status}`}
+              </span>
+            )}
+          </div>
         </div>
       )}
 
@@ -696,6 +901,45 @@ export default function MapView({
             <div className="ws-map-legend" aria-label="Marker legend">
               <strong>Colour = severity</strong> <span className="ws-legend-dot" style={{ background: "#ff5d7a" }} /> Critical <span className="ws-legend-dot" style={{ background: "#ff9f43" }} /> High <span className="ws-legend-dot" style={{ background: "#ffd166" }} /> Moderate <span className="ws-legend-dot" style={{ background: "#36b8ff" }} /> Low <span className="ws-legend-dot" style={{ background: "#7d93a8" }} /> Minimal <span className="ws-legend-dot" style={{ background: "#4b5f73" }} /> Unassessed (no severity reported — not low) · <span className="ws-legend-sky" /> country-level (display anchor) · <span className="ws-legend-ring" /> ring = importance ≥ 7 · <strong>Size = importance</strong> (unscored events use the baseline size)
               {heatmap && <div className="ws-legend-note">Heatmap brightness = number of located events (reporting density), not severity.</div>}
+            </div>
+          )}
+          {heatmap && mode === "events" && (
+            <div className="ws-heat-panel" aria-label="Country heat scores">
+              <div className="ws-heat-head">
+                <strong>Country heat</strong>
+                <button type="button" className="ws-button" onClick={() => setHeatmap(false)}>
+                  Reset
+                </button>
+              </div>
+              <p className="ws-heat-note">
+                Weighted from stored events — importance × confidence × recency × independent
+                corroboration. Duplicated reports never inflate a score.
+              </p>
+              {heat.loading ? (
+                <p className="ws-muted ws-small">Loading heat scores…</p>
+              ) : heat.error ? (
+                <p className="ws-muted ws-small">Heat scores unavailable right now.</p>
+              ) : (heat.data?.countries || []).length === 0 ? (
+                <p className="ws-muted ws-small">No country data in this window.</p>
+              ) : (
+                <ul className="ws-heat-list">
+                  {heat.data.countries.slice(0, 8).map((row) => (
+                    <li key={row.country_code}>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          selectCountryLocal({ code: row.country_code, name: row.country })
+                        }
+                      >
+                        <span>{row.country || row.country_code}</span>
+                        <span>
+                          {Number(row.heat_score).toFixed(2)} · {row.active_events} active
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
           {layer.loading && <div className="map-loading" role="status">Loading map layer…</div>}

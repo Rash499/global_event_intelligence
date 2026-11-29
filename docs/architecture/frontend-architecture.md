@@ -41,6 +41,13 @@ Entry: `frontend/src/main.tsx` → `App.jsx`.
   token storage in `services/authSession.jsx`
   (`gei.auth.access_token`).
 - Other state is local React state per view; there is no global store.
+- Real-time state (Phase 5) is the one deliberate exception: a single
+  shared WebSocket owned by `realtime/client.js` +
+  `realtime/useRealtimeFeed.js`, consumed by the header
+  (`components/shell/LiveStatus.jsx`), the map and the event queue.
+  Views merge live rows over their own fetched data; components never
+  open their own sockets. Protocol and lifecycle:
+  [realtime-system.md](realtime-system.md).
 
 ## API client and backend communication
 

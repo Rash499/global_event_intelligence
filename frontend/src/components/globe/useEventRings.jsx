@@ -8,12 +8,15 @@ export function useEventRings({ globeRef, events }) {
 
     // High-importance dots ring, as on the reference globe - including
     // per-event country dots (the ring sits on the display anchor, like
-    // the dot). Clusters and legacy aggregates do not ring.
+    // the dot). Clusters and legacy aggregates do not ring. Events that
+    // just arrived live also get a brief arrival ring (the flag is
+    // cleared by the map view after ~20s, so this never becomes a
+    // continuous animation of every marker).
     const importantEvents = events.filter(
       (event) =>
         event.latitude !== null &&
         event.longitude !== null &&
-        pointImportance(event) >= 7 &&
+        (pointImportance(event) >= 7 || event.is_new_arrival) &&
         !event.is_country_aggregate &&
         !event.is_cluster
     );

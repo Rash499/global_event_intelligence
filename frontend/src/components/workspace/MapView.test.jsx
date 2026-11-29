@@ -1,9 +1,17 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  __applyRealtimeMessageForTests,
+  __resetRealtimeStateForTests,
+} from "../../realtime/useRealtimeFeed";
 
 const globeProps = vi.fn();
 
 vi.mock("../../services/api.jsx", () => ({
+  getRealtimeHeatmap: vi.fn(async () => ({ countries: [], formula: "test" })),
+  getRealtimeUpdates: vi.fn(async () => ({ messages: [], latest_seq: 0 })),
+  getRealtimeNotifications: vi.fn(async () => ({ notifications: [] })),
   getSpatialConvergence: vi.fn(async () => ({ items: [] })),
   getEvent: vi.fn(async (id) => ({ id, title: "Detail", sources: [], timeline: [] })),
   getMapEvents: vi.fn(async (params) => {
@@ -357,3 +365,139 @@ describe("MapView", () => {
   });
 });
 
+describe("MapView Phase 5 real-time behaviour", () => {
+  // Earlier suites replace the getMapEvents implementation; restore a
+  // deterministic default for these tests.
+  beforeEach(() => {
+    getMapEvents.mockReset();
+    getMapEvents.mockImplementation(async (params) => {
+      if (params.major_only) {
+        return {
+          items: [],
+          country_shading: [],
+          coverage: { plotted_with_coordinates: 0, country_level_only: 0, no_location: 0 },
+          major_definition: "severity >= 6.5 (high/critical) or importance >= 8",
+          legend: { note: "test" },
+        };
+      }
+      return {
+        items: [
+          {
+            id: 7,
+            title: "Flooding displaces thousands in Sri Lanka",
+            country: "Sri Lanka",
+            country_code: "LK",
+            latitude: null,
+            longitude: null,
+            location_precision: "country",
+            severity: 6.4,
+            importance: 6,
+            priority_score: 9.5,
+            occurred_at: new Date().toISOString(),
+          },
+          {
+            id: 8,
+            title: "Magnitude 7.2 earthquake near Tokyo",
+            country: "Japan",
+            country_code: "JP",
+            latitude: 35.6762,
+            longitude: 139.6503,
+            location_precision: "approximate",
+            severity: 9.1,
+            importance: 9,
+            priority_score: 4.0,
+            occurred_at: new Date().toISOString(),
+          },
+        ],
+        country_shading: [
+          { country_code: "LK", country: "Sri Lanka", events: 1, max_severity: 6.4, latitude: 7.87, longitude: 80.77, is_country_aggregate: true },
+        ],
+        coverage: { plotted_with_coordinates: 1, country_level_only: 1, no_location: 0 },
+        legend: { note: "test" },
+      };
+    });
+  });
+
+  const liveMessage = (id, seq) => ({
+    id: `test-${id}-${seq}`,
+    type: "event_created",
+    schema_version: "1.0",
+    timestamp: "2026-11-29T00:00:00Z",
+    sequence: seq,
+    payload: {
+      event_id: id,
+      title: `Live event ${id}`,
+      category: "natural_disaster",
+      country: "Japan",
+      country_code: "JP",
+      severity: 7.5,
+      importance: 8,
+      confidence: 0.9,
+      status: "ongoing",
+      location_precision: "exact",
+      coordinates: { lat: 43.06, lng: 141.35 },
+      occurred_at: new Date().toISOString(),
+      event_sequence: seq,
+    },
+  });
+
+  it("merges a live event onto the globe without a refetch", async () => {
+    __resetRealtimeStateForTests();
+    render(<MapView mode="events" />);
+    await waitFor(() => expect(floodTitleVisible()).toBe(true));
+    const callsBefore = getMapEvents.mock.calls.length;
+
+    act(() => __applyRealtimeMessageForTests(liveMessage(99, 1)));
+
+    await waitFor(() => {
+      const ids = globeProps.mock.calls.at(-1)[0].events.map((event) => event.id);
+      expect(ids).toContain(99);
+    });
+    expect(getMapEvents.mock.calls.length).toBe(callsBefore);
+  });
+
+  it("historical mode queries a stored window and holds live updates", async () => {
+    __resetRealtimeStateForTests();
+    render(<MapView mode="events" />);
+    await waitFor(() => expect(floodTitleVisible()).toBe(true));
+    getMapEvents.mockClear();
+
+    fireEvent.click(screen.getByRole("button", { name: "Historical" }));
+    await waitFor(() => {
+      const windows = getMapEvents.mock.calls
+        .map(([params]) => params)
+        .filter((params) => params.start && params.end);
+      expect(windows.length).toBeGreaterThan(0);
+    });
+    expect(screen.getByText(/Historical view — live updates paused/)).toBeInTheDocument();
+
+    act(() => __applyRealtimeMessageForTests(liveMessage(100, 2)));
+    const idsWhileHistorical = globeProps.mock.calls.at(-1)[0].events.map((e) => e.id);
+    expect(idsWhileHistorical).not.toContain(100);
+
+    fireEvent.click(screen.getByRole("button", { name: "Return to live" }));
+    await waitFor(() => {
+      const ids = globeProps.mock.calls.at(-1)[0].events.map((event) => event.id);
+      expect(ids).toContain(100);
+    });
+  });
+
+  it("heatmap panel shows weighted country scores from the API", async () => {
+    __resetRealtimeStateForTests();
+    const { getRealtimeHeatmap } = await import("../../services/api.jsx");
+    getRealtimeHeatmap.mockImplementation(async () => ({
+      countries: [
+        { country_code: "JP", country: "Japan", heat_score: 1.234, active_events: 4, critical_events: 1 },
+      ],
+      formula: "test formula",
+    }));
+    render(<MapView mode="events" />);
+    await waitFor(() => expect(floodTitleVisible()).toBe(true));
+
+    fireEvent.click(screen.getByRole("button", { name: /Heatmap/ }));
+    await waitFor(() =>
+      expect(screen.getByText(/Weighted from stored events/)).toBeInTheDocument()
+    );
+    expect(screen.getByText(/1\.23 · 4 active/)).toBeInTheDocument();
+  });
+});

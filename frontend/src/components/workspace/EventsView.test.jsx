@@ -1,7 +1,11 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { makeEvent } from "../../test/factories";
+import {
+  __applyRealtimeMessageForTests,
+  __resetRealtimeStateForTests,
+} from "../../realtime/useRealtimeFeed";
 
 const api = vi.hoisted(() => ({
   getEventsPage: vi.fn(),
@@ -108,5 +112,43 @@ describe("EventsView", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Clickable event" }));
 
     expect(onSelectEvent).toHaveBeenCalledWith(expect.objectContaining({ id: 42 }));
+  });
+
+  it("offers new live events behind a pill and merges them on demand", async () => {
+    __resetRealtimeStateForTests();
+    api.getEventsPage.mockResolvedValue(page([makeEvent({ id: 1, title: "Existing event" })]));
+
+    render(<EventsView onSelectEvent={vi.fn()} />);
+    await screen.findByText("Existing event");
+
+    act(() =>
+      __applyRealtimeMessageForTests({
+        id: "events-live-1",
+        type: "event_created",
+        schema_version: "1.0",
+        timestamp: "2026-11-29T00:00:00Z",
+        sequence: 5,
+        payload: {
+          event_id: 77,
+          title: "Breaking live event",
+          category: "natural_disaster",
+          country: "Japan",
+          country_code: "JP",
+          severity: 8,
+          importance: 8,
+          confidence: 0.9,
+          status: "ongoing",
+          location_precision: "exact",
+          coordinates: { lat: 43.06, lng: 141.35 },
+          event_sequence: 5,
+        },
+      })
+    );
+
+    const pill = await screen.findByRole("button", { name: /1 new live event/ });
+    // The list is not yanked: the new event appears only on demand.
+    expect(screen.queryByText("Breaking live event")).not.toBeInTheDocument();
+    fireEvent.click(pill);
+    expect(await screen.findByText("Breaking live event")).toBeInTheDocument();
   });
 });
