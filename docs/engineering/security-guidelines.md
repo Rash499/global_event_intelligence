@@ -21,6 +21,61 @@ recommendations. Source of truth: `backend/app/security/`,
 | RAG trust boundary | retrieved article text is untrusted; injection attempts detected/flagged; citations validated against the DB, unknown references dropped; assistant never fabricates sources | `rag/` |
 | Frontend session expiry | reload-time 401 clears the token (`AuthContext`); mid-session 401 (non-auth endpoints) clears it and dispatches `gei:session-expired` → signed-out UI | `services/api.jsx`, `components/auth/AuthContext.jsx` |
 
+## Security-sensitive changes: classification and approval
+
+A change is **security-sensitive** (and therefore HIGH risk in the
+classification in
+[change-management.md](change-management.md#change-risk-classification))
+if it touches any of:
+
+- Authentication, session handling, or authorization
+  (`api/auth.py`, `require_user`/`require_admin`, `users.role`).
+- The SSRF boundary (`security/ssrf.py`) or any new outbound fetch
+  of user/provider-supplied URLs.
+- Rate limiting, CORS, security headers, or middleware order
+  (`main.py`).
+- Production configuration guards or any default that weakens a
+  protection (`config.py`, e.g. `SSRF_ALLOW_PRIVATE_HOSTS`,
+  `DEMO_DATA_ENABLED`).
+- Secret handling, credential storage, or logging of sensitive data.
+- The RAG trust boundary (retrieved-content handling, citation
+  validation).
+- Dependencies with network, parsing, or crypto surface.
+
+Security-sensitive changes require **explicit human approval before
+implementation** — not just review afterwards — plus:
+
+- A written plan naming the boundary being changed and why.
+- Regression tests demonstrating the protection still holds
+  (negative tests: the forbidden thing is still forbidden).
+- A security review of the final diff by the agent acting as
+  Security Reviewer ([agent-workflow.md](agent-workflow.md)),
+  explicitly acknowledged as self-review, not independent review.
+- Documentation updates in this file if a control changes.
+
+## Secret handling requirements
+
+- Secrets come only from environment/configuration
+  (`backend/.env`, git-ignored). Never commit a real credential —
+  not in code, tests, fixtures, docs, screenshots, or commit
+  messages. `backend/.env.example` carries placeholders only.
+- Never log secrets, tokens, or full credential-bearing URLs. Rate
+  limiting already identifies sessions by `session:<sha256(token)>`
+  — follow that pattern; raw tokens never appear in logs.
+- If a secret is ever exposed in a diff or commit, stop: report it
+  immediately so the credential can be rotated. Rewriting history
+  requires explicit human approval (never force-push silently).
+
+## Security review expectations (every change)
+
+Before reporting completion, the diff is re-read for:
+authentication/authorization gaps; unvalidated input;
+non-parameterized SQL; fetches bypassing `security/ssrf.py`;
+secrets or sensitive data in code/logs/docs; insecure new defaults;
+CORS/middleware changes; integrity risks (missing transactions,
+migration edits). Findings are fixed or reported as remaining
+issues — never silently accepted.
+
 ## Rules for contributors
 
 1. Never fetch an article/provider-supplied URL except through

@@ -361,14 +361,72 @@ changes.
 - A smaller safe change beats a larger unnecessary one. No stack changes, redesigns, new dependencies, or broad rewrites without explicit approval.
 - Only fetch article/supplied URLs through `app/security/ssrf.py` (`safe_fetch`); never validate-then-fetch with a general client.
 
+### Single-agent operating model
+
+This repository is developed by **one** AI coding agent plus human
+review — a sequential process, not a multi-agent system. The agent
+performs six roles in order (full process:
+`docs/engineering/agent-workflow.md`):
+
+1. **Planner** — inspect docs + source, identify affected files,
+   risks and security implications, classify risk, write acceptance
+   criteria. Non-trivial or HIGH-risk tasks: present the plan and
+   **wait for human approval** before implementing. Small low-risk
+   changes with explicit scope may proceed once the plan is written.
+2. **Developer** — implement the approved plan, focused and within
+   scope. Stop and report if the work needs to leave the approved
+   scope.
+3. **Tester** — add/update tests, run validation, record actual
+   results. Never weaken a test to get green.
+4. **Security Reviewer** — re-read the finished diff for auth,
+   injection, SSRF, secret-exposure, CORS, insecure-default and
+   integrity problems. This is self-review, explicitly **not** an
+   independent human review.
+5. **Documentation Maintainer** — update only the docs the change
+   actually affects.
+6. **Release Reviewer** — review the full Git diff (unintended
+   files, deletions, artifacts, secrets), check acceptance criteria,
+   produce the completion report. **The human merges and releases;
+   the agent never does.**
+
+### Change-risk classification
+
+Classify every task before implementing (full definitions and
+requirements: `docs/engineering/change-management.md`):
+
+| Risk | Typical changes | Gate |
+| --- | --- | --- |
+| LOW | docs corrections, UI text, small isolated styling | focused diff, relevant tests, standard validation |
+| MEDIUM | new API functionality, new frontend workflows, provider changes, event-processing changes | plan, regression tests, API + security review, docs, human review before merge |
+| HIGH | schema/migrations, auth, SSRF/security boundaries, scoring/taxonomy/dedupe semantics, production config, critical dependency upgrades, removing functionality | detailed plan + **explicit human approval before implementing**, rollback considerations, full regression validation |
+
+### Human approval gates
+
+Obtain explicit human approval **before**: (1) database schema
+modifications; (2) creating/changing migrations; (3) changing
+authentication or authorization; (4) changing SSRF or network
+security boundaries; (5) changing event scoring or classification
+logic; (6) changing external provider contracts; (7) introducing
+dependencies; (8) removing existing functionality; (9) changing
+production deployment configuration; (10) destructive database
+operations.
+
+Never: delete production data; reset a real database; expose
+secrets; force-push shared branches without explicit approval;
+merge a pull request without explicit permission; publish a release
+without explicit permission; disable security checks to make CI
+pass.
+
 ### Definition of done
 
+- [ ] Acceptance criteria written before implementation and each one verified, or explicitly reported as unverifiable.
 - [ ] Task requirements implemented as scoped (nothing silently dropped, nothing extra).
 - [ ] Relevant test suite(s) run and passing; new/updated tests cover the changed behaviour; no test weakened or deleted to get green.
 - [ ] Lint/typecheck/build run where applicable (see the Testing section above).
 - [ ] No application behaviour changed outside the task's stated scope; API contracts and DB compatibility preserved.
 - [ ] Documentation updated (or explicitly noted as unchanged-with-reason).
 - [ ] Completion report produced with actual test counts; unverified items named.
+- [ ] Work sits on a PR awaiting human review — not merged, not released.
 
 ### Agent completion report format
 

@@ -68,6 +68,40 @@ cd frontend && npm run test && npm run typecheck && npm run lint && npm run buil
 # E2E runs in CI; locally it needs a Chromium install and a seeded backend.
 ```
 
-Report the actual numbers (passed/failed) and name any suite you
-could not run and why — sandbox limits (e.g. no local Chromium) must
-be stated, not hidden.
+## Mandatory validation and test evidence
+
+- **Validation is not optional.** No task is reported complete
+  until the validation set for every touched layer has run, or the
+  report explicitly states why a suite could not run (e.g. no local
+  Chromium for Playwright). An omitted suite is a reporting failure.
+- **Report evidence, not adjectives.** The completion report and PR
+  carry the exact commands and the actual counts (passed/failed/
+  skipped). "Tests pass" without numbers is not evidence.
+- **Regression rule.** Behaviour changes ship with tests at the
+  layer changed; bug fixes ship with a test that fails on the old
+  code and passes on the new (state that in the PR). HIGH-risk
+  changes (risk classes in
+  [change-management.md](change-management.md#change-risk-classification))
+  require the *full* validation set, not just the touched suite.
+- **API contracts.** If routes or response shapes change,
+  `npm run types:api` must regenerate `generatedApi.ts` with no
+  uncommitted drift (CI enforces this with `git diff --exit-code`).
+- **Never weaken tests to get green.** Do not delete, skip, or
+  loosen an existing assertion to make a suite pass; do not disable
+  a suite or a CI job. If an existing test appears wrong, that is a
+  separate finding to report — changing it needs justification and
+  human visibility in the diff. (This repo has one recorded incident
+  of an audit silently dropping an assertion; test diffs are
+  reviewed for exactly that.)
+
+## Handling pre-existing failures
+
+1. Establish the baseline first when a failure surprises you: run
+   the same suite on the untouched tree (`git stash` or a clean
+   checkout) and compare.
+2. A failure your change caused is yours to fix — in the change,
+   not in the test.
+3. A genuinely pre-existing failure is reported separately with
+   evidence (command, failing test, baseline result). Do not fix
+   unrelated failures inside the current task, and do not let them
+   silently ride along as "known failures" without naming them.

@@ -1,77 +1,221 @@
 # Agent Workflow
 
-How AI coding agents work on this repository. The binding rules live
-in `AGENTS.md`; this document defines the process around them.
+How the **single** AI coding agent works on this repository, and
+where the human approves. The binding rules live in `AGENTS.md`;
+this document defines the process around them. Change-risk classes
+and approval gates are defined in
+[change-management.md](change-management.md) and summarized in
+`AGENTS.md`.
 
-## The workflow
+> This repository currently uses **one** AI coding agent plus human
+> review. The process below is deliberately sequential. It could be
+> split across multiple agents in the future, but no part of the
+> current workflow depends on that.
+
+## The sequential workflow
+
+One agent performs six roles **in order**. A role is not done until
+its exit condition holds.
 
 ```
-Understand task
-      ↓
-Read AGENTS.md
-      ↓
-Inspect relevant documentation
-      ↓
-Inspect source code
-      ↓
-Identify dependencies and impact
-      ↓
-Prepare implementation plan
-      ↓
-Identify files to modify
-      ↓
-Implement changes
-      ↓
-Add/update tests
-      ↓
-Run validation
-      ↓
-Review security and regressions
-      ↓
-Update documentation
-      ↓
-Produce completion report
-      ↓
-Human review and approval
+Task received
+   ↓
+1. PLANNER ────────────────→ plan + acceptance criteria (+ human approval when required)
+   ↓
+2. DEVELOPER ──────────────→ focused implementation within approved scope
+   ↓
+3. TESTER ─────────────────→ tests added/updated; validation run; evidence recorded
+   ↓
+4. SECURITY REVIEWER ──────→ diff reviewed against the security checklist
+   ↓
+5. DOCUMENTATION MAINTAINER → affected docs updated (only those)
+   ↓
+6. RELEASE REVIEWER ───────→ full-diff review; completion report
+   ↓
+Human review → merge decision (human only)
 ```
 
-Notes on the stages that most often go wrong:
+### Role 1 — Planner
 
-- **Inspect source code** means reading the actual implementation of
-  every file you will touch *and its callers*. Documentation is a
-  map, not the territory. Several past incidents came from trusting
-  prose over code (e.g. assuming `confidence_explanation` was a
-  string — it is a structured object; see
-  [../architecture/intelligence-pipeline.md](../architecture/intelligence-pipeline.md)).
-- **Identify files to modify** before editing. If the list grows
-  beyond the task's scope mid-work, stop and say so.
-- **Validation** is the full set from
-  [testing-strategy.md](testing-strategy.md). If a suite cannot run
-  in your environment (e.g. no Chromium for Playwright locally),
-  state that explicitly and rely on CI — never claim it passed.
+Before any edit:
+
+- Understand the task; read `AGENTS.md` and the relevant docs.
+- Inspect the **actual implementation** of every file likely to
+  change, plus its callers. Documentation is a map, not the
+  territory (a past incident came from assuming
+  `confidence_explanation` was a string — it is a structured object;
+  see [../architecture/intelligence-pipeline.md](../architecture/intelligence-pipeline.md)).
+- Identify affected components, dependencies, regression risks,
+  expected files, tests to modify, docs to update, and security
+  implications.
+- Classify the change risk (LOW / MEDIUM / HIGH —
+  [change-management.md](change-management.md#change-risk-classification))
+  and write acceptance criteria (template below).
+- **Non-trivial or HIGH-risk tasks: present the plan and wait for
+  human approval before implementing.** Small, low-risk changes with
+  already-explicit scope may proceed after the plan is documented.
+
+Exit condition: a written plan with acceptance criteria exists;
+required approval obtained.
+
+### Role 2 — Developer
+
+- Implement the approved plan following existing patterns; reuse
+  existing services/utilities; no unrelated refactoring; no new
+  dependencies without approval; keep the diff focused.
+- Follow the file-change procedure in
+  [change-management.md](change-management.md#file-change-procedure).
+- **Stop and report** if implementation requires a significant change
+  outside the approved scope — do not silently expand scope.
+
+Exit condition: implementation complete and confined to the planned
+files (or deviations explained).
+
+### Role 3 — Tester
+
+- Add/update tests for changed behaviour; run the validation set for
+  the touched layers ([testing-strategy.md](testing-strategy.md)).
+- Record **actual results** (commands, pass/fail counts). A suite
+  that could not run is reported with the reason — never claimed as
+  passed.
+- Never weaken, delete, or skip an existing test to make a suite
+  pass.
+
+Exit condition: validation evidence recorded; acceptance criteria
+each marked verified or explicitly unverified.
+
+### Role 4 — Security Reviewer
+
+Independently re-read the completed diff (not the plan) for:
+
+- Authentication/authorization mistakes; missing `require_user` /
+  `require_admin`.
+- Input-validation gaps; SQL injection (non-parameterized SQL).
+- SSRF or unsafe external requests (anything bypassing
+  `security/ssrf.py`).
+- Secret exposure in code, tests, docs, logs, or diffs.
+- Sensitive data in logs; insecure defaults; CORS changes.
+- Data-integrity problems (transactions, migrations).
+
+Exit condition: findings fixed, or listed as remaining issues.
+Security-sensitive changes need human approval **before**
+implementation (see `AGENTS.md` approval gates), not just review
+after.
+
+### Role 5 — Documentation Maintainer
+
+Update docs when the change affects architecture, API endpoints,
+database schema, configuration, security controls, feature
+behaviour, development commands, or operational procedures — and
+only those docs. Do not edit unrelated documents "while you're
+there".
+
+Exit condition: docs match the new behaviour, or the report states
+why no doc change was needed.
+
+### Role 6 — Release Reviewer
+
+- Review the **actual Git diff**: unintended files, accidental
+  deletions, generated artifacts, secrets, debug leftovers.
+- Confirm test evidence and acceptance criteria; summarize remaining
+  risks.
+- Produce the completion report (format in `AGENTS.md`).
+- Acknowledge explicitly: **this self-review is not an independent
+  human review.** The human approves and merges; the agent never
+  merges or releases on its own authority.
+
+## Task template (acceptance criteria)
+
+Use for every non-trivial task. A task is not complete because code
+exists — every criterion is addressed, or reported unverifiable.
+
+```markdown
+# Task
+
+## Objective
+What problem are we solving?
+
+## Existing behavior
+How does the current implementation work?
+
+## Expected behavior
+What should happen after the change?
+
+## Scope
+Which modules and files are expected to change?
+
+## Out of scope
+What must remain untouched?
+
+## Acceptance criteria
+- [ ] Required functionality works.
+- [ ] Existing functionality remains intact.
+- [ ] Input validation is implemented.
+- [ ] Error handling is correct.
+- [ ] Authorization is enforced where required.
+- [ ] Tests cover the new behavior.
+- [ ] Regression tests pass.
+- [ ] Documentation is updated.
+
+## Risk assessment
+LOW / MEDIUM / HIGH
+
+## Validation commands
+Exact commands to execute.
+
+## Human approval
+Required / Not required
+```
+
+## Engineering checklist
+
+### Before implementation
+
+- [ ] Read AGENTS.md.
+- [ ] Read relevant documentation.
+- [ ] Inspect actual source code.
+- [ ] Identify affected modules.
+- [ ] Identify dependencies.
+- [ ] Identify risks.
+- [ ] Define acceptance criteria.
+- [ ] Obtain required approval.
+
+### During implementation
+
+- [ ] Follow existing conventions.
+- [ ] Avoid duplicate functionality.
+- [ ] Keep changes within scope.
+- [ ] Preserve backward compatibility.
+- [ ] Handle errors properly.
+- [ ] Validate external input.
+- [ ] Protect sensitive data.
+
+### After implementation
+
+- [ ] Review Git diff.
+- [ ] Add or update tests.
+- [ ] Run relevant backend tests.
+- [ ] Run relevant frontend tests.
+- [ ] Run lint.
+- [ ] Run type checks.
+- [ ] Run production build.
+- [ ] Review API contracts.
+- [ ] Review security implications.
+- [ ] Update documentation.
+- [ ] Report remaining limitations.
+
+Use the repository's actual validation commands
+([testing-strategy.md](testing-strategy.md#validation-set-before-reporting-done)),
+not invented ones.
 
 ## Dividing large tasks
 
-- Split by **independence**: investigation of separate subsystems
-  can parallelize; changes to shared files cannot.
-- Prefer one small, complete, reviewed change over a large
-  speculative one. The repository's own history is the model: audit
-  fixes (SSRF pinning, admin gating, migration atomicity) landed as
-  isolated, tested corrections.
-
-## Multiple agents
-
-- Assign **file ownership** per agent before anyone edits; publish
-  the ownership list in the task description. Two agents editing the
-  same file concurrently *will* clobber each other (observed in this
-  repo's history with parallel same-file edits).
-- One **integration owner** reviews all work, checks for overlapping
-  modifications and scope creep, runs the full validation suite, and
-  is the only role that merges.
-- Agents review each other's diffs against the actual code, not
-  against summaries. A claim in a report ("tests pass", "route
-  exists") must be re-verified by the reviewer when it is cheap to
-  check.
+- Split by independence and risk, not by agent: one sequential agent
+  does one coherent slice at a time (prefer one small, complete,
+  reviewed change over a large speculative one — the repo's audit
+  fixes landed exactly that way).
+- If the file list grows beyond the approved scope mid-work, stop
+  and say so before continuing.
 
 ## Failed tests
 
@@ -83,17 +227,6 @@ Notes on the stages that most often go wrong:
    reviewers check test diffs for exactly that.)
 3. If a failure is genuinely pre-existing, report it separately with
    evidence; do not fix unrelated failures inside your task.
-
-## Human approval is mandatory for
-
-- Any database schema change or new migration.
-- Any API contract change (routes, response shapes) — the frontend
-  contract file (`generatedApi.ts`) must regenerate cleanly.
-- Any change to scoring weights, taxonomy, or aggregation semantics.
-- Any security-boundary change (auth, SSRF, rate limits, production
-  config guards).
-- Any dependency addition/upgrade.
-- Anything that deletes functionality or documentation.
 
 ## Completion report
 
