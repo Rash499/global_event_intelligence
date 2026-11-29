@@ -345,6 +345,13 @@ class Settings(BaseSettings):
                 raise ValueError(
                     "Wildcard CORS origins are not allowed in production"
                 )
+            if self.ssrf_allow_private_hosts:
+                # The escape hatch disables the SSRF private-range block;
+                # in production it would let article-supplied URLs reach
+                # internal services. Development-only, by design.
+                raise ValueError(
+                    "SSRF_ALLOW_PRIVATE_HOSTS cannot be enabled when ENVIRONMENT=production"
+                )
         return self
 
     @model_validator(mode="after")

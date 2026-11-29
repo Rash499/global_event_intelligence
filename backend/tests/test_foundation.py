@@ -84,6 +84,20 @@ def test_production_rejects_wildcard_cors():
         Settings(environment="production", cors_origins="*")
 
 
+def test_production_rejects_ssrf_private_hosts():
+    """SEC-03: the SSRF private-host escape hatch is development-only."""
+    with pytest.raises(Exception, match="SSRF_ALLOW_PRIVATE_HOSTS"):
+        Settings(environment="production", ssrf_allow_private_hosts=True)
+
+
+def test_development_may_enable_ssrf_private_hosts():
+    """The escape hatch remains available outside production (e.g. for
+    isolated sandbox testing) and defaults off everywhere."""
+    settings = Settings(environment="development", ssrf_allow_private_hosts=True)
+    assert settings.ssrf_allow_private_hosts is True
+    assert Settings().ssrf_allow_private_hosts is False
+
+
 def test_cors_origins_are_parsed():
     settings = Settings(cors_origins="http://a.test, http://b.test ,")
     assert settings.cors_origin_list == ["http://a.test", "http://b.test"]

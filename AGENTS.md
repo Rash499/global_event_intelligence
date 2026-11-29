@@ -82,9 +82,9 @@ Every feature below exists in the current code. Route definitions in
 | GEOINT workspace | `MapView.jsx` (`components/workspace/`) | `GET /api/map/events`, `GET /api/spatial-convergence` | `api/intelligence.py`, `components/globe/` |
 | Interactive world map (globe + flat) | `components/globe/Globe.jsx`, `FlatMap.jsx` | `GET /api/map/events` | globe.gl/Three.js, `mapPoints.jsx` semantics |
 | Global event exploration | Event explorer in workspace | `GET /api/events`, `GET /api/events/latest`, `GET /api/search` | `api/events.py`, `database/queries.py` |
-| Event details and investigation | `EventInvestigation.jsx`, `components/event-details/` | `GET /api/events/{id}` (detail incl. sources, timeline, relationships, entities) | `api/events.py`, `intelligence/assessment.py` |
-| Event timeline | investigation view | `GET /api/events/{id}/timeline` | `api/historical.py`, `events.py` |
-| Event relationships | investigation view | `GET /api/events/{id}/related` | `api/historical.py`, `intelligence/` |
+| Event details and investigation | `EventInvestigation.jsx`, `components/event-details/` | `GET /api/events/{id}` (detail incl. sources, timeline, relationships, entities); `GET /api/intelligence/events/{event_id}/sources` | `api/events.py`, `api/historical.py`, `intelligence/assessment.py` |
+| Event timeline | investigation view | `GET /api/intelligence/events/{event_id}/timeline` | `api/historical.py` (`events.py` also serves `GET /api/events/{event_id}/timeline`) |
+| Event relationships | investigation view | `GET /api/intelligence/events/{event_id}/related` | `api/historical.py`, `intelligence/` |
 | Country intelligence and indicators | `CountriesView.jsx` | `GET /api/countries/{code}`, `GET /api/countries/{code}/intelligence`, `GET /api/countries/{code}/risk`, `GET /api/countries` | `api/countries.py`, `api/intelligence.py` |
 | Entity intelligence | Entities view | `GET /api/entities`, `GET /api/entities/{id}` | `api/intelligence.py` |
 | Event classification | (pipeline) | `GET /api/taxonomy` | `intelligence/classification.py`, deterministic taxonomy |
