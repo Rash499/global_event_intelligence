@@ -25,6 +25,8 @@ build/
 out/
 coverage/
 htmlcov/
+.coverage
+coverage.xml
 .vite/
 next/
 
