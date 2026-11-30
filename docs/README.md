@@ -23,6 +23,18 @@ Status labels used across the docs: `IMPLEMENTED`,
 | [realtime-system.md](architecture/realtime-system.md) | WebSocket protocol, publication lifecycle, recovery, heat formula, historical mode (Phase 5) |
 | [ai-rag-architecture.md](architecture/ai-rag-architecture.md) | Ollama, embeddings, vector stores, hybrid retrieval, citations, failure modes |
 
+## Design
+
+| Document | Contents |
+| --- | --- |
+| [design/README.md](design/README.md) | Design folder map, build commands, provenance of mockup content |
+| [design/DESIGN-SYSTEM.md](design/DESIGN-SYSTEM.md) | Token system (colour roles, type scale, space/radius), layout invariants, component rules, contrast tables, migration plan |
+
+The design sources are generated from `docs/design/src/theme.js`; the Figma
+file (`figma.com/design/tmnFkmakdm4lkVvbLguWpb`) is rebuilt from them by
+`docs/design/figma-plugin/`. Proposal status — no `frontend/src` file is
+affected until the migration plan is approved.
+
 ## Engineering
 
 | Document | Contents |

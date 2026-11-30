@@ -1,0 +1,84 @@
+# GEI Design Import — Figma plugin
+
+Rebuilds the three screens in this folder as **native, editable Figma layers** —
+named frames, real text nodes (Inter / IBM Plex Mono), editable vectors. No
+raster images anywhere.
+
+`code.js` is **self-contained**: the generated screen data is compiled into it,
+so there is nothing to paste and no build step before importing.
+
+## Why a plugin instead of the Figma API
+
+Figma's REST API has no endpoint that creates nodes. It can read a file, post
+comments, manage webhooks — but drawing into a file is only possible from a
+plugin, a widget, or a human. So this is the shortest real path from "design in
+the repo" to "editable layers in the file".
+
+## Setup — once, about one minute
+
+1. Clone/copy this repo locally (or just the `docs/design/figma-plugin/` folder).
+2. Figma **desktop** → **Plugins → Development → Import plugin from manifest…**
+3. Choose `docs/design/figma-plugin/manifest.json`.
+
+It now appears as **GEI Design Import** under *Plugins → Development*.
+
+## Run
+
+1. Open https://www.figma.com/design/tmnFkmakdm4lkVvbLguWpb
+2. **Plugins → Development → GEI Design Import**
+3. It creates three pages and builds each screen, reporting progress.
+
+You get:
+
+| Page | Frame | Layers |
+| --- | --- | --- |
+| `01-map GEOINT Workspace` | 1512 × 982 | 624 |
+| `02-overview Operations Overview` | 1512 × 982 | 373 |
+| `03-investigation Event Investigation` | 1512 × 982 | 369 |
+
+Total 1,133 editable layers — 474 text nodes, 81 vectors, the rest rectangles
+and ellipses.
+
+## Editing the design
+
+Do **not** edit `code.js` — it is generated. Change the source, then rebuild:
+
+```bash
+cd docs/design
+npm install            # once
+npm run build          # rewrites svg/, json/, preview/, figma-plugin/code.js
+npm test               # headless smoke test of the plugin
+```
+
+Then re-run the plugin in Figma. Re-running adds new pages; delete the old ones
+first if you want a clean replacement.
+
+## After import — what to do in Figma
+
+- **Publish the colour styles.** The plugin draws with literal fills so it can
+  be exact. Select a swatch and create styles from the values in
+  [`../DESIGN-SYSTEM.md`](../DESIGN-SYSTEM.md) §2 (`--c-canvas`, `--sev-critical`,
+  …) to get variables instead of hardcoded paints.
+- **Frames are fixed 1512×982.** Restyle freely; if you rebuild the app from
+  these, the layout invariants in DESIGN-SYSTEM.md §4 are what matter, not the
+  exact pixel widths.
+
+## What the plugin handles for you
+
+- **Baselines.** SVG anchors text on the baseline; Figma anchors the text box at
+  the top. Every text layer is shifted by `y − fontSize × 0.78`.
+- **Anchors.** `middle` / `end` are resolved to x offsets.
+- **Opacity.** Parent group opacity is multiplied down onto each leaf.
+- **Paths.** Arcs are flattened to Béziers at build time (`flattenArcs` in
+  `src/svgkit.js`) because Figma's `vectorPaths` parser rejects `A`/`a`; every
+  emitted path is absolute `M`/`L`/`C`/`Z` with no duplicate vertices.
+- **Fonts.** All seven faces are preloaded, with an Inter Regular fallback.
+
+## Known limitations
+
+- Text widths in Figma come from the real font; the mockups used the same Inter
+  advance widths, so a few labels may sit 1–2 px off.
+- Layer names are truncated to 42 characters.
+- Vector paths use `EVENODD` winding; holes render correctly, but overlapping
+  sub-paths in one icon are merged into a single vector node rather than kept
+  separate.

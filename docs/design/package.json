@@ -1,0 +1,17 @@
+{
+  "name": "gei-design",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "description": "Design sources for the GEI Figma file: token system, screen specs, SVG/JSON/PNG build.",
+  "scripts": {
+    "build": "node build.js",
+    "build:svg": "node build.js",
+    "fonts": "./scripts/prepare-fonts.sh",
+    "tokens": "node emit-tokens.js",
+    "test": "node scripts/simulate-figma-plugin.mjs"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2"
+  }
+}

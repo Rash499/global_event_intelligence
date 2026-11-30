@@ -1,0 +1,330 @@
+/**
+ * GEI → Figma importer (template).
+ *
+ * build.js concatenates the generated screen data (`const GEI_SCREENS = …`)
+ * onto this file to produce `figma-plugin/code.js`, which is what Figma loads.
+ * That makes the plugin self-contained: import the manifest once, run it, and
+ * the three screens appear as native, editable layers.
+ *
+ * Nothing here is rasterised: frames are frames, text is real text, shapes are
+ * editable vectors.
+ */
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+const yieldToFigma = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+function parseColour(value) {
+  if (!value || value === "none") return null;
+  const v = String(value).trim();
+  if (v.startsWith("rgba")) {
+    const p = v.slice(5, -1).split(",").map((n) => parseFloat(n));
+    return { r: p[0] / 255, g: p[1] / 255, b: p[2] / 255, a: p[3] === undefined ? 1 : p[3] };
+  }
+  if (v.startsWith("rgb")) {
+    const p = v.slice(4, -1).split(",").map((n) => parseFloat(n) / 255);
+    return { r: p[0], g: p[1], b: p[2], a: 1 };
+  }
+  let hex = v.replace("#", "");
+  if (hex.length === 3) hex = hex.split("").map((c) => c + c).join("");
+  const int = parseInt(hex.slice(0, 6), 16);
+  const a = hex.length === 8 ? parseInt(hex.slice(6, 8), 16) / 255 : 1;
+  return { r: ((int >> 16) & 255) / 255, g: ((int >> 8) & 255) / 255, b: (int & 255) / 255, a };
+}
+
+function paint(hex, opacity) {
+  const c = parseColour(hex);
+  if (!c) return null;
+  const alpha = (c.a === undefined ? 1 : c.a) * (opacity === undefined || opacity === null ? 1 : Number(opacity));
+  if (alpha <= 0.002) return null;
+  return { type: "SOLID", color: { r: c.r, g: c.g, b: c.b }, opacity: alpha };
+}
+
+function n(value, fallback) {
+  const parsed = parseFloat(value);
+  return Number.isFinite(parsed) ? parsed : fallback === undefined ? 0 : fallback;
+}
+
+/** Approximate advance width — only used to resolve middle/end text anchors. */
+function estimateWidth(str, size, letterSpacing) {
+  let units = 0;
+  for (const ch of String(str)) {
+    if ("iljI.,:;'|!`".includes(ch)) units += 0.26;
+    else if ("ftr()[]{}/\\-".includes(ch)) units += 0.38;
+    else if ("mwMW".includes(ch)) units += 0.86;
+    else if (ch === " ") units += 0.27;
+    else if (ch >= "0" && ch <= "9") units += 0.58;
+    else if (ch >= "A" && ch <= "Z") units += 0.66;
+    else units += 0.53;
+  }
+  return units * size + Math.max(0, String(str).length - 1) * (letterSpacing || 0);
+}
+
+function fontFor(raw) {
+  const face = String(raw["font-family"] || "Inter");
+  const family = face.indexOf("IBM Plex Mono") === 0 ? "IBM Plex Mono" : "Inter";
+  const weight = Math.round(n(raw["font-weight"], 400));
+  const style = weight >= 700 ? "Bold" : weight >= 600 ? "Semi Bold" : weight >= 500 ? "Medium" : "Regular";
+  return { family, style };
+}
+
+/**
+ * Figma's vector path parser wants absolute M/L/C/Q segments and rejects
+ * arcs and repeated Z. The build already flattens arcs, so this only has to
+ * normalise point lists and drop duplicate consecutive vertices.
+ */
+function toVectorData(d) {
+  const tokens = String(d).match(/[A-Za-z]|-?\d*\.?\d+(?:e[-+]?\d+)?/gi) || [];
+  const out = [];
+  let open = false;
+  let last = null;
+  let i = 0;
+  while (i < tokens.length) {
+    const t = tokens[i];
+    if (/[A-Za-z]/.test(t)) {
+      const cmd = t.toUpperCase();
+      i += 1;
+      if (cmd === "Z") {
+        if (open) {
+          out.push("Z");
+          open = false;
+        }
+        last = null;
+        continue;
+      }
+      const arity = cmd === "C" ? 6 : cmd === "Q" ? 4 : 2;
+      if (i + arity > tokens.length) break;
+      const pts = [];
+      for (let k = 0; k < arity; k += 2) {
+        pts.push(`${parseFloat(tokens[i + k])} ${parseFloat(tokens[i + k + 1])}`);
+      }
+      const point = pts[pts.length - 1];
+      if (point !== last) {
+        out.push(`${cmd}${pts.join(" ")}`);
+        last = point;
+      }
+      i += arity;
+      open = true;
+      continue;
+    }
+    i += 1;
+  }
+  return out.join("");
+}
+
+// ---------------------------------------------------------------------------
+// Node builders
+// ---------------------------------------------------------------------------
+function loadFont(cache, family, style) {
+  const key = `${family}|${style}`;
+  if (cache[key]) return Promise.resolve(true);
+  return figma
+    .loadFontAsync({ family, style })
+    .then(() => {
+      cache[key] = true;
+      return true;
+    })
+    .catch(() =>
+      figma
+        .loadFontAsync({ family: "Inter", style: "Regular" })
+        .then(() => {
+          cache["Inter|Regular"] = true;
+          return false;
+        })
+        .catch(() => false)
+    );
+}
+
+async function buildText(raw, alpha, fontCache) {
+  const content = raw.text;
+  if (content === undefined || content === null || content === "") return null;
+  const { family, style } = fontFor(raw);
+  const loaded = await loadFont(fontCache, family, style);
+  const el = figma.createText();
+  el.name = String(content).slice(0, 42);
+  el.fontName = loaded ? { family, style } : { family: "Inter", style: "Regular" };
+  el.characters = String(content);
+  el.fontSize = n(raw["font-size"], 13);
+  const fill = paint(raw.fill);
+  el.fills = fill ? [fill] : [{ type: "SOLID", color: { r: 1, g: 1, b: 1 } }];
+  const ls = n(raw["letter-spacing"], 0);
+  if (ls) {
+    try {
+      el.letterSpacing = { unit: "PIXELS", value: ls };
+    } catch (err) {
+      /* older API */
+    }
+  }
+  el.textAutoResize = "WIDTH_AND_HEIGHT";
+
+  const width = estimateWidth(content, n(raw["font-size"], 13), ls);
+  const anchor = raw["text-anchor"] || "start";
+  const offset = anchor === "middle" ? width / 2 : anchor === "end" ? width : 0;
+  el.x = n(raw.x) - offset;
+  // SVG anchors text on the baseline; Figma anchors the text box at the top.
+  el.y = n(raw.y) - n(raw["font-size"], 13) * 0.78;
+  el.opacity = alpha;
+  return el;
+}
+
+function buildShape(raw, alpha) {
+  const tag = raw.tag;
+
+  if (tag === "rect") {
+    const w = Math.max(1, n(raw.width));
+    const h = Math.max(1, n(raw.height));
+    const rx = n(raw.rx, 0);
+    const fill = paint(raw.fill);
+    const stroke = paint(raw.stroke);
+    if (rx > 0 && Math.min(w, h) / 2 >= rx) {
+      const el = figma.createRectangle();
+      el.name = "Rect";
+      el.x = n(raw.x);
+      el.y = n(raw.y);
+      el.resize(w, h);
+      el.cornerRadius = rx;
+      el.fills = fill ? [fill] : [];
+      el.strokes = stroke ? [stroke] : [];
+      if (stroke) el.strokeWeight = n(raw["stroke-width"], 1);
+      el.opacity = alpha;
+      return el;
+    }
+    // Non-uniform radius: approximate with a frame so nothing is lost.
+    const frame = figma.createFrame();
+    frame.name = "Rect";
+    frame.x = n(raw.x);
+    frame.y = n(raw.y);
+    frame.resize(w, h);
+    frame.fills = fill ? [fill] : [];
+    frame.strokes = stroke ? [stroke] : [];
+    if (stroke) {
+      frame.strokeWeight = n(raw["stroke-width"], 1);
+      frame.strokeAlign = "INSIDE";
+    }
+    frame.cornerRadius = Math.min(rx, Math.min(w, h) / 2);
+    frame.clipsContent = false;
+    frame.opacity = alpha;
+    return frame;
+  }
+
+  if (tag === "circle" || tag === "ellipse") {
+    const rx = tag === "circle" ? n(raw.r) : n(raw.rx);
+    const ry = tag === "circle" ? n(raw.r) : n(raw.ry);
+    const el = figma.createEllipse();
+    el.name = "Ellipse";
+    el.x = n(raw.cx) - rx;
+    el.y = n(raw.cy) - ry;
+    el.resize(Math.max(1, rx * 2), Math.max(1, ry * 2));
+    const fill = paint(raw.fill);
+    const stroke = paint(raw.stroke);
+    el.fills = fill ? [fill] : [];
+    el.strokes = stroke ? [stroke] : [];
+    if (stroke) el.strokeWeight = n(raw["stroke-width"], 1);
+    el.opacity = alpha;
+    return el;
+  }
+
+  if (tag === "line") {
+    const x1 = n(raw.x1);
+    const y1 = n(raw.y1);
+    const x2 = n(raw.x2);
+    const y2 = n(raw.y2);
+    const len = Math.hypot(x2 - x1, y2 - y1);
+    const weight = Math.max(1, n(raw["stroke-width"], 1));
+    const el = figma.createRectangle();
+    el.name = "Rule";
+    el.resize(Math.max(1, len), weight);
+    const angle = Math.atan2(y2 - y1, x2 - x1);
+    el.relativeTransform = [
+      [Math.cos(angle), -Math.sin(angle), x1],
+      [Math.sin(angle), Math.cos(angle), y1],
+    ];
+    const fill = paint(raw.stroke);
+    el.fills = fill ? [fill] : [];
+    el.opacity = alpha;
+    return el;
+  }
+
+  if (tag === "path") {
+    const data = toVectorData(raw.d);
+    if (!data) return null;
+    const fill = paint(raw.fill);
+    const stroke = paint(raw.stroke);
+    if (!fill && !stroke) return null;
+    try {
+      const el = figma.createVector();
+      el.name = "Shape";
+      el.vectorPaths = [{ windingRule: "EVENODD", data }];
+      el.fills = fill ? [fill] : [];
+      el.strokes = stroke ? [stroke] : [];
+      if (stroke) el.strokeWeight = n(raw["stroke-width"], 1);
+      el.opacity = alpha;
+      return el;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  return null;
+}
+
+async function importTree(nodes, parent, inherited, fontCache, stats) {
+  for (const raw of nodes) {
+    if (!raw || typeof raw !== "object") continue;
+    const alpha = inherited * n(raw.opacity, 1);
+
+    if (raw.tag === "g") {
+      await importTree(raw.children || [], parent, alpha, fontCache, stats);
+      continue;
+    }
+
+    const el = raw.tag === "text" ? await buildText(raw, alpha, fontCache) : buildShape(raw, alpha);
+    if (!el) continue;
+    parent.appendChild(el);
+    stats.count += 1;
+    if (stats.count % 300 === 0) {
+      figma.notify(`Importing… ${stats.count} layers`, { timeout: 900 });
+      await yieldToFigma();
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Entry
+// ---------------------------------------------------------------------------
+async function main() {
+  const fontCache = {};
+  const stats = { count: 0 };
+  const firstPageName = GEI_SCREENS[0].id;
+
+  for (const screen of GEI_SCREENS) {
+    const page = figma.createPage();
+    page.name = `${screen.id} ${screen.name}`;
+    await page.loadAsync();
+    figma.currentPage = page;
+
+    const frame = figma.createFrame();
+    frame.name = `${screen.id} · ${screen.name}`;
+    frame.resize(screen.width, screen.height);
+    frame.x = 0;
+    frame.y = 0;
+    frame.clipsContent = true;
+    const bg = paint("#050B14");
+    frame.fills = bg ? [bg] : [];
+    page.appendChild(frame);
+
+    await importTree(screen.nodes, frame, 1, fontCache, stats);
+    figma.notify(`${screen.name}: ${screen.nodes.length} top-level layers`, { timeout: 1200 });
+    await yieldToFigma();
+  }
+
+  figma.currentPage = figma.root.children.find((p) => p.name.indexOf(firstPageName) === 0) || figma.currentPage;
+  figma.notify(`Done — ${stats.count} editable layers across ${GEI_SCREENS.length} pages.`, { timeout: 6000 });
+  figma.closePlugin();
+}
+
+main().catch((err) => {
+  figma.notify(`Import failed: ${err && err.message ? err.message : err}`, { error: true, timeout: 9000 });
+  figma.closePlugin();
+});
