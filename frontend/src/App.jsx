@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import AlertToast from "./components/AlertToast";
+import LiveEventToasts from "./components/shell/LiveEventToasts.jsx";
 import AuthLanding from "./components/auth/AuthLanding";
 import { useAuth } from "./components/auth/AuthContext";
 import { InteractionProvider } from "./components/interactions/InteractionProvider";
@@ -409,6 +410,7 @@ function IntelligenceWorkspace({ user, onLogout }) {
         </div>
       )}
       <AlertToast message={eventAlert} onDismiss={() => setEventAlert("")} />
+      <LiveEventToasts onOpenEvent={openEvent} />
       <CommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
