@@ -145,6 +145,10 @@ async def lifespan(app: FastAPI):
     app_state["retention_task"] = asyncio.create_task(_purge_expired_events_periodically())
     app_state["rag_index_task"] = asyncio.create_task(_index_rag_on_startup())
 
+    from .api.realtime import _heartbeat_loop
+
+    app_state["realtime_heartbeat_task"] = asyncio.create_task(_heartbeat_loop())
+
     if settings.scheduler_enabled:
         from .scheduler.runner import scheduler_loop
 
@@ -155,7 +159,7 @@ async def lifespan(app: FastAPI):
         yield
     finally:
         app_state["ready"] = False
-        for key in ("scheduler_task", "retention_task", "rag_index_task"):
+        for key in ("scheduler_task", "retention_task", "rag_index_task", "realtime_heartbeat_task"):
             task = app_state.get(key)
             if task:
                 task.cancel()

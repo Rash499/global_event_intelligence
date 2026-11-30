@@ -1422,6 +1422,8 @@ def map_events(
     major_only: bool = Query(False),
     limit: int = Query(500, ge=1, le=2000),
     precision: str = Query("all", pattern="^(all|coordinates|country)$"),
+    start: str | None = Query(None, description="Historical window start (ISO 8601); with `end`, overrides `days`."),
+    end: str | None = Query(None, description="Historical window end (ISO 8601); with `start`, overrides `days`."),
     user=Depends(get_optional_user),
 ):
     """Events for the map, with their location precision made explicit.
@@ -1434,11 +1436,35 @@ def map_events(
     locations) plus region shading and lists. Events without any
     location are excluded from placement and counted in ``coverage``.
     """
-    since = _iso(datetime.now(timezone.utc) - timedelta(days=days))
+    # Historical mode (Phase 5 §8): an explicit start/end window
+    # overrides the rolling `days` window so the globe can show the
+    # world as it was at a chosen moment. Both must be supplied
+    # together and parse as ISO timestamps; anything else is a 422.
+    if (start is None) != (end is None):
+        raise HTTPException(status_code=422, detail="start and end must be supplied together")
+    historical = start is not None
+    if historical:
+        try:
+            start_dt = datetime.fromisoformat(start.replace("Z", "+00:00"))
+            end_dt = datetime.fromisoformat(end.replace("Z", "+00:00"))
+        except (ValueError, AttributeError):
+            raise HTTPException(status_code=422, detail="start/end must be ISO 8601 timestamps")
+        if end_dt < start_dt:
+            raise HTTPException(status_code=422, detail="end precedes start")
+        since = _iso(start_dt)
+        until = _iso(end_dt)
+    else:
+        since = _iso(datetime.now(timezone.utc) - timedelta(days=days))
+        until = None
     conditions = [
         "julianday(COALESCE(e.occurred_at, e.event_time, e.created_at)) >= julianday(?)",
     ]
     params: list = [since]
+    if historical:
+        conditions.append(
+            "julianday(COALESCE(e.occurred_at, e.event_time, e.created_at)) <= julianday(?)"
+        )
+        params.append(until)
     if category:
         conditions.append("e.category = ?")
         params.append(category)
@@ -1561,6 +1587,11 @@ def map_events(
             "julianday(COALESCE(e.occurred_at, e.event_time, e.created_at)) >= julianday(?)",
         ]
         fresh_params: list = [since]
+        if historical:
+            fresh_conditions.append(
+                "julianday(COALESCE(e.occurred_at, e.event_time, e.created_at)) <= julianday(?)"
+            )
+            fresh_params.append(until)
         if country_code:
             fresh_conditions.append("e.country_code = ?")
             fresh_params.append(country_code.upper())
@@ -1609,6 +1640,7 @@ def map_events(
     return {
         "generated_at": _iso(datetime.now(timezone.utc)),
         "window_days": days,
+        "historical_window": {"start": since, "end": until} if historical else None,
         "major_only": major_only,
         "major_definition": MAJOR_DEFINITION if major_only else None,
         "precision_mode": precision,

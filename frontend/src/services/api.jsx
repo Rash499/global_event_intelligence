@@ -159,21 +159,46 @@ export const deleteEventComment = async (eventId, commentId) => {
   return response.data;
 };
 
+
+
 // ---------------------------------------------------------------------------
-// Phase 3 - Global Intelligence Assistant (RAG)
+// ---------------------------------------------------------------------------
+// Phase 5 - Real-time delivery (WebSocket + recovery/read models)
 // ---------------------------------------------------------------------------
 
-export const askAssistant = async (payload) => {
-  // Grounded answers can take a while (local Ollama inference), so this call
-  // gets a much larger timeout than the default 30s.
-  const response = await api.post("/ai/query", payload, {
-    timeout: 180000,
+/** Absolute ws(s) URL for the single shared realtime socket. */
+export const realtimeSocketUrl = () => {
+  if (API_BASE_URL) {
+    return `${API_BASE_URL.replace(/^http/, "ws")}/api/realtime/ws`;
+  }
+  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+  return `${protocol}//${window.location.host}/api/realtime/ws`;
+};
+
+export const getRealtimeHealth = async () => {
+  const response = await api.get("/realtime/health");
+  return response.data;
+};
+
+export const getRealtimeUpdates = async (sinceSeq = 0, limit = 200) => {
+  const response = await api.get("/realtime/updates", {
+    params: { since_seq: sinceSeq, limit },
   });
   return response.data;
 };
 
-export const getAssistantStatus = async () => {
-  const response = await api.get("/ai/status", { timeout: 15000 });
+export const getRealtimeStatistics = async () => {
+  const response = await api.get("/realtime/statistics");
+  return response.data;
+};
+
+export const getRealtimeHeatmap = async (params = {}) => {
+  const response = await api.get("/realtime/heatmap", { params });
+  return response.data;
+};
+
+export const getRealtimeNotifications = async (params = {}) => {
+  const response = await api.get("/realtime/notifications", { params });
   return response.data;
 };
 
@@ -211,17 +236,7 @@ export const compareEvaluationRuns = async (baseline, candidate) => {
 export const evaluationExportUrl = (runId, format = "csv") =>
   `/api/evaluation/runs/${runId}/export?format=${format}`;
 
-export const getAssistantSuggestions = async () => {
-  const response = await api.get("/ai/suggestions", { timeout: 15000 });
-  return response.data;
-};
 
-export const runAssistantIndexing = async (options = {}) => {
-  const response = await api.post("/ai/index", options, {
-    timeout: 300000,
-  });
-  return response.data;
-};
 
 
 

@@ -1,18 +1,15 @@
 /* Generated from FastAPI OpenAPI. Do not edit manually; run npm run types:api. */
 export interface components {
   schemas: {
-    "AiQueryRequest": { "question": string; "conversation"?: Array<components["schemas"]["ConversationTurn"]>; "top_k"?: number | null; "filters"?: components["schemas"]["QueryOverrides"] | null };
     "AlertRuleRequest": { "name": string; "enabled"?: boolean; "country_code"?: string | null; "category"?: string | null; "subcategory"?: string | null; "min_severity"?: number | null; "min_confidence"?: number | null; "min_magnitude"?: number | null; "event_state"?: string | null; "entity"?: string | null; "keywords"?: string | null };
     "CommentRequest": { "body": string };
     "CompareRequest": { "period_a": components["schemas"]["Period"]; "period_b": components["schemas"]["Period"]; "scope"?: Record<string, unknown> };
-    "ConversationTurn": { "role": "user" | "assistant"; "content": string };
     "EvaluationRunRequest": { "dataset"?: string };
     "HTTPValidationError": { "detail"?: Array<components["schemas"]["ValidationError"]> };
     "IndexRequest": { "force"?: boolean; "limit"?: number | null };
     "IndexResult": { "status"?: "ok" | "disabled" | "unavailable" | "partial"; "message"?: string | null; "scanned"?: number; "indexed"?: number; "skipped"?: number; "failed"?: number; "pruned"?: number; "embedding_model"?: string | null; "vector_store"?: string | null; "errors"?: Array<string>; "elapsed_ms"?: number };
     "LoginRequest": { "email": string; "password": string };
     "Period": { "start": string; "end": string };
-    "QueryOverrides": { "country_code"?: string | null; "category"?: string | null; "min_importance"?: number | null; "days"?: number | null };
     "RegistrationRequest": { "email": string; "password": string; "display_name": string };
     "SeedRequest": { "confirm"?: boolean };
     "ValidationError": { "loc": Array<string | number>; "msg": string; "type": string };
@@ -24,9 +21,6 @@ export interface components {
 export interface ApiPaths {
   "GET /": unknown;
   "POST /api/ai/index": components["schemas"]["IndexResult"];
-  "POST /api/ai/query": unknown;
-  "GET /api/ai/status": unknown;
-  "GET /api/ai/suggestions": unknown;
   "GET /api/alert-rules": unknown;
   "POST /api/alert-rules": unknown;
   "DELETE /api/alert-rules/{rule_id}": unknown;
@@ -82,6 +76,11 @@ export interface ApiPaths {
   "GET /api/map/events": unknown;
   "GET /api/providers": unknown;
   "GET /api/providers/history": unknown;
+  "GET /api/realtime/health": unknown;
+  "GET /api/realtime/heatmap": unknown;
+  "GET /api/realtime/notifications": unknown;
+  "GET /api/realtime/statistics": unknown;
+  "GET /api/realtime/updates": unknown;
   "GET /api/reports": unknown;
   "POST /api/reports": unknown;
   "GET /api/reports/{report_id}/export": unknown;

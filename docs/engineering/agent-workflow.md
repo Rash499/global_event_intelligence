@@ -86,6 +86,11 @@ files (or deviations explained).
   baseline ([../architecture/intelligence-evaluation.md](../architecture/intelligence-evaluation.md));
   the CI test `test_dev_evaluation_does_not_regress_beyond_baseline`
   enforces this, and the completion report includes the comparison.
+- Real-time changes additionally require delivery evidence: backend
+  WebSocket tests (connect, multi-client broadcast, recovery,
+  duplicates) and frontend client tests must pass, and the report
+  must state the broadcast scope honestly (single-process; see
+  [../architecture/realtime-system.md](../architecture/realtime-system.md)).
 - Record **actual results** (commands, pass/fail counts). A suite
   that could not run is reported with the reason — never claimed as
   passed.

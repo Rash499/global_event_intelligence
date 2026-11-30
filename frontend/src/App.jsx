@@ -30,7 +30,6 @@ const GlobalEventDashboard = lazy(() => import("./components/GlobalEventDashboar
 const HistoricalIntelligenceDashboard = lazy(() => import("./components/HistoricalIntelligenceDashboard"));
 const WeatherDashboard = lazy(() => import("./components/weather/WeatherDashboard"));
 const CountryMiniMap = lazy(() => import("./components/weather/CountryMiniMap"));
-const GlobalIntelligenceAssistant = lazy(() => import("./components/assistant/GlobalIntelligenceAssistant"));
 
 function getCountryCode(feature) {
   const candidates = [feature.properties?.ISO_A2, feature.properties?.ISO_A2_E];
@@ -239,6 +238,7 @@ function IntelligenceWorkspace({ user, onLogout }) {
         collecting={collecting}
         providerHealth={providerHealth}
         alertCount={alertCount}
+        onOpenEvent={openEvent}
         user={user}
         onLogout={onLogout}
         mobileNavOpen={mobileNavOpen}
@@ -369,12 +369,6 @@ function IntelligenceWorkspace({ user, onLogout }) {
         return (
           <main className="app app-page">
             <HistoricalIntelligenceDashboard onBack={() => dispatch({ type: "overview" })} />
-          </main>
-        );
-      case "assistant":
-        return (
-          <main className="app app-page">
-            <GlobalIntelligenceAssistant onBack={() => dispatch({ type: "overview" })} />
           </main>
         );
       case "dashboard":

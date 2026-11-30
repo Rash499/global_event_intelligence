@@ -407,8 +407,17 @@ def _event_payload(article: dict, classification: dict) -> dict:
     }
 
 
-def _recompute_event_statistics(conn, event_id: int) -> dict:
-    """Recompute everything derived from the event's articles."""
+def _recompute_event_statistics(conn, event_id: int, before_views: dict | None = None) -> dict:
+    """Recompute everything derived from the event's articles.
+
+    When ``before_views`` is given, the pre-recompute row is captured
+    into it (first writer wins) so the real-time publisher can later
+    classify the change (importance/status/location) honestly.
+    """
+    if before_views is not None and event_id not in before_views:
+        row = conn.execute("SELECT * FROM events WHERE id = ?", (event_id,)).fetchone()
+        if row is not None:
+            before_views[event_id] = dict(row)
     articles = [
         dict(row)
         for row in conn.execute(
@@ -823,6 +832,11 @@ async def ingest(providers: list[str] | None = None, trigger: str = "manual") ->
         # cycle most articles merge into events that were already
         # recomputed moments earlier in the same transaction.
         touched_event_ids: dict[int, None] = {}
+        # Real-time publication bookkeeping (Phase 5): one coalesced
+        # change per touched event per cycle, classified against the
+        # pre-recompute snapshot, published only after commit.
+        change_kinds: dict[int, str] = {}
+        before_views: dict[int, dict] = {}
 
         for article in article_records:
             article_id, verdict = store_article(conn, article, existing_articles, article_index)
@@ -863,9 +877,12 @@ async def ingest(providers: list[str] | None = None, trigger: str = "manual") ->
                 event_id = best_event["id"]
                 _merge_article(conn, event_id, article_id)
                 counters["events_updated"] += 1
+                if change_kinds.get(event_id) != "created":
+                    change_kinds[event_id] = "cluster_expanded"
             else:
                 event_id = _create_event_from_article(conn, article, payload)
                 _merge_article(conn, event_id, article_id)
+                change_kinds[event_id] = "created"
                 existing_events.append(
                     {
                         "id": event_id,
@@ -912,15 +929,24 @@ async def ingest(providers: list[str] | None = None, trigger: str = "manual") ->
             if created:
                 counters["structured_events_created"] += 1
                 counters["events_created"] += 1
+                change_kinds[event_id] = "created"
             else:
                 counters["structured_events_updated"] += 1
                 counters["events_updated"] += 1
+                change_kinds.setdefault(event_id, "updated")
             touched_event_ids[event_id] = None
 
         # One statistics recompute per touched event, after every article
         # and observation is stored (see touched_event_ids above).
         for touched_id in touched_event_ids:
-            _recompute_event_statistics(conn, touched_id)
+            _recompute_event_statistics(conn, touched_id, before_views)
+
+        # Assign global real-time sequences inside this transaction,
+        # after processing and persistence, so every published
+        # sequence refers to a committed row (Phase 5 §2).
+        from ..realtime.publisher import assign_sequences
+
+        sequences = assign_sequences(conn, list(touched_event_ids))
 
         # Attach per-provider event counters before the runs are persisted.
         for result in results:
@@ -931,6 +957,31 @@ async def ingest(providers: list[str] | None = None, trigger: str = "manual") ->
             else:
                 result.events_created = max(0, counters["events_created"] - counters["structured_events_created"])
                 result.events_updated = counters["events_updated"]
+
+    # Real-time publication happens strictly after the write
+    # transaction commits: clients only ever hear about processed,
+    # persisted events, never raw articles (Phase 5 §2). Publication
+    # failures are recorded by the publisher and never raised here.
+    try:
+        from ..database.db import get_connection as _get_connection
+        from ..database.queries import select_event as _select_event
+        from ..realtime.publisher import publish_event_change
+
+        ordered_ids = sorted(touched_event_ids, key=lambda i: sequences.get(i, 0))
+        read_conn = _get_connection()
+        try:
+            for touched_id in ordered_ids:
+                view = _select_event(read_conn, touched_id)
+                if view is not None:
+                    await publish_event_change(
+                        change_kinds.get(touched_id, "updated"),
+                        before_views.get(touched_id),
+                        view,
+                    )
+        finally:
+            read_conn.close()
+    except Exception:  # noqa: BLE001 - publication must never break ingestion
+        logger.exception("[REALTIME] publication pass failed")
 
     # Alert evaluation + RAG indexing happen after the write transaction.
     alerts_created = 0

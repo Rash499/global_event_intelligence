@@ -43,7 +43,7 @@ Frontend routing is reducer-based through `frontend/src/navigation/workspaceNav.
 - pytest 8.4 and Ruff 0.14.
 
 ### AI and RAG
-- Optional local Ollama chat and embedding models.
+- Optional local Ollama models for internal processing (classification assist, embeddings). There is NO conversational assistant/chatbot: it was removed by product decision (2026-11-29) and must not be reintroduced — no chat UI, endpoints, or navigation. AI operates internally as an event-intelligence processing engine.
 - Hashing embeddings are the default (`RAG_EMBEDDING_PROVIDER=hashing`, 768 dimensions); Ollama embeddings are optional (`nomic-embed-text`).
 - Vector storage can use SQLite or local/remote Qdrant; `auto` falls back to SQLite.
 - Retrieval combines lexical and vector candidates and validates database-backed citations.
@@ -173,6 +173,16 @@ enabled, or at seed time:
 9. Record provider health/runs; schedule incremental RAG indexing.
 10. Expose results through APIs and workspace visualizations.
     Relationships and convergence are derived at read time.
+11. Publish real-time updates (Phase 5): inside the write transaction
+    each touched event receives the next global sequence
+    (`realtime_state`, migration 14); strictly **after commit**, one
+    coalesced message per event is broadcast over
+    `WS /api/realtime/ws`. Never broadcast raw or unpersisted
+    articles. Read models: `GET /api/realtime/{health,updates,
+    statistics,heatmap,notifications}`; historical map windows via
+    `GET /api/map/events?start=&end=`. The hub is single-process —
+    never claim multi-worker fan-out. Full protocol:
+    `docs/architecture/realtime-system.md`.
 
 Scoring and classification are existing deterministic/explainable models. Do not change weights or taxonomies without evidence and focused regression data.
 
@@ -352,6 +362,7 @@ changes.
 13. Handle external provider failures gracefully (retries, circuit breaker, silent-zero detection already exist — reuse them; one provider failing must never stop others).
 14. Use database transactions correctly (writes via `write_connection`; migrations are one transaction each, applied statements one-by-one — never `executescript` inside a migration; never edit an applied migration; never reset/recreate a real database).
 15. Add or update tests for changed behaviour. Use isolated temporary databases; never the real `backend/data/events.db`. Additionally: any change to classification, deduplication, clustering, geolocation, severity/importance/confidence scoring, or source-independence logic must be evaluated against the golden dataset before reporting done (`cd backend && .venv/bin/python scripts/run_evaluation.py --compare-baseline`, include the result). The dev split is the tuning/CI set; the held-out split (`--dataset holdout`) is measurement-only — never tune rules, prompts, or thresholds against it, and never edit ground-truth labels or `backend/evaluation/baselines/dev-baseline.json` to make a regression disappear (baseline updates need human approval; see `docs/architecture/intelligence-evaluation.md`).
+16. Real-time changes (Phase 5): publish only processed, persisted events (sequence assigned in the write transaction, broadcast after commit); keep the versioned envelope (`schema_version`) and add new message types on both backend (`app/realtime/publisher.py`) and frontend (`src/realtime/client.js`) together with tests; never put raw DB rows, internal fields, or secrets on the socket; coordinates only for point-grade locations (country/unresolved send none); the frontend must keep exactly one shared socket (`src/realtime/useRealtimeFeed.js`) — no per-component connections; never reintroduce a chatbot/conversational assistant in any form (see the AI and RAG section).
 16. Run relevant validation before reporting completion, and report the actual numbers.
 17. Report untested or unverified behavior explicitly. "Could not run X because Y" is required information, not an admission to hide.
 18. Update documentation when behaviour, routes, configuration or workflows change.

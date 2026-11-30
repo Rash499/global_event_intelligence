@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { getEventsPage, getSavedSearches, createSavedSearch, deleteSavedSearch, getTaxonomy } from "../../services/api.jsx";
+import { useRealtimeFeed } from "../../realtime/useRealtimeFeed";
 import { formatCount, formatNumber } from "../../services/format.jsx";
 import { Badge, DataTable, Empty, ErrorState, Loading, Panel, Toolbar } from "./primitives.jsx";
 import EventRow from "./EventRow.jsx";
@@ -107,6 +108,60 @@ export default function EventsView({ initialFilters, onSelectEvent, onNavigate }
 
   const update = (key, value) => setFilters((current) => ({ ...current, [key]: value }));
 
+  // Phase 5 live feed: updates to events already on screen apply in
+  // place (scroll and filters untouched); brand-new events collect
+  // behind an explicit "show" pill instead of yanking the list.
+  const feed = useRealtimeFeed();
+
+  useEffect(() => {
+    if (!feed.liveEvents.length && !feed.withdrawnIds.length) return;
+    setItems((current) => {
+      if (!current.length) return current;
+      const liveById = new Map(feed.liveEvents.map((event) => [event.id, event]));
+      const withdrawn = new Set(feed.withdrawnIds);
+      let changed = false;
+      const next = current
+        .filter((row) => !withdrawn.has(row.id))
+        .map((row) => {
+          const live = liveById.get(row.id);
+          if (live && live.realtime_seq !== row.realtime_seq) {
+            changed = true;
+            return { ...row, ...live };
+          }
+          return row;
+        });
+      return changed || next.length !== current.length ? next : current;
+    });
+  }, [feed.liveEvents, feed.withdrawnIds]);
+
+  const matchesLiveFilters = useCallback(
+    (event) => {
+      if (filters.category && event.category !== filters.category) return false;
+      if (filters.country_code && event.country_code !== filters.country_code) return false;
+      if (filters.event_state && event.event_state !== filters.event_state) return false;
+      if (filters.min_severity !== "" && (event.severity ?? -1) < Number(filters.min_severity)) return false;
+      if (filters.min_confidence !== "" && (event.confidence ?? -1) < Number(filters.min_confidence)) return false;
+      if (filters.search) {
+        const haystack = `${event.title || ""} ${event.summary || ""}`.toLowerCase();
+        if (!haystack.includes(String(filters.search).toLowerCase())) return false;
+      }
+      return true;
+    },
+    [filters]
+  );
+
+  const newLive = useMemo(() => {
+    const known = new Set(items.map((row) => row.id));
+    return feed.liveEvents.filter((event) => !known.has(event.id) && matchesLiveFilters(event));
+  }, [feed.liveEvents, items, matchesLiveFilters]);
+
+  const showNewLive = useCallback(() => {
+    setItems((current) => {
+      const known = new Set(current.map((row) => row.id));
+      return [...newLive.filter((event) => !known.has(event.id)), ...current];
+    });
+  }, [newLive]);
+
   const activeChips = Object.entries(filters).filter(
     ([key, value]) => key !== "sort" && value !== "" && value !== null && value !== undefined
   );
@@ -147,6 +202,14 @@ export default function EventsView({ initialFilters, onSelectEvent, onNavigate }
         </div>
         <div className="ws-head-meta">
           <span className="ws-muted">{formatCount(items.length, "row")} loaded</span>
+          <span className="ws-muted" role="status">
+            {feed.status === "live" ? "· Live" : `· Feed ${feed.status}`}
+          </span>
+          {newLive.length > 0 && (
+            <button type="button" className="ws-button" onClick={showNewLive}>
+              {newLive.length} new live {newLive.length === 1 ? "event" : "events"} — show
+            </button>
+          )}
         </div>
       </header>
 

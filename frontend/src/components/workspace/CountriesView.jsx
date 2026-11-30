@@ -1,6 +1,7 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { getCountriesSummary, getCountryRisk } from "../../services/api.jsx";
+import { useRealtimeFeed } from "../../realtime/useRealtimeFeed";
 import { formatCount, formatNumber, severityColour } from "../../services/format.jsx";
 import useApiResource from "../../hooks/useApiResource";
 import { MAP_LAYERS } from "../globe/mapLayers.jsx";
@@ -126,6 +127,25 @@ export default function CountriesView({ initialSelection, onSelectEvent }) {
     [selected, days],
     { enabled: Boolean(selected) }
   );
+
+  // Phase 5 country sync: when live events land, refresh the country
+  // summary (and the open country's indicators) from the backend —
+  // debounced so a burst of messages causes one reload, and never a
+  // full page reload. The aggregates stay server-computed from
+  // stored records; nothing is approximated on the client.
+  const feed = useRealtimeFeed();
+  const seenLiveVersion = useRef(feed.liveVersion);
+  const summaryReload = summary.reload;
+  const riskReload = risk.reload;
+  useEffect(() => {
+    if (feed.liveVersion === seenLiveVersion.current) return undefined;
+    const timer = setTimeout(() => {
+      seenLiveVersion.current = feed.liveVersion;
+      summaryReload();
+      if (selected) riskReload();
+    }, 750);
+    return () => clearTimeout(timer);
+  }, [feed.liveVersion, selected, summaryReload, riskReload]);
 
   const pick = useCallback((code) => setSelected(code), []);
 

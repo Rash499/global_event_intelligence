@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({
@@ -9,6 +9,7 @@ const api = vi.hoisted(() => ({
 vi.mock("../../services/api.jsx", () => api);
 
 const { default: CountriesView, resolveCountryCode } = await import("./CountriesView.jsx");
+const realtime = await import("../../realtime/useRealtimeFeed");
 
 const summaryPayload = {
   count: 2,
@@ -274,4 +275,38 @@ describe("CountriesView selection flow (blank-page regression)", () => {
     );
     expect(screen.getByText("Unknown country code")).toBeInTheDocument();
   });
+
+  it("refreshes country intelligence when a live event lands", async () => {
+    realtime.__resetRealtimeStateForTests();
+    render(<CountriesView initialSelection="JP" />);
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Japan" })).toBeInTheDocument());
+    api.getCountriesSummary.mockClear();
+    api.getCountryRisk.mockClear();
+
+    act(() => realtime.__applyRealtimeMessageForTests({
+      id: "countries-live-1",
+      type: "event_created",
+      schema_version: "1.0",
+      timestamp: "2026-11-29T00:00:00Z",
+      sequence: 1,
+      payload: {
+        event_id: 501,
+        title: "Live country sync event",
+        category: "natural_disaster",
+        country: "Japan",
+        country_code: "JP",
+        severity: 8,
+        importance: 8,
+        confidence: 0.9,
+        status: "ongoing",
+        location_precision: "exact",
+        coordinates: { lat: 35.68, lng: 139.69 },
+        event_sequence: 1,
+      },
+    }));
+
+    await waitFor(() => expect(api.getCountriesSummary).toHaveBeenCalled(), { timeout: 2500 });
+    await waitFor(() => expect(api.getCountryRisk).toHaveBeenCalledWith("JP", 30), { timeout: 2500 });
+  });
+
 });

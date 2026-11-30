@@ -278,3 +278,47 @@ test("mobile: selecting an event opens a bottom sheet, not a top panel", async (
   expect(rect.top).toBeGreaterThan(200);
   expect(rect.height).toBeLessThan(844 * 0.75);
 });
+
+test("realtime: live status, notifications, historical hold and return to live", async ({ page, request }) => {
+  // Best-effort seed only: earlier scenarios in this suite already
+  // seeded the shared e2e database, and the demo-seed route has a
+  // small write budget, so a 429 here must not fail this scenario.
+  await request.post(`${api}/api/events/seed`, { data: { confirm: true } });
+  const email = `e2e-rt-${Date.now()}@example.com`;
+  const register = await request.post(`${api}/api/auth/register`, {
+    data: { display_name: "E2E Realtime", email, password: "local-demo-password" },
+  });
+  expect(register.ok()).toBeTruthy();
+  const login = await request.post(`${api}/api/auth/login`, {
+    data: { email, password: "local-demo-password" },
+  });
+  expect(login.ok()).toBeTruthy();
+  const session = await login.json();
+
+  await page.addInitScript((token) => {
+    window.localStorage.setItem("gei.auth.access_token", token);
+  }, session.access_token);
+  await page.goto("/");
+
+  // The header carries the shared real-time status. In CI the socket
+  // connects to the local backend, so it should reach Live; anything
+  // except a stuck "Connecting" proves the indicator is wired.
+  const liveLabel = page.locator(".live-status-label");
+  await expect(liveLabel).toBeVisible();
+  await expect
+    .poll(async () => liveLabel.textContent(), { timeout: 15000 })
+    .not.toContain("Connecting");
+
+  // Notification centre opens and renders its empty or seeded state.
+  await page.getByRole("button", { name: /Notifications/ }).click();
+  await expect(page.getByRole("region", { name: "Notifications" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // Historical mode must hold live updates and label itself; Live resumes.
+  const navigation = page.getByRole("navigation", { name: "Workspace" });
+  await navigation.getByRole("button", { name: /Map/ }).click();
+  await page.getByRole("button", { name: "Historical", exact: true }).click();
+  await expect(page.getByText(/Historical view — live updates paused/)).toBeVisible();
+  await page.getByRole("button", { name: "Return to live" }).click();
+  await expect(page.getByText(/Live — the globe and feed update/)).toBeVisible();
+});

@@ -10,6 +10,7 @@ from .historical import router as historical_router
 from .ingestion import router as ingestion_router
 from .interactions import router as interactions_router
 from .intelligence import router as intelligence_router
+from .realtime import router as realtime_router
 from .statistics import router as statistics_router
 
 
@@ -26,3 +27,4 @@ router.include_router(interactions_router)
 router.include_router(ai_router)
 router.include_router(intelligence_router)
 router.include_router(evaluation_router)
+router.include_router(realtime_router)

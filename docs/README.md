@@ -20,6 +20,7 @@ Status labels used across the docs: `IMPLEMENTED`,
 | [ingestion-pipeline.md](architecture/ingestion-pipeline.md) | All 16 providers, scheduling, normalization, dedupe, retries, circuit breaker, health |
 | [intelligence-pipeline.md](architecture/intelligence-pipeline.md) | Dedup/clustering, classification, geolocation, scoring, relationships, alerts, history |
 | [intelligence-evaluation.md](architecture/intelligence-evaluation.md) | Golden datasets, evaluation engine/metrics, baselines, regression gates, dashboard (Phase 4) |
+| [realtime-system.md](architecture/realtime-system.md) | WebSocket protocol, publication lifecycle, recovery, heat formula, historical mode (Phase 5) |
 | [ai-rag-architecture.md](architecture/ai-rag-architecture.md) | Ollama, embeddings, vector stores, hybrid retrieval, citations, failure modes |
 
 ## Engineering
@@ -44,7 +45,6 @@ tooling: API type generation, git hooks, E2E demo data).
 | [event-investigation.md](features/event-investigation.md) | Event detail, timeline, related events, sources, entities |
 | [country-intelligence.md](features/country-intelligence.md) | Country pages, risk, instability score, severity distribution |
 | [alerts.md](features/alerts.md) | Alert rules, evaluation gates, preferences, delivery |
-| [ai-assistant.md](features/ai-assistant.md) | Grounded assistant, citations, availability behaviour |
 
 Deep dives that predate this structure (kept, still authoritative for
 their topics):

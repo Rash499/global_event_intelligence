@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { Icon } from "./icons.jsx";
+import LiveStatus from "./LiveStatus.jsx";
 
 /**
  * Compact top header: brand, global search, provider/live status,
@@ -17,6 +18,7 @@ export default function WorkspaceHeader({
   collecting,
   providerHealth,
   alertCount = 0,
+  onOpenEvent,
   user,
   onLogout,
   mobileNavOpen = false,
@@ -104,6 +106,8 @@ export default function WorkspaceHeader({
         <span className="sr-only">Provider health: </span>
         {healthTone === "unknown" ? "Feeds" : healthTone === "ok" ? "Feeds OK" : "Feed issues"}
       </button>
+
+      <LiveStatus onOpenEvent={onOpenEvent} />
 
       {alertCount > 0 && (
         <button
