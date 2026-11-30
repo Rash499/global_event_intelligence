@@ -96,7 +96,7 @@ Every feature below exists in the current code. Route definitions in
 | Cross-source convergence | convergence digest in workspace | `GET /api/convergence`, `GET /api/spatial-convergence` | `api/intelligence.py` |
 | Alerts and alert rules | Alerts view | `GET/POST /api/alert-rules`, `GET /api/alerts`, `POST /api/alerts/{id}/status`, `GET/PUT /api/alerts/preferences`, `GET/POST/DELETE /api/saved-searches` | `alerts/evaluator.py`; rules store `user_id = NULL` (shared) when signed out |
 | Provider monitoring | Providers view | `GET /api/providers`, `GET /api/providers/history`, `GET /api/ingestion/status` | `ingestion/registry.py` (health, circuit state, freshness) |
-| Data ingestion management | Providers view, Collect action | `POST /api/ingestion/run` (admin only) | `ingestion/service.py`, providers |
+| Data ingestion management | Providers view, Collect action | `POST /api/ingestion/run` (any signed-in user) | `ingestion/service.py`, providers |
 | Reports and exports | Reports view | `POST/GET /api/reports`, `GET /api/reports/{id}/export` | `reports/` |
 | Weather intelligence | Weather view | `POST /api/weather/global`, `GET /api/weather/health` | `weather/` (Open-Meteo) |
 | AI assistant | Assistant view | `POST /api/ai/query`, `GET /api/ai/status`, `GET /api/ai/suggestions`, `POST /api/ai/index` (admin only) | `rag/` |
@@ -150,7 +150,7 @@ at its configured interval only when `SCHEDULER_ENABLED` is true.
 
 The pipeline runs synchronously inside a collection cycle
 (`backend/app/ingestion/service.py`), triggered manually
-(`POST /api/ingestion/run`, admin), by the in-process scheduler when
+(`POST /api/ingestion/run`, any signed-in user), by the in-process scheduler when
 enabled, or at seed time:
 
 1. Fetch provider records (per-provider failure isolation, retries,
@@ -237,7 +237,7 @@ Never reset or modify the real SQLite database for tests. Use
 
 Users register and log in through `/api/auth`; passwords use scrypt and bearer-session tokens are stored only as hashes (SHA-256) in `auth_sessions`. Sessions expire after 30 days. Likes and comments require a signed-in user (`require_user`). Alert rules, saved searches, reports and alert preferences accept anonymous callers too (`get_optional_user`) and store `user_id = NULL` (shared) when signed out, the caller's id when signed in. Most read endpoints are public.
 
-Expensive `/api/ingestion/run` and `/api/ai/index` operations require an authenticated account with `users.role = 'admin'` (`require_admin` in `api/auth.py`; 401 when signed out or expired, 403 when signed in without the role). The role is database-provisioned; public registration creates a normal user only. Do not implement role authorization by email allowlist. To operate a local deployment's Collect/Index actions, promote the operator's row in `users` to `role = 'admin'`.
+`/api/ai/index` requires an authenticated account with `users.role = 'admin'` (`require_admin` in `api/auth.py`; 401 when signed out or expired, 403 when signed in without the role). `/api/ingestion/run` (Collect) requires only a signed-in account (`require_user`) — product decision: any user may collect; the single-run lock and rate limit still apply. The role is database-provisioned; public registration creates a normal user only. Do not implement role authorization by email allowlist. To operate a local deployment's Index action, promote the operator's row in `users` to `role = 'admin'`.
 
 Rate limiting is process-local (`app/security/ratelimit.py`, `API_RATE_LIMIT_PER_MINUTE` overall, stricter per-minute write buckets: `/api/ingestion/run` 6, `/api/ai/index` 6, `/api/events/seed` 2). Limiter identity is the client IP, or `session:<sha256 of token>` for a currently valid session token — raw token material is never used as a key. Responses carry baseline security headers (`X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`) and errors never leak internals.
 

@@ -74,7 +74,7 @@ flowchart LR
   default), migrations 1–12, pre-migration backups
   ([database-design.md](database-design.md)).
 - **Ingestion** is synchronous inside a collection cycle, triggered
-  manually (admin-only `POST /api/ingestion/run`), by the optional
+  manually (`POST /api/ingestion/run`, any signed-in user), by the optional
   in-process scheduler, or at seed time
   ([ingestion-pipeline.md](ingestion-pipeline.md)).
 - **Intelligence processing** is deterministic and explainable; the

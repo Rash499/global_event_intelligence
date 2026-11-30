@@ -4,7 +4,7 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException
 
 from ..ingestion.service import ingest
-from .auth import require_admin
+from .auth import require_user
 
 router = APIRouter(prefix="/api")
 logger = logging.getLogger(__name__)
@@ -15,13 +15,18 @@ _ingestion_lock = asyncio.Lock()
 @router.post("/ingestion/run")
 async def run_ingestion(
     providers: str | None = None,
-    _admin=Depends(require_admin),
+    _user=Depends(require_user),
 ):
     """Run one ingestion cycle at a time.
 
     The ingestion pipeline talks to several remote feeds and optionally Ollama.
     Preventing overlapping runs avoids concurrent SQLite writers when the UI
     refreshes or the user clicks Collect News while an automatic run is active.
+
+    Access: any signed-in user may collect (product decision — the
+    Collect button is no longer administrator-only). Anonymous callers
+    are still rejected, and abuse stays bounded by the single-run
+    lock below plus the per-route rate limit.
     """
     if _ingestion_lock.locked():
         raise HTTPException(

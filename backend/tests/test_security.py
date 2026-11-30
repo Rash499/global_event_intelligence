@@ -446,7 +446,12 @@ def test_health_is_never_rate_limited(client):
         assert client.get("/api/health").status_code == 200
 
 
-def test_ingestion_run_requires_admin(client, conn, monkeypatch):
+def test_ingestion_run_allows_any_signed_in_user(client, conn, monkeypatch):
+    """Product decision: Collect is not administrator-only.
+
+    Anonymous callers are still rejected (401); every signed-in
+    account — admin or not — may run a collection cycle.
+    """
     unauthenticated = client.post("/api/ingestion/run")
     assert unauthenticated.status_code == 401
 
@@ -464,27 +469,30 @@ def test_ingestion_run_requires_admin(client, conn, monkeypatch):
         json={"email": "regular@example.com", "password": "password123"},
     )
     regular_token = regular.json()["access_token"]
-    forbidden = client.post(
-        "/api/ingestion/run",
-        headers={"Authorization": f"Bearer {regular_token}"},
-    )
-    assert forbidden.status_code == 403
-
-    conn.execute(
-        "UPDATE users SET role = 'admin' WHERE email = ?",
-        ("regular@example.com",),
-    )
-    conn.commit()
 
     async def fake_ingest(providers=None):
         return {"providers": providers or []}
 
     monkeypatch.setattr("app.api.ingestion.ingest", fake_ingest)
+
+    # A regular (non-admin) account can collect.
     allowed = client.post(
         "/api/ingestion/run",
         headers={"Authorization": f"Bearer {regular_token}"},
     )
     assert allowed.status_code == 200
+
+    # And an admin account still can.
+    conn.execute(
+        "UPDATE users SET role = 'admin' WHERE email = ?",
+        ("regular@example.com",),
+    )
+    conn.commit()
+    admin_allowed = client.post(
+        "/api/ingestion/run",
+        headers={"Authorization": f"Bearer {regular_token}"},
+    )
+    assert admin_allowed.status_code == 200
 
 
 def test_ai_index_requires_admin(client, conn):

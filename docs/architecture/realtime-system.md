@@ -132,7 +132,13 @@ The endpoint returns the formula text with the data.
 
 In-app only (no chatbot, no external push). Sources: live messages
 and a history seed from `/api/realtime/notifications`, both filtered
-to importance ≥ 7 and deduplicated per event. Kinds: `critical_alert`
+to importance ≥ 7 and deduplicated per event. Separately, a short
+toast alerts whenever a genuinely new event is published live
+(`LiveEventToasts`): it names the event, opens it on click, and
+auto-dismisses; replayed missed events after a reconnect never
+toast. Collection (`POST /api/ingestion/run`, the Collect button)
+is available to any signed-in user — not administrator-only — with
+the single-run lock and rate limit unchanged. Kinds: `critical_alert`
 (≥ 9), `new_event`, `update`, `verification_update`. Read/dismiss
 state is stored locally (`localStorage`) because the platform has no
 per-user notification accounts; dismissals persist across sessions

@@ -34,7 +34,7 @@ router is included separately in `main.py`.
 | `api/intelligence.py` | `/api` | dashboard, map events, search, countries/risk, convergence, spatial-convergence, anomalies, entities, alerts, alert rules, saved searches, reports, providers, taxonomy, system status, intelligence gaps |
 | `api/historical.py` | `/api/intelligence` | history, trends, category/country history, compare, event timeline/related/sources |
 | `api/statistics.py` | `/api` | global + overview statistics |
-| `api/ingestion.py` | `/api` | `POST /ingestion/run` (admin), `GET /ingestion/status` |
+| `api/ingestion.py` | `/api` | `POST /ingestion/run` (any signed-in user), `GET /ingestion/status` |
 | `api/interactions.py` | `/api` | interaction summary, event likes/comments (auth required) |
 | `api/ai.py` | `/api/ai` | internal evidence indexing only: `POST /index` (admin). Chat endpoints removed 2026-11-29 (product decision — no conversational assistant) |
 | `api/health.py` | `/api` | `GET /health` |
@@ -46,9 +46,10 @@ Conventions:
   Personal endpoints use `get_optional_user` (anonymous allowed,
   `user_id = NULL` shared rows when signed out) or `require_user`
   (401 when signed out — likes and comments).
-- Expensive mutations (`/api/ingestion/run`, `/api/ai/index`) require
-  `require_admin` (`users.role = 'admin'`, database-provisioned):
-  401 signed out/expired, 403 signed-in non-admin.
+- `/api/ai/index` requires `require_admin` (`users.role = 'admin'`,
+  database-provisioned): 401 signed out/expired, 403 signed-in
+  non-admin. `/api/ingestion/run` (Collect) requires only a signed-in
+  user (`require_user`) — product decision; anonymous callers get 401.
 - Input is validated with Pydantic models/Query constraints at the
   boundary; SQL is parameterized throughout (`database/queries.py`).
 
@@ -108,7 +109,7 @@ sequenceDiagram
 
 | Task | Trigger | Module |
 | --- | --- | --- |
-| Provider collection cycles | scheduler (opt-in) or admin `POST /api/ingestion/run` | `scheduler/runner.py`, `ingestion/service.py` |
+| Provider collection cycles | scheduler (opt-in) or signed-in `POST /api/ingestion/run` | `scheduler/runner.py`, `ingestion/service.py` |
 | Alert evaluation | end of each ingestion cycle | `alerts/evaluator.py` |
 | Digest snapshot refresh | scheduler + invalidation on ingest | `intelligence/digest_cache.py` |
 | Retention purge | periodic lifespan task | `database/db.py: purge_expired_events` |

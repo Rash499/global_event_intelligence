@@ -31,6 +31,7 @@ let state = {
   liveEvents: [], // event rows, newest first
   withdrawnIds: [], // event ids withdrawn live (views filter these out)
   liveVersion: 0, // increments on every accepted live change
+  lastArrival: null, // newest event_created seen live (drives alert toasts)
   notifications: [],
   unreadCount: 0,
   lastSeq: 0,
@@ -86,10 +87,17 @@ function notificationFromEvent(event, messageType) {
   };
 }
 
-function applyMessage(message) {
+function applyMessage(message, { recovered = false } = {}) {
   if (!EVENT_MESSAGE_TYPES.has(message.type)) return;
   const event = payloadToEvent(message.payload);
   if (!event) return;
+
+  // Alert toasts fire only for genuinely new events arriving live —
+  // never for updates, and never for missed events replayed during
+  // reconnection recovery (those are history, not news).
+  if (message.type === "event_created" && !recovered) {
+    state.lastArrival = { event, key: `${event.id}:${event.realtime_seq ?? ""}` };
+  }
 
   if (message.type === "event_withdrawn") {
     state.liveEvents = state.liveEvents.filter((row) => row.id !== event.id);
@@ -209,8 +217,8 @@ export function __setRealtimeClientForTests(testClient) {
 }
 
 /** Test seam: feed one protocol message through the shared state. */
-export function __applyRealtimeMessageForTests(message) {
-  applyMessage(message);
+export function __applyRealtimeMessageForTests(message, options) {
+  applyMessage(message, options);
 }
 
 export function __resetRealtimeStateForTests() {
@@ -219,6 +227,7 @@ export function __resetRealtimeStateForTests() {
     liveEvents: [],
     withdrawnIds: [],
     liveVersion: 0,
+    lastArrival: null,
     notifications: [],
     unreadCount: 0,
     lastSeq: 0,
