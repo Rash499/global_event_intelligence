@@ -243,3 +243,167 @@
 @media (prefers-reduced-motion: reduce) {
   .ws-rail, .ws-rail-link { transition: none; }
 }
+
+/* ==================================================================== */
+/* Shell identity pass                                                  */
+/*                                                                      */
+/* The shell is on every screen, so this is where a redesign has to be   */
+/* felt first. Changes: a deeper canvas with the content column raised   */
+/* off it, a rail that reads as its own system rather than a bordered    */
+/* strip, and an active state that is a filled block rather than a       */
+/* 3px sliver on the edge.                                              */
+/* ==================================================================== */
+
+/* --- canvas and the content column sitting on it --------------------- */
+.app-root {
+  background: var(--c-canvas);
+}
+
+.app-main {
+  background: var(--c-canvas);
+}
+
+/* Workspace pages get a real gutter and a max measure instead of running
+ * edge to edge. 32px is enough to separate the content from the rail
+ * without wasting the width an analyst needs for tables. */
+.app-main .app {
+  width: 100%;
+  max-width: 1680px;
+  margin: 0 auto;
+  padding: 24px 32px 40px;
+}
+
+.app-root.is-map .app-page {
+  padding: 0;
+  max-width: none;
+}
+
+/* --- header: flatter, taller, and clearly part of the chrome --------- */
+.ws-header {
+  flex-basis: 56px;
+  gap: 12px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--c-line);
+  background: var(--c-panel);
+  backdrop-filter: none;
+}
+
+.ws-header-brand strong {
+  color: var(--c-text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.ws-header-brand small {
+  color: var(--c-text-tertiary);
+  font-size: 8.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* --- rail: the operational spine ------------------------------------- */
+.ws-rail {
+  flex: 0 0 64px;
+  width: 64px;
+  gap: 0;
+  padding: 14px 10px 12px;
+  border-right: 1px solid var(--c-line);
+  background: #04090F;
+}
+
+.ws-rail.is-expanded {
+  flex-basis: 224px;
+  width: 224px;
+}
+
+.ws-rail-groups {
+  gap: 20px;
+}
+
+.ws-rail-group {
+  gap: 3px;
+}
+
+.ws-rail-group-label {
+  padding: 6px 10px 4px;
+  color: #55677A;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 1.3px;
+}
+
+.ws-rail-link {
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  color: #8296A8;
+  font-size: 12.5px;
+  font-weight: 500;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.ws-rail-link:hover {
+  color: var(--c-text-primary);
+  background: var(--c-raised);
+}
+
+/* Active state: a filled block with the accent rail inside it. Much more
+ * legible than a 3px sliver when the rail is collapsed to icons. */
+.ws-rail-link.is-active {
+  color: var(--c-text-primary);
+  background: var(--c-accent-soft);
+  box-shadow: inset 0 0 0 1px rgba(66, 201, 255, 0.22);
+}
+
+.ws-rail-link.is-active svg {
+  color: var(--c-accent);
+}
+
+.ws-rail-link.is-active::before {
+  left: -10px;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  border-radius: 0 2px 2px 0;
+  background: var(--c-accent);
+  box-shadow: none;
+}
+
+.ws-rail-link.is-primary:not(.is-active) {
+  color: #9FC6DD;
+  background: transparent;
+}
+
+.ws-rail-count {
+  border-radius: 5px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+}
+
+/* Collapsed rail: centre the icons, keep the group rules as separators. */
+.ws-rail:not(.is-expanded) .ws-rail-link {
+  justify-content: center;
+  padding: 9px 0;
+}
+
+.ws-rail:not(.is-expanded) .ws-rail-group-label::after {
+  margin: 0 8px;
+  background: var(--c-line);
+}
+
+.ws-rail-toggle {
+  margin-top: 8px;
+  border-radius: 8px;
+}
+
+@media (max-width: 780px) {
+  .app-main .app {
+    padding: 16px 16px 32px;
+  }
+}

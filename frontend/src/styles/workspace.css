@@ -1532,3 +1532,129 @@
     padding: 10px 13px 13px;
   }
 }
+
+/* ==================================================================== */
+/* GEOINT workspace layout pass                                         */
+/*                                                                      */
+/* The map is the centrepiece, so it takes every pixel that is not      */
+/* earning its keep elsewhere: the aside narrows, the gaps tighten, the */
+/* canvas grows, and the floating panel/graphite surfaces get the token */
+/* treatment instead of translucent gradients.                          */
+/* ==================================================================== */
+
+.ws-map-view {
+  gap: 8px;
+  padding-top: 8px;
+}
+
+.ws-map-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 332px);
+  gap: 8px;
+}
+
+.ws-map-canvas {
+  height: clamp(560px, calc(100dvh - 132px), 1040px);
+  border: 1px solid var(--c-line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: #030A11;
+}
+
+.ws-map-main {
+  gap: 8px;
+}
+
+/* The map's own page head is a title strip, not a document header. */
+.ws-map-view .ws-view-head {
+  padding: 0 2px 6px;
+  border-bottom: 0;
+}
+
+.ws-map-view .ws-view-head h1 {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.1px;
+  line-height: 1.3;
+}
+
+.ws-map-view .ws-subtitle {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--c-text-tertiary);
+}
+
+/* The aside is a column of panels, not a translucent stack. */
+.ws-map-aside {
+  top: 0;
+  gap: 8px;
+  max-height: calc(100dvh - 76px);
+  padding-right: 0;
+  scrollbar-width: thin;
+}
+
+.ws-map-aside .ws-panel {
+  border-radius: 10px;
+  background: var(--c-panel);
+}
+
+.ws-map-aside .ws-panel-head {
+  padding: 12px 13px 0;
+}
+
+.ws-map-aside .ws-panel-head h2 {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.ws-map-aside .ws-panel-body {
+  padding: 10px 13px 13px;
+  gap: 10px;
+}
+
+.ws-map-aside .eyebrow {
+  font-size: 9px;
+  letter-spacing: 1.2px;
+}
+
+/* Floating surfaces over the canvas: solid enough to read against the
+ * globe, with a hairline rather than a glow. */
+.ws-map-overlay,
+.ws-map-scroll-hint {
+  border: 1px solid var(--c-line-strong);
+  border-radius: 8px;
+  background: rgba(6, 14, 22, 0.94);
+  color: var(--c-text-secondary);
+  font-size: 11px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+}
+
+.ws-map-toolbar {
+  gap: 6px;
+}
+
+.ws-map-toolbar-group {
+  border-color: var(--c-line);
+  border-radius: 7px;
+  background: rgba(6, 14, 22, 0.9);
+}
+
+@media (max-width: 1180px) {
+  .ws-map-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(272px, 296px);
+  }
+}
+
+@media (max-width: 900px) {
+  .ws-map-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ws-map-canvas {
+    height: clamp(420px, 62dvh, 640px);
+  }
+
+  .ws-map-aside {
+    position: static;
+    max-height: none;
+  }
+}
