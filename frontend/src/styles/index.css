@@ -1,4 +1,5 @@
 /* Single stylesheet entry. Order matters: later files refine earlier ones. */
+@import "./fonts.css";
 @import "./tokens.css";
 @import "./globals.css";
 @import "./auth.css";
