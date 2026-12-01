@@ -2,9 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 
 import Globe from "../Globe";
 import { useAuth } from "./AuthContext";
-import { getEventHistory } from "../../services/api.jsx";
-import { formatRelativeTime } from "../../services/dateFormat.jsx";
-import { formatNumber, severityBand, severityColour } from "../../services/format.jsx";
+import { getEventHistory, getGlobalStatistics, getProviders } from "../../services/api.jsx";
+import { formatNumber, severityBand } from "../../services/format.jsx";
 
 function getRequestError(error) {
   const detail = error?.response?.data?.detail;
@@ -13,38 +12,45 @@ function getRequestError(error) {
   return "We could not connect to the intelligence service. Check that the backend is running.";
 }
 
-export const formatCategory = (category) =>
-  category ? category.replaceAll("_", " ") : "uncategorised";
+/** Count of stored events in the critical severity band (>= 8.5). */
+export function countCritical(events) {
+  if (!Array.isArray(events)) return 0;
+  return events.filter((event) => severityBand(event.severity)?.key === "critical").length;
+}
 
 /**
- * Normalise confidence for display.
+ * The four credibility figures shown under the card.
  *
- * The API stores a 0–1 score. Anything above 1 is assumed to already be a
- * percentage, matching the rule in EventCard. A missing value renders as
- * "unknown", never as 0% — an unassessed event is not a confirmed bad one.
+ * Every one is a real count from a public endpoint; when a source is
+ * unavailable the figure renders as "—" rather than 0, so a failed request is
+ * never mistaken for "nothing happening".
  */
-export function formatConfidence(value) {
-  const number = Number(value);
-  if (value === null || value === undefined || value === "" || !Number.isFinite(number)) {
-    return "unknown";
-  }
-  const ratio = Math.abs(number) > 1 ? number / 100 : number;
-  return `${Math.round(ratio * 100)}%`;
+export function buildStats({ statistics, providers, events }) {
+  // Normalise "no data" to null so a missing source is explicit. Optional
+  // chaining would leave `undefined` here, which is easy to lose track of.
+  const toValue = (raw) => (raw === null || raw === undefined ? null : raw);
+  const total = toValue(statistics?.total_events);
+  const countries = toValue(statistics?.countries_with_events);
+  const providerList = Array.isArray(providers) ? providers : [];
+  const enabled = providerList.filter((provider) => provider?.enabled).length;
+  const critical = Array.isArray(events) ? countCritical(events) : null;
+
+  return [
+    { key: "signals", label: "Signals tracked", value: total, tone: "default" },
+    { key: "critical", label: "Critical now", value: critical, tone: "danger" },
+    { key: "countries", label: "Countries", value: countries, tone: "default" },
+    {
+      key: "providers",
+      label: "Providers",
+      value: providerList.length ? enabled : null,
+      suffix: providerList.length ? `/${providerList.length}` : "",
+      tone: "ok",
+    },
+  ];
 }
 
-/** Top signals for the preview ledger: assessed, located, newest, most severe. */
-export function selectTopSignals(events, limit = 3) {
-  if (!Array.isArray(events)) return [];
-  return events
-    .filter((event) => event && severityBand(event.severity) !== null)
-    .slice()
-    .sort((a, b) => {
-      const severity = Number(b.severity) - Number(a.severity);
-      if (severity !== 0) return severity;
-      return new Date(b.event_time || 0) - new Date(a.event_time || 0);
-    })
-    .slice(0, limit);
-}
+const renderStat = (value) =>
+  value === null || value === undefined || Number.isNaN(Number(value)) ? "—" : formatNumber(value);
 
 export default function AuthLanding() {
   const { login, register } = useAuth();
@@ -55,26 +61,31 @@ export default function AuthLanding() {
   const [showPassword, setShowPassword] = useState(false);
   const [capsLock, setCapsLock] = useState(false);
   const [events, setEvents] = useState([]);
+  const [statistics, setStatistics] = useState(null);
+  const [providers, setProviders] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
+    // Independent public reads: one failing must not blank the others.
     getEventHistory(1000)
-      .then((data) => {
-        if (active) setEvents(Array.isArray(data) ? data : []);
-      })
+      .then((data) => active && setEvents(Array.isArray(data) ? data : []))
+      .catch(() => {});
+    getGlobalStatistics()
+      .then((data) => active && setStatistics(data || null))
+      .catch(() => {});
+    getProviders()
+      .then((data) => active && setProviders(data?.items || data || []))
       .catch(() => {});
     return () => {
       active = false;
     };
   }, []);
 
-  const signals = useMemo(() => selectTopSignals(events, 3), [events]);
-
-  const criticalCount = useMemo(
-    () => events.filter((event) => severityBand(event.severity)?.key === "critical").length,
-    [events]
+  const stats = useMemo(
+    () => buildStats({ statistics, providers, events }),
+    [statistics, providers, events]
   );
 
   const handleSubmit = async (submitEvent) => {
@@ -107,37 +118,52 @@ export default function AuthLanding() {
     setShowPassword(false);
   };
 
+  const isRegister = mode === "register";
+
   return (
     <main className="auth-page">
-      {/* ---------------------------------------------------------------- */}
-      {/* Showcase                                                          */}
-      {/* ---------------------------------------------------------------- */}
-      <section className="auth-showcase" aria-labelledby="auth-title">
-        <header className="auth-brand">
+      {/* ---------------- top bar ---------------- */}
+      <header className="auth-top">
+        <div className="auth-brand">
           <span className="auth-brand-mark" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
-              <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.4" opacity="0.95" />
-              <ellipse cx="12" cy="12" rx="3.8" ry="9" stroke="currentColor" strokeWidth="1.1" opacity="0.55" />
-              <path d="M3 12h18" stroke="currentColor" strokeWidth="1.1" opacity="0.55" />
+              <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.4" />
+              <ellipse cx="12" cy="12" rx="3.8" ry="9" stroke="currentColor" strokeWidth="1.05" opacity="0.55" />
+              <path d="M3 12h18" stroke="currentColor" strokeWidth="1.05" opacity="0.55" />
               <circle cx="12" cy="12" r="2" fill="currentColor" />
             </svg>
           </span>
-          <span className="auth-brand-text">GLOBAL EVENT INTELLIGENCE</span>
-        </header>
-
-        <div className="auth-copy">
-          <p className="auth-eyebrow">A WORLD IN MOTION</p>
-          <h1 id="auth-title">
-            See the signals.
+          <span className="auth-brand-text">
+            GLOBAL EVENT
             <br />
-            Understand the story.
-          </h1>
-          <p className="auth-description">
-            A live view of major events, emerging risks, and the connections shaping today.
-          </p>
+            INTELLIGENCE
+          </span>
         </div>
 
-        <div className="auth-globe-stage" aria-label="Live global event map preview">
+        <p className="auth-status" aria-label="Collection status">
+          <span className="auth-status-dot" aria-hidden="true" />
+          {providers
+            ? `${providers.filter((provider) => provider?.enabled).length} / ${providers.length} providers enabled`
+            : "Checking providers…"}
+        </p>
+      </header>
+
+      {/* ---------------- hero ---------------- */}
+      <section className="auth-hero">
+        <h1 id="auth-title">
+          See the signals.
+          <br />
+          <span>Understand the story.</span>
+        </h1>
+        <p>
+          Live global events, emerging risks and the connections between them — one workspace for
+          analysts.
+        </p>
+      </section>
+
+      {/* ---------------- stage: globe + card ---------------- */}
+      <div className="auth-stage">
+        <div className="auth-globe" aria-hidden="true">
           <Globe
             mode="events"
             events={events}
@@ -146,78 +172,23 @@ export default function AuthLanding() {
             onSelectWeather={() => {}}
             onSelectCountry={() => {}}
           />
-          <div className="auth-globe-overlay" aria-hidden="true" />
-
-          {signals.length > 0 && (
-            <ul className="auth-signal-ledger" aria-label="Highest severity signals right now">
-              {signals.map((event) => {
-                const band = severityBand(event.severity);
-                return (
-                  <li key={event.id} className="auth-signal">
-                    <span
-                      className="auth-signal-bar"
-                      style={{ background: severityColour(event.severity) }}
-                      aria-hidden="true"
-                    />
-                    <span className="auth-signal-body">
-                      <span className="auth-signal-top">
-                        <span className="auth-signal-severity" style={{ color: severityColour(event.severity) }}>
-                          {band ? band.label : "Unassessed"} {event.severity}
-                        </span>
-                        <span className="auth-signal-time">{formatRelativeTime(event.event_time)}</span>
-                      </span>
-                      <span className="auth-signal-title">{event.title || "Untitled event"}</span>
-                      <span className="auth-signal-meta">
-                        {event.country || "Global"} · {formatCategory(event.category)} ·{" "}
-                        <span className="auth-signal-mono">conf {formatConfidence(event.confidence)}</span>
-                      </span>
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
         </div>
 
-        <div className="auth-map-caption">
-          <span className="auth-live-dot" aria-hidden="true" />
-          <span>GLOBAL EVENT MAP · LIVE</span>
-          <span className="auth-caption-count">
-            <span className="auth-caption-mono">{formatNumber(events.length)}</span> signals
-            {criticalCount > 0 && (
-              <>
-                {" · "}
-                <span className="auth-caption-critical">{criticalCount} critical</span>
-              </>
-            )}
-          </span>
-        </div>
-
-        <footer className="auth-showcase-footer">
-          <span>WORLDWIDE COVERAGE</span>
-          <span>NEWS · WEATHER · CONTEXT</span>
-        </footer>
-      </section>
-
-      {/* ---------------------------------------------------------------- */}
-      {/* Access                                                            */}
-      {/* ---------------------------------------------------------------- */}
-      <section className="auth-access" aria-label="Account access">
-        <div className="auth-form-wrap">
-          <p className="auth-form-eyebrow">YOUR INTELLIGENCE DESK</p>
-          <h2>{mode === "login" ? "Welcome back" : "Create your account"}</h2>
-          <p className="auth-form-intro">
-            {mode === "login"
-              ? "Sign in to follow events and join the discussion."
-              : "Register to like, comment, and follow the global feed."}
+        <section className="auth-card" aria-labelledby="auth-title">
+          <p className="auth-card-eyebrow">YOUR INTELLIGENCE DESK</p>
+          <h2>{isRegister ? "Create your account" : "Sign in"}</h2>
+          <p className="auth-card-intro">
+            {isRegister
+              ? "Register to like, comment and follow the global feed."
+              : "Follow events and join the discussion."}
           </p>
 
           <div className="auth-mode-switch" role="tablist" aria-label="Account action">
             <button
               type="button"
               role="tab"
-              aria-selected={mode === "login"}
-              className={mode === "login" ? "active" : ""}
+              aria-selected={!isRegister}
+              className={!isRegister ? "active" : ""}
               onClick={() => handleModeChange("login")}
             >
               Sign in
@@ -225,57 +196,79 @@ export default function AuthLanding() {
             <button
               type="button"
               role="tab"
-              aria-selected={mode === "register"}
-              className={mode === "register" ? "active" : ""}
+              aria-selected={isRegister}
+              className={isRegister ? "active" : ""}
               onClick={() => handleModeChange("register")}
             >
               Register
             </button>
           </div>
 
-          <form className="auth-form" onSubmit={handleSubmit} noValidate={false}>
-            {mode === "register" && (
+          <form className="auth-form" onSubmit={handleSubmit}>
+            {isRegister && (
               <label>
                 <span>Name</span>
-                <input
-                  type="text"
-                  autoComplete="name"
-                  maxLength={60}
-                  required
-                  value={displayName}
-                  onChange={(event) => setDisplayName(event.target.value)}
-                  placeholder="Your name"
-                />
+                <span className="auth-input-group">
+                  <span className="auth-input-icon" aria-hidden="true">
+                    <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.4">
+                      <circle cx="8" cy="5.4" r="2.8" />
+                      <path d="M2.6 14a5.4 5.4 0 0 1 10.8 0" strokeLinecap="round" />
+                    </svg>
+                  </span>
+                  <input
+                    type="text"
+                    autoComplete="name"
+                    maxLength={60}
+                    required
+                    value={displayName}
+                    onChange={(event) => setDisplayName(event.target.value)}
+                    placeholder="Your name"
+                  />
+                </span>
               </label>
             )}
 
             <label>
               <span>Email</span>
-              <input
-                type="email"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                placeholder="you@example.com"
-              />
+              <span className="auth-input-group">
+                <span className="auth-input-icon" aria-hidden="true">
+                  <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.4">
+                    <rect x="1.8" y="3.4" width="12.4" height="9.2" rx="2" />
+                    <path d="m2.4 4.6 5.6 4 5.6-4" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </span>
+                <input
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  placeholder="you@example.com"
+                />
+              </span>
             </label>
 
             <label>
               <span>Password</span>
               <span className="auth-input-group">
+                <span className="auth-input-icon" aria-hidden="true">
+                  <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.4">
+                    <rect x="2.4" y="7" width="11.2" height="7" rx="2" />
+                    <path d="M5.2 7V5.2a2.8 2.8 0 0 1 5.6 0V7" strokeLinecap="round" />
+                  </svg>
+                </span>
                 <input
                   type={showPassword ? "text" : "password"}
-                  autoComplete={mode === "login" ? "current-password" : "new-password"}
-                  minLength={mode === "register" ? 8 : undefined}
+                  autoComplete={isRegister ? "new-password" : "current-password"}
+                  minLength={isRegister ? 8 : undefined}
                   maxLength={128}
                   required
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   onKeyUp={(event) => setCapsLock(event.getModifierState?.("CapsLock") || false)}
                   onBlur={() => setCapsLock(false)}
-                  placeholder={mode === "register" ? "At least 8 characters" : "Your password"}
-                  aria-describedby={mode === "register" ? "auth-password-hint" : undefined}
+                  placeholder={isRegister ? "At least 8 characters" : "Your password"}
+                  aria-describedby={isRegister ? "auth-password-hint" : undefined}
                 />
                 <button
                   type="button"
@@ -286,7 +279,7 @@ export default function AuthLanding() {
                   {showPassword ? "Hide" : "Show"}
                 </button>
               </span>
-              {mode === "register" && (
+              {isRegister && (
                 <span id="auth-password-hint" className="auth-field-hint">
                   8 characters minimum. Passwords are hashed with scrypt on the server.
                 </span>
@@ -305,26 +298,41 @@ export default function AuthLanding() {
             )}
 
             <button className="auth-submit" type="submit" disabled={submitting}>
-              {submitting
-                ? "Please wait..."
-                : mode === "login"
-                  ? "Sign in to the map"
-                  : "Create account"}
-              <span aria-hidden="true">→</span>
+              <span className="auth-submit-label">
+                {submitting ? "Please wait…" : isRegister ? "Create account" : "Sign in to the map"}
+              </span>
+              <span className="auth-submit-arrow" aria-hidden="true">
+                <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9">
+                  <path d="M2.6 8h10.4M9.2 4.2 13 8l-3.8 3.8" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </span>
             </button>
           </form>
 
-          <p className="auth-access-note">
-            Sign in to open the event map and join discussions. Registered accounts are required to like or
-            comment.
-          </p>
-        </div>
+          <p className="auth-card-note">Accounts are required to like or comment on events.</p>
+        </section>
+      </div>
 
-        <footer className="auth-access-footer">
-          <span>GLOBAL EVENT INTELLIGENCE</span>
-          <span>FASTAPI · SQLITE · LIVE SOURCES</span>
-        </footer>
-      </section>
+      {/* ---------------- credibility figures ---------------- */}
+      <dl className="auth-stats" aria-label="Collection figures">
+        {stats.map((item) => (
+          <div key={item.key} className={`auth-stat tone-${item.tone}`}>
+            <dd>
+              {renderStat(item.value)}
+              {item.value !== null && item.value !== undefined && item.suffix ? (
+                <span className="auth-stat-suffix">{item.suffix}</span>
+              ) : null}
+            </dd>
+            <dt>{item.label}</dt>
+          </div>
+        ))}
+      </dl>
+
+      <footer className="auth-footer">
+        <span>GLOBAL EVENT INTELLIGENCE</span>
+        <span>NEWS · WEATHER · CONTEXT</span>
+        <span>FASTAPI · SQLITE · LIVE SOURCES</span>
+      </footer>
     </main>
   );
 }

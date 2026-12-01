@@ -100,3 +100,50 @@ export function graticule(box, { step = 30 } = {}) {
   }
   return lines;
 }
+
+/**
+ * Orthographic globe projection — the front hemisphere only, matching the
+ * look of the app's globe.gl surface. Returns per-country path data with
+ * rings clipped at the horizon, plus a function to place markers.
+ */
+export function orthographic(centre, { lon0 = -18, lat0 = 16 } = {}) {
+  const rad = (d) => (d * Math.PI) / 180;
+  const lon0r = rad(lon0);
+  const lat0r = rad(lat0);
+  const R = centre.r;
+
+  const projectPoint = (lon, lat) => {
+    const l = rad(lon);
+    const p = rad(lat);
+    const x = Math.cos(p) * Math.sin(l - lon0r);
+    const y = Math.cos(lat0r) * Math.sin(p) - Math.sin(lat0r) * Math.cos(p) * Math.cos(l - lon0r);
+    const z = Math.sin(lat0r) * Math.sin(p) + Math.cos(lat0r) * Math.cos(p) * Math.cos(l - lon0r);
+    return { x: centre.cx + R * x, y: centre.cy - R * y, z };
+  };
+
+  const geojson = load();
+  const out = [];
+  for (const feature of geojson.features) {
+    const parts = [];
+    for (const ring of rings(feature.geometry)) {
+      let current = [];
+      for (const point of ring) {
+        if (!Array.isArray(point) || !Number.isFinite(point[0]) || !Number.isFinite(point[1])) continue;
+        const projected = projectPoint(point[0], point[1]);
+        if (projected.z > 0.02) {
+          current.push(projected);
+        } else if (current.length) {
+          if (current.length > 2) parts.push(current);
+          current = [];
+        }
+      }
+      if (current.length > 2) parts.push(current);
+    }
+    if (!parts.length) continue;
+    const d = parts
+      .map((pts) => `M${pts.map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join("L")}Z`)
+      .join("");
+    out.push({ name: feature.properties.NAME, iso: feature.properties.ADM0_A3, d });
+  }
+  return { countries: out, projectPoint };
+}

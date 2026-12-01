@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../../services/api.jsx", () => ({
   getEventHistory: vi.fn(() => Promise.resolve([])),
+  getGlobalStatistics: vi.fn(() => Promise.resolve(null)),
+  getProviders: vi.fn(() => Promise.resolve({ items: [] })),
 }));
 
 vi.mock("../Globe", () => ({
@@ -13,72 +15,75 @@ vi.mock("./AuthContext", () => ({
   useAuth: () => ({ login: vi.fn(), register: vi.fn() }),
 }));
 
-import AuthLanding, { formatConfidence, selectTopSignals } from "./AuthLanding";
+import AuthLanding, { buildStats, countCritical } from "./AuthLanding";
 
-const event = (overrides) => ({
-  id: 1,
-  title: "Event",
-  severity: 5,
-  event_time: "2026-11-30T10:00:00Z",
-  ...overrides,
-});
+const event = (severity) => ({ id: Math.random(), severity });
 
-describe("formatConfidence", () => {
-  it("renders a 0–1 ratio as a percentage", () => {
-    expect(formatConfidence(0.94)).toBe("94%");
-    expect(formatConfidence(0)).toBe("0%");
+describe("countCritical", () => {
+  it("counts only events in the critical band (>= 8.5)", () => {
+    expect(countCritical([event(9.1), event(8.5), event(8.4), event(4)])).toBe(2);
   });
 
-  it("treats values above 1 as already being percentages", () => {
-    expect(formatConfidence(88)).toBe("88%");
+  it("ignores unassessed events instead of treating them as critical", () => {
+    expect(countCritical([event(null), event(undefined), event(9)])).toBe(1);
   });
 
-  it("renders a missing value as unknown, never as 0%", () => {
-    // An unassessed event must not read as a confirmed zero.
-    expect(formatConfidence(null)).toBe("unknown");
-    expect(formatConfidence(undefined)).toBe("unknown");
-    expect(formatConfidence("")).toBe("unknown");
-    expect(formatConfidence(Number.NaN)).toBe("unknown");
+  it("tolerates non-array input", () => {
+    expect(countCritical(null)).toBe(0);
+    expect(countCritical(undefined)).toBe(0);
   });
 });
 
-describe("selectTopSignals", () => {
-  it("drops events without a severity assessment", () => {
-    const signals = selectTopSignals([
-      event({ id: 1, severity: null }),
-      event({ id: 2, severity: 4.2 }),
-      event({ id: 3, severity: undefined }),
-    ]);
-    expect(signals.map((item) => item.id)).toEqual([2]);
+describe("buildStats", () => {
+  it("uses real counts from each source", () => {
+    const stats = buildStats({
+      statistics: { total_events: 1284, countries_with_events: 42 },
+      providers: [{ enabled: true }, { enabled: true }, { enabled: false }],
+      events: [event(9.2), event(3)],
+    });
+    const byKey = Object.fromEntries(stats.map((s) => [s.key, s.value]));
+    expect(byKey.signals).toBe(1284);
+    expect(byKey.countries).toBe(42);
+    expect(byKey.critical).toBe(1);
+    expect(byKey.providers).toBe(2); // enabled only
   });
 
-  it("orders by severity, then by most recent", () => {
-    const signals = selectTopSignals([
-      event({ id: 1, severity: 6.1, event_time: "2026-11-29T10:00:00Z" }),
-      event({ id: 2, severity: 9.1, event_time: "2026-11-28T10:00:00Z" }),
-      event({ id: 3, severity: 6.1, event_time: "2026-11-30T10:00:00Z" }),
-    ]);
-    expect(signals.map((item) => item.id)).toEqual([2, 3, 1]);
+  it("reports the provider total as a suffix", () => {
+    const stats = buildStats({ providers: [{ enabled: true }, { enabled: false }] });
+    expect(stats.find((s) => s.key === "providers")).toMatchObject({ value: 1, suffix: "/2" });
   });
 
-  it("respects the limit and tolerates junk input", () => {
-    expect(selectTopSignals([event({ id: 1 }), event({ id: 2 })], 1)).toHaveLength(1);
-    expect(selectTopSignals(null)).toEqual([]);
-    expect(selectTopSignals(undefined)).toEqual([]);
+  it("renders missing sources as null, never as zero", () => {
+    // A failed request must not look like "nothing is happening".
+    const stats = buildStats({ statistics: null, providers: null, events: [] });
+    expect(stats.find((s) => s.key === "signals").value).toBeNull();
+    expect(stats.find((s) => s.key === "countries").value).toBeNull();
+    expect(stats.find((s) => s.key === "providers").value).toBeNull();
+  });
+
+  it("keeps a genuine zero distinct from a missing value", () => {
+    const stats = buildStats({ statistics: { total_events: 0 }, events: [] });
+    expect(stats.find((s) => s.key === "signals").value).toBe(0);
+    expect(stats.find((s) => s.key === "critical").value).toBe(0);
   });
 });
 
 describe("AuthLanding", () => {
   it("opens in sign-in mode with accessible fields", () => {
     render(<AuthLanding />);
-    expect(screen.getByRole("heading", { name: /Welcome back/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^Sign in$/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/^Email$/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/^Password$/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Sign in to the map/i })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /Sign in/i })).toHaveAttribute("aria-selected", "true");
   });
 
-  it("starts with the password masked and exposes a reveal control", () => {
+  it("does not render register-only fields while signing in", () => {
+    render(<AuthLanding />);
+    expect(screen.queryByLabelText(/^Name$/i)).not.toBeInTheDocument();
+  });
+
+  it("masks the password by default and exposes a reveal control", () => {
     render(<AuthLanding />);
     expect(screen.getByLabelText(/^Password$/i)).toHaveAttribute("type", "password");
     expect(screen.getByRole("button", { name: /^Show$/i })).toHaveAttribute("aria-pressed", "false");
@@ -88,5 +93,13 @@ describe("AuthLanding", () => {
     render(<AuthLanding />);
     expect(screen.getByTestId("globe-stub")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /See the signals/i })).toBeInTheDocument();
+  });
+
+  it("shows collection figures with a placeholder before data arrives", () => {
+    render(<AuthLanding />);
+    const figures = screen.getByLabelText(/Collection figures/i);
+    expect(figures).toBeInTheDocument();
+    // Never a fabricated 0 while the request is in flight.
+    expect(figures.textContent).toContain("—");
   });
 });
