@@ -685,3 +685,103 @@ def test_event_candidate_index_covers_every_non_independent_decision():
 
     # The unrelated payload is a candidate for nothing.
     assert index.candidate_ids(payloads[3]) == set()
+
+
+# ----------------------------------------------------------------------
+# Pipeline upgrade regressions (audit follow-up)
+# ----------------------------------------------------------------------
+def test_permanent_error_is_not_retried():
+    class AuthFailProvider(RecordingProvider):
+        async def fetch_raw(self):
+            self.calls += 1
+            raise RuntimeError("HTTP 401 Unauthorized")
+
+    provider = AuthFailProvider()
+    result = asyncio.run(provider.collect())
+    assert result.status == UNAVAILABLE
+    assert provider.calls == 1  # retrying bad credentials cannot help
+    assert result.details.get("permanent_error") is True
+
+
+def test_rejection_reasons_are_recorded():
+    provider = RecordingProvider([{"title": "No URL"}, {"url": "https://x.example/2"}])
+    result = asyncio.run(provider.collect())
+    assert result.records_rejected == 2
+    assert result.details.get("rejections") == {"missing_url": 1, "missing_title": 1}
+
+
+def test_scheduled_job_processes_and_persists_like_manual(db_path, monkeypatch):
+    """Regression: scheduled collection must go through the canonical
+    processing path. Previously the scheduler collected and recorded the
+    run but discarded every record."""
+    import json
+
+    from app.database.db import get_connection
+    from app.ingestion.registry import PROVIDERS
+    from app.scheduler import runner
+
+    records = [
+        _article(
+            "Magnitude 6.8 earthquake strikes central Japan, tsunami advisory issued",
+            "https://www.bbc.com/news/scheduled-quake",
+            source="BBC",
+        ),
+        {"title": "broken record without url"},
+    ]
+    monkeypatch.setitem(PROVIDERS, "rss", RecordingProvider(records))
+
+    asyncio.run(runner._run_job("rss"))
+
+    conn = get_connection()
+    try:
+        articles = conn.execute("SELECT COUNT(*) FROM articles").fetchone()[0]
+        events = conn.execute("SELECT COUNT(*) FROM events").fetchone()[0]
+        linked = conn.execute("SELECT COUNT(*) FROM event_articles").fetchone()[0]
+        runs = conn.execute(
+            "SELECT trigger, status, records_accepted, records_rejected, "
+            "events_created, details FROM collection_runs"
+        ).fetchall()
+    finally:
+        conn.close()
+
+    assert articles == 1
+    assert events >= 1
+    assert linked == 1
+    assert len(runs) == 1
+    assert runs[0]["trigger"] == "scheduled"
+    assert runs[0]["status"] == "healthy"
+    assert runs[0]["records_accepted"] == 1
+    assert runs[0]["records_rejected"] == 1
+    assert runs[0]["events_created"] >= 1
+    stages = json.loads(runs[0]["details"])["stages_ms"]
+    assert "processing_ms" in stages and "publication_ms" in stages
+
+    # Re-running with the same records is idempotent: no duplicate
+    # article or event is created.
+    asyncio.run(runner._run_job("rss"))
+    conn = get_connection()
+    try:
+        assert conn.execute("SELECT COUNT(*) FROM articles").fetchone()[0] == 1
+        assert conn.execute("SELECT COUNT(*) FROM events").fetchone()[0] == events
+        assert conn.execute("SELECT COUNT(*) FROM collection_runs").fetchone()[0] == 2
+    finally:
+        conn.close()
+
+
+def test_ingest_summary_reports_actual_counts(db_path, monkeypatch):
+    from app.ingestion import service
+    from app.ingestion.registry import PROVIDERS
+
+    records = [
+        _article("Flooding in Colombo after heavy rain", "https://x.example/flood-summary"),
+        {"url": "https://x.example/no-title"},
+    ]
+    monkeypatch.setitem(PROVIDERS, "rss", RecordingProvider(records))
+
+    summary = asyncio.run(service.ingest(providers=["rss"]))
+    assert summary["articles_rejected"] == 1
+    assert summary["articles_inserted"] == 1
+    assert summary["events_created"] >= 1
+    row = summary["providers"][0]
+    assert row["events_created"] == summary["events_created"]
+    assert row["details"]["stages_ms"]["collect_ms"] >= 0

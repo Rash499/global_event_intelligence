@@ -20,6 +20,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import time
 from datetime import datetime, timedelta, timezone
 
 from ..config import settings
@@ -797,6 +798,7 @@ async def ingest(providers: list[str] | None = None, trigger: str = "manual") ->
     for result in results:
         per_provider.append(result.as_dict())
         counters["provider_errors"].extend(result.errors)
+        counters["articles_rejected"] += result.records_rejected
         provider = PROVIDERS.get(result.provider)
         if provider and provider.produces_structured_observations:
             observation_records.extend(result.articles)
@@ -807,6 +809,7 @@ async def ingest(providers: list[str] | None = None, trigger: str = "manual") ->
     article_records = article_records[:max_articles]
     counters["articles_seen"] = len(article_records)
 
+    processing_started = time.perf_counter()
     with write_connection() as conn:
         existing_articles = _load_existing_articles(conn)
         article_index = _ArticleDedupeIndex(existing_articles)
@@ -958,10 +961,13 @@ async def ingest(providers: list[str] | None = None, trigger: str = "manual") ->
                 result.events_created = max(0, counters["events_created"] - counters["structured_events_created"])
                 result.events_updated = counters["events_updated"]
 
+    processing_ms = round((time.perf_counter() - processing_started) * 1000, 2)
+
     # Real-time publication happens strictly after the write
     # transaction commits: clients only ever hear about processed,
     # persisted events, never raw articles (Phase 5 §2). Publication
     # failures are recorded by the publisher and never raised here.
+    publication_started = time.perf_counter()
     try:
         from ..database.db import get_connection as _get_connection
         from ..database.queries import select_event as _select_event
@@ -983,16 +989,32 @@ async def ingest(providers: list[str] | None = None, trigger: str = "manual") ->
     except Exception:  # noqa: BLE001 - publication must never break ingestion
         logger.exception("[REALTIME] publication pass failed")
 
+    publication_ms = round((time.perf_counter() - publication_started) * 1000, 2)
+
     # Alert evaluation + RAG indexing happen after the write transaction.
     alerts_created = 0
+    alerts_started = time.perf_counter()
     try:
         from ..alerts.evaluator import evaluate_all_rules
 
         alerts_created = evaluate_all_rules()
     except Exception:  # noqa: BLE001 - alerts must never break ingestion
         logger.exception("[ALERTS] evaluation failed")
+    alerts_ms = round((time.perf_counter() - alerts_started) * 1000, 2)
 
     _schedule_rag_indexing()
+
+    # Stage timings are persisted on every run row so operators can see
+    # where a cycle spent its time. ``collect_ms`` is per-provider;
+    # processing/publication/alerts are cycle-shared (one write
+    # transaction, one publication pass, one alert sweep per cycle).
+    for result in results:
+        result.details["stages_ms"] = {
+            "collect_ms": result.duration_ms,
+            "processing_ms": processing_ms,
+            "publication_ms": publication_ms,
+            "alerts_ms": alerts_ms,
+        }
 
     # Exactly one run row per provider per cycle, written after counters are set.
     for result in results:
@@ -1006,6 +1028,11 @@ async def ingest(providers: list[str] | None = None, trigger: str = "manual") ->
         invalidate_snapshots()
     except Exception:  # noqa: BLE001 - cache invalidation cannot fail ingestion
         logger.exception("[CACHE] digest invalidation failed after ingestion")
+
+    # Rebuilt now that event counters and stage timings are final:
+    # the earlier snapshot predates the write transaction and would
+    # report zero events for every provider.
+    per_provider = [result.as_dict() for result in results]
 
     finished = utc_now()
     return {

@@ -22,7 +22,7 @@ import random
 from datetime import datetime, timedelta, timezone
 
 from ..config import settings
-from ..ingestion.registry import PROVIDERS, provider_interval_seconds, record_run
+from ..ingestion.registry import PROVIDERS, provider_interval_seconds
 
 logger = logging.getLogger(__name__)
 
@@ -80,11 +80,28 @@ async def _run_job(key: str) -> None:
     _running.add(key)
     try:
         logger.info("[SCHEDULER] collecting %s", key)
-        result = await provider.collect(trigger="scheduled")
-        record_run(result, trigger="scheduled")
+        # Canonical processing path: scheduled collection goes through
+        # the same ingestion service as the manual Collect endpoint —
+        # collect → normalise → dedupe → classify → match/create
+        # events → structured observations → assessments → alerts →
+        # realtime publication after commit. The service also records
+        # the run itself (trigger="scheduled"). Previously this job
+        # called provider.collect() + record_run() directly, which
+        # silently discarded every collected record.
+        from ..ingestion.service import ingest_provider
+
+        summary = await ingest_provider(key, trigger="scheduled")
         _last_run[key] = datetime.now(timezone.utc).isoformat()
+        provider_rows = summary.get("providers") or []
+        status = provider_rows[0].get("status") if provider_rows else None
+        if summary.get("provider_errors"):
+            logger.warning(
+                "[SCHEDULER] %s completed with provider errors: %s",
+                key,
+                summary["provider_errors"][:3],
+            )
         # A provider that hit its circuit breaker backs off further.
-        multiplier = 3 if result.status == "unavailable" else 1
+        multiplier = 3 if status == "unavailable" else 1
         _next_run[key] = datetime.now(timezone.utc) + timedelta(
             seconds=provider_interval_seconds(key) * multiplier
         )
