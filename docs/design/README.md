@@ -1,11 +1,19 @@
 # Design
 
 Design sources for Global Event Intelligence, and the specs behind the Figma
-file. Everything here is **proposal status** — no `frontend/src` file has been
-changed by this folder.
+file.
+
+**Status update (2026-11-30):** this folder is no longer proposal-only. The
+generated `tokens.css` is now installed at `frontend/src/styles/tokens.css` and
+imported first by the app, so the tokens below are live. `src/theme.js` remains
+the single source of truth: edit it, run `npm run tokens`, and copy the result
+into `frontend/src/styles/`. `frontend/src/services/palette.jsx` mirrors the
+same values for Three.js and canvas code, and
+`frontend/src/services/palette.test.jsx` fails the build if the two drift.
 
 | Path | What it is |
 | --- | --- |
+| [`UX-AUDIT.md`](UX-AUDIT.md) | Measured audit of the shipped UI: colour/type/breakpoint/a11y counts per workspace, findings, and the phased roadmap |
 | [`DESIGN-SYSTEM.md`](DESIGN-SYSTEM.md) | The written system: colour roles, type scale, layout invariants, component rules, contrast tables, migration plan |
 | `src/theme.js` | **Source of truth.** Every token, in one file |
 | `src/svgkit.js` | Dependency-free SVG builder + real font-metric text measurement |

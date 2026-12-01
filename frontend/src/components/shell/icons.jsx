@@ -50,6 +50,14 @@ const PATHS = {
       <path d="M8.2 7.2 15.6 8M7.4 8.2l1.6 7.2M16.6 10.2l-4.4 5.6" />
     </>
   ),
+  evaluation: (
+    <>
+      <path d="M9 5H6.5A1.5 1.5 0 0 0 5 6.5v12A1.5 1.5 0 0 0 6.5 20H9" />
+      <rect x="9" y="3" width="6" height="4" rx="1.4" />
+      <path d="m13.5 12.5 2 2 3.5-4" />
+      <path d="M13 18h4.5" />
+    </>
+  ),
   historical: (
     <>
       <path d="M4.5 9a8 8 0 1 1-.5 5" />
@@ -268,6 +276,7 @@ export const SECTION_ICONS = {
   countries: "countries",
   entities: "entities",
   historical: "historical",
+  evaluation: "evaluation",
   assistant: "assistant",
   reports: "reports",
   providers: "providers",

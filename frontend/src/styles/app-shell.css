@@ -1,20 +1,6 @@
 /* Global Intelligence UI system */
-:root {
-  --bg-0: #020712;
-  --bg-1: #06111e;
-  --surface: rgba(8, 20, 34, 0.78);
-  --surface-strong: rgba(10, 27, 44, 0.94);
-  --line: rgba(92, 171, 220, 0.16);
-  --line-strong: rgba(74, 194, 255, 0.35);
-  --text: #eaf6ff;
-  --muted: #7992a9;
-  --cyan: #42c9ff;
-  --cyan-soft: #7bdcff;
-  --violet: #8b7cff;
-  --green: #57e0ae;
-  --danger: #ff718c;
-  --shadow: 0 22px 70px rgba(0, 0, 0, 0.34);
-}
+/* Colour and scale tokens live in tokens.css (generated from the design
+ * system); the legacy names there are aliases, so nothing below changes. */
 
 body {
   background:

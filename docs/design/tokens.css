@@ -84,7 +84,7 @@
   --c-focus: #42C9FF;
   --c-text-primary: #E9F3FC;
   --c-text-secondary: #A9BECE;
-  --c-text-tertiary: #71889B;
+  --c-text-tertiary: #7A92A5;
   --c-text-inverse: #04121C;
   --c-accent: #42C9FF;
   --c-accent-dim: #1E6E8F;
@@ -94,7 +94,7 @@
   --c-sev-moderate: #F5D06B;
   --c-sev-low: #4CC9F0;
   --c-sev-minimal: #7C8FA3;
-  --c-sev-unassessed: #44586B;
+  --c-sev-unassessed: #54697C;
   --c-state-ok: #57E0AE;
   --c-state-warn: #F5D06B;
   --c-state-danger: #FF5D73;
@@ -107,7 +107,7 @@
   --sev-moderate: #F5D06B;
   --sev-low: #4CC9F0;
   --sev-minimal: #7C8FA3;
-  --sev-unassessed: #44586B;
+  --sev-unassessed: #54697C;
 
   /* Process state — separate hue space from severity on purpose. */
   --state-ok: #57E0AE;
@@ -150,4 +150,36 @@
   --dur-base: 240ms;
   --dur-slow: 520ms;
   --stagger-step: 55ms;
+
+  /* Layering */
+  --z-base: 1;
+  --z-sticky: 900;
+  --z-nav: 1000;
+  --z-toast: 1100;
+
+  /* ---------------------------------------------------------------- */
+  /* Compatibility aliases                                            */
+  /*                                                                  */
+  /* The application was written against the older, ad-hoc names that  */
+  /* lived in app-shell.css. They stay as aliases of the token above,  */
+  /* so existing stylesheets keep working while they are migrated one  */
+  /* surface at a time. Nothing should *use* these in new CSS — use    */
+  /* the --c-* / --sev-* / --state-* roles directly.                   */
+  /* ---------------------------------------------------------------- */
+  --bg-0: var(--c-canvas);
+  --bg-1: var(--c-panel);
+  --surface: color-mix(in srgb, var(--c-panel) 78%, transparent);
+  --surface-strong: color-mix(in srgb, var(--c-raised) 94%, transparent);
+  --line: var(--c-line);
+  --line-strong: var(--c-line-strong);
+  --text: var(--c-text-primary);
+  --muted: var(--c-text-tertiary);
+  --cyan: var(--c-accent);
+  --cyan-soft: #7bdcff;
+  --violet: var(--state-ai);
+  --green: var(--state-ok);
+  --danger: var(--state-danger);
+  --shadow: var(--shadow-panel);
+  --ring: var(--focus-ring);
+  --glow-cyan: var(--glow-accent);
 }
