@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { getPointColor, getPolygonCapColor } from "./globeColors.jsx";
+import { PALETTE } from "../../services/palette.jsx";
 
 const country = (code) => ({ properties: { ISO_A2: code } });
 
@@ -32,12 +33,16 @@ describe("country shading severity semantics", () => {
 });
 
 describe("marker colours", () => {
-  it("an unassessed event pin is neutral grey, never a severity colour", () => {
-    expect(getPointColor({ severity: null, importance: 9 })).toBe("#4b5f73");
+  // Compare against the palette rather than literals: the assertion that
+  // matters is "unassessed is never a severity colour", not the exact hex.
+  it("an unassessed event pin is the neutral colour, never a severity colour", () => {
+    const colour = getPointColor({ severity: null, importance: 9 });
+    expect(colour).toBe(PALETTE.sevUnassessed);
+    expect([PALETTE.sevCritical, PALETTE.sevHigh, PALETTE.sevModerate, PALETTE.sevLow, PALETTE.sevMinimal]).not.toContain(colour);
   });
 
   it("importance never drives colour: a calm-but-important event is not red", () => {
-    expect(getPointColor({ severity: 3.0, importance: 10 })).toBe("#36b8ff");
-    expect(getPointColor({ severity: 9.2, importance: 0 })).toBe("#ff5d7a");
+    expect(getPointColor({ severity: 3.0, importance: 10 })).toBe(PALETTE.sevLow);
+    expect(getPointColor({ severity: 9.2, importance: 0 })).toBe(PALETTE.sevCritical);
   });
 });

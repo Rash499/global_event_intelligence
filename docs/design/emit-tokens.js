@@ -3,10 +3,14 @@
  *
  *   npm run tokens   →  tokens.css
  *
- * This is a *proposal* for frontend/src/styles/tokens.css. It is deliberately
- * generated rather than hand-written so the Figma file, the mockups and the
- * app cannot drift apart. Nothing imports it yet — the migration steps are in
- * DESIGN-SYSTEM.md.
+ * Output is the app's live token layer: copy it to frontend/src/styles/tokens.css
+ * (`npm run tokens` does this). It is generated rather than hand-written so the
+ * Figma file, the mockups and the app cannot drift apart. It also emits the
+ * legacy aliases (--cyan, --muted, --danger …) that older stylesheets still
+ * reference, so the adoption required no changes to their call sites.
+ *
+ * frontend/src/services/palette.jsx mirrors these values in JS for Three.js;
+ * frontend/src/services/palette.test.jsx fails if the two diverge.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -14,6 +18,9 @@ import { TOKENS as T } from "./src/theme.js";
 
 const ROOT = import.meta.dirname;
 const OUT = ROOT;
+// Also write straight into the app, so `npm run tokens` cannot leave the
+// installed copy stale relative to the mockups.
+const FRONTEND_OUT = path.resolve(ROOT, "../../frontend/src/styles");
 
 const kebab = (s) => s.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
 
@@ -108,9 +115,45 @@ ${layoutVars}
   --dur-base: 240ms;
   --dur-slow: 520ms;
   --stagger-step: 55ms;
+
+  /* Layering */
+  --z-base: 1;
+  --z-sticky: 900;
+  --z-nav: 1000;
+  --z-toast: 1100;
+
+  /* ---------------------------------------------------------------- */
+  /* Compatibility aliases                                            */
+  /*                                                                  */
+  /* The application was written against the older, ad-hoc names that  */
+  /* lived in app-shell.css. They stay as aliases of the token above,  */
+  /* so existing stylesheets keep working while they are migrated one  */
+  /* surface at a time. Nothing should *use* these in new CSS — use    */
+  /* the --c-* / --sev-* / --state-* roles directly.                   */
+  /* ---------------------------------------------------------------- */
+  --bg-0: var(--c-canvas);
+  --bg-1: var(--c-panel);
+  --surface: color-mix(in srgb, var(--c-panel) 78%, transparent);
+  --surface-strong: color-mix(in srgb, var(--c-raised) 94%, transparent);
+  --line: var(--c-line);
+  --line-strong: var(--c-line-strong);
+  --text: var(--c-text-primary);
+  --muted: var(--c-text-tertiary);
+  --cyan: var(--c-accent);
+  --cyan-soft: #7bdcff;
+  --violet: var(--state-ai);
+  --green: var(--state-ok);
+  --danger: var(--state-danger);
+  --shadow: var(--shadow-panel);
+  --ring: var(--focus-ring);
+  --glow-cyan: var(--glow-accent);
 }
 `;
 
 fs.writeFileSync(path.join(OUT, "tokens.css"), css, "utf8");
+if (fs.existsSync(FRONTEND_OUT)) {
+  fs.writeFileSync(path.join(FRONTEND_OUT, "tokens.css"), css, "utf8");
+  console.log("tokens.css   synced to frontend/src/styles/");
+}
 const tokens = Object.keys(T.colour).length + Object.keys(T.type).length + Object.keys(T.space).length;
 console.log(`tokens.css  ${(css.length / 1024).toFixed(1)}kB  (${tokens} token groups)`);

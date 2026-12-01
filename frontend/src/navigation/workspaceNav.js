@@ -22,18 +22,18 @@
  */
 
 export const workspaceSections = [
-  { id: "map", label: "Global Map", icon: "◍", group: "Monitor" },
-  { id: "overview", label: "Overview", icon: "◎", group: "Monitor" },
-  { id: "events", label: "Events", icon: "≡", group: "Monitor" },
-  { id: "alerts", label: "Alerts", icon: "⚠", group: "Monitor" },
-  { id: "countries", label: "Countries", icon: "◭", group: "Analyse" },
-  { id: "entities", label: "Entities", icon: "◇", group: "Analyse" },
-  { id: "historical", label: "Historical Intelligence", icon: "⏱", group: "Analyse" },
+  { id: "map", label: "Global Map", group: "Monitor" },
+  { id: "overview", label: "Overview", group: "Monitor" },
+  { id: "events", label: "Events", group: "Monitor" },
+  { id: "alerts", label: "Alerts", group: "Monitor" },
+  { id: "countries", label: "Countries", group: "Analyse" },
+  { id: "entities", label: "Entities", group: "Analyse" },
+  { id: "historical", label: "Historical Intelligence", group: "Analyse" },
 
-  { id: "reports", label: "Reports", icon: "▤", group: "Intelligence" },
-  { id: "evaluation", label: "Evaluation", icon: "✓", group: "Intelligence" },
-  { id: "providers", label: "Providers", icon: "⇉", group: "Operate" },
-  { id: "system", label: "System", icon: "⚙", group: "Operate" },
+  { id: "reports", label: "Reports", group: "Intelligence" },
+  { id: "evaluation", label: "Evaluation", group: "Intelligence" },
+  { id: "providers", label: "Providers", group: "Operate" },
+  { id: "system", label: "System", group: "Operate" },
 ];
 
 /** Sections whose primary surface is the globe/weather map. */

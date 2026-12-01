@@ -22,7 +22,7 @@ export const TOKENS = {
     // Text
     textPrimary: "#E9F3FC",
     textSecondary: "#A9BECE",
-    textTertiary: "#71889B",
+    textTertiary: "#7A92A5",
     textInverse: "#04121C",
     // Brand / interactive chrome. Never used for data.
     accent: "#42C9FF",
@@ -34,7 +34,7 @@ export const TOKENS = {
     sevModerate: "#F5D06B",
     sevLow: "#4CC9F0",
     sevMinimal: "#7C8FA3",
-    sevUnassessed: "#44586B",
+    sevUnassessed: "#54697C",
     // State — process status, deliberately different hue space to severity.
     stateOk: "#57E0AE",
     stateWarn: "#F5D06B",
