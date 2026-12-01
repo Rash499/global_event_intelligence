@@ -15,6 +15,7 @@ import { FONT_FILES } from "./src/theme.js";
 import { mapScreen, MAP_W, MAP_H } from "./src/screens/map.js";
 import { overviewScreen } from "./src/screens/overview.js";
 import { investigationScreen } from "./src/screens/investigation.js";
+import { loginScreenModern } from "./src/screens/login.js";
 
 const ROOT = import.meta.dirname;
 const SVG_DIR = path.join(ROOT, "svg");
@@ -26,6 +27,7 @@ const SCREENS = [
   { id: "01-map", name: "GEOINT Workspace", w: MAP_W, h: MAP_H, build: mapScreen },
   { id: "02-overview", name: "Operations Overview", w: MAP_W, h: MAP_H, build: overviewScreen },
   { id: "03-investigation", name: "Event Investigation", w: MAP_W, h: MAP_H, build: investigationScreen },
+  { id: "04-login", name: "Login Modern", w: 1280, h: 860, build: loginScreenModern },
 ];
 
 const FALLBACK_FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
