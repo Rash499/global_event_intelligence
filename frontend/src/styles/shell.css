@@ -111,12 +111,12 @@
 .ws-rail-groups { display: flex; flex-direction: column; gap: 14px; flex: 1; }
 .ws-rail-group { display: flex; flex-direction: column; gap: 2px; }
 .ws-rail-group-label {
-  padding: 4px 10px 5px;
-  font-size: 9.5px;
-  font-weight: 800;
-  letter-spacing: 0.14em;
+  padding: 6px 10px 4px;
+  color: var(--c-text-tertiary);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 1.3px;
   text-transform: uppercase;
-  color: #54708c;
   white-space: nowrap;
 }
 .ws-rail:not(.is-expanded) .ws-rail-group-label {
@@ -235,7 +235,7 @@
   .ws-rail.is-mobile-open { transform: translateX(0); }
   /* In the drawer, labels are always visible (it is a menu, not a strip). */
   .ws-rail .ws-rail-text { position: static !important; width: auto !important; height: auto !important; clip: auto !important; clip-path: none !important; overflow: visible !important; }
-  .ws-rail .ws-rail-group-label { font-size: 9.5px; text-align: left; padding: 4px 10px 5px; }
+  .ws-rail .ws-rail-group-label { font-size: 9px; text-align: left; padding: 6px 10px 4px; }
   .ws-rail .ws-rail-group-label::after { display: none; }
   .ws-rail-toggle { display: none; }
 }
@@ -325,14 +325,6 @@
 
 .ws-rail-group {
   gap: 3px;
-}
-
-.ws-rail-group-label {
-  padding: 6px 10px 4px;
-  color: #55677A;
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: 1.3px;
 }
 
 .ws-rail-link {

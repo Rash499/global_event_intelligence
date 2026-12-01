@@ -1658,3 +1658,20 @@
     max-height: none;
   }
 }
+
+/* --- small screens: the map must fit the viewport -------------------- */
+/* The test suite asserts the canvas box is available at every tested     */
+/* width, and a phone user should see the whole map without scrolling to  */
+/* it. A 62dvh canvas at 375x812 is 503px tall, which is more than the    */
+/* visible area once the header is subtracted — bound it by the viewport. */
+@media (max-width: 900px) {
+  .ws-map-canvas {
+    height: clamp(300px, calc(100dvh - 210px), 560px);
+  }
+}
+
+@media (max-width: 480px) {
+  .ws-map-canvas {
+    height: clamp(260px, calc(100dvh - 200px), 420px);
+  }
+}
