@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import random
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -37,6 +38,24 @@ DISABLED = "disabled"
 
 def utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+# Substrings marking failures retrying cannot fix (bad credentials,
+# forbidden endpoints). Matching is deliberately narrow: transient
+# errors (5xx, timeouts, DNS, 429) must keep retrying with backoff.
+_PERMANENT_ERROR_HINTS = (
+    "401",
+    "403",
+    "unauthorized",
+    "forbidden",
+    "invalid api key",
+    "invalid_api_key",
+)
+
+
+def _is_permanent_error(message: str) -> bool:
+    lowered = message.lower()
+    return any(hint in lowered for hint in _PERMANENT_ERROR_HINTS)
 
 
 @dataclass
@@ -257,12 +276,20 @@ class SourceProvider:
                     self.key, attempt, attempts, message,
                 )
                 result.errors.append(f"Attempt {attempt}: {message}")
-                if attempt >= attempts:
+                if attempt >= attempts or _is_permanent_error(message):
+                    # Permanent failures (auth/config) cannot recover by
+                    # retrying: fail fast and let the circuit breaker /
+                    # health view surface them instead of burning cycles.
+                    if _is_permanent_error(message):
+                        result.details["permanent_error"] = True
                     self._record_failure(message)
                     duration = round((time.perf_counter() - start) * 1000, 2)
                     result.duration_ms = duration
                     return result.finish(UNAVAILABLE)
-                await asyncio.sleep(delay * (2 ** (attempt - 1)))
+                # Exponential backoff with jitter so simultaneously
+                # failing providers do not retry in lockstep.
+                backoff = delay * (2 ** (attempt - 1))
+                await asyncio.sleep(backoff + random.uniform(0, max(backoff, 0.1) * 0.25))
 
         duration = round((time.perf_counter() - start) * 1000, 2)
         result.records_received = len(raw_records)
@@ -279,6 +306,14 @@ class SourceProvider:
                 continue
             if normalised is None:
                 result.records_rejected += 1
+                # Keep the reason (bounded tally) so a provider whose
+                # payload shape changed is diagnosable from the run
+                # record instead of a bare rejected count.
+                from ..normalize import rejection_reason
+
+                reasons = result.details.setdefault("rejections", {})
+                reason = rejection_reason(record)
+                reasons[reason] = reasons.get(reason, 0) + 1
                 continue
             accepted.append(normalised)
 

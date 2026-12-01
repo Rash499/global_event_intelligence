@@ -192,6 +192,21 @@ def content_hash(title: str, description: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
+def rejection_reason(raw: dict) -> str:
+    """Why :func:`normalize_article` rejects a raw record.
+
+    Mirrors the acceptance checks exactly so collection can report
+    *why* records were rejected instead of only counting them. Records
+    that pass both checks return ``"accepted"`` (callers only invoke
+    this after a ``None`` normalisation, so that case is defensive).
+    """
+    if not str(raw.get("url") or "").strip():
+        return "missing_url"
+    if not clean_text(raw.get("title"), limit=400):
+        return "missing_title"
+    return "accepted"
+
+
 def normalize_article(raw: dict, provider: str) -> dict | None:
     """Turn a provider record into the platform article structure.
 
