@@ -26,7 +26,6 @@ from ..ingestion.registry import PROVIDERS, provider_interval_seconds
 
 logger = logging.getLogger(__name__)
 
-_running: set[str] = set()
 _next_run: dict[str, datetime] = {}
 _last_run: dict[str, str] = {}
 _next_digest_refresh: datetime | None = None
@@ -52,10 +51,13 @@ def _refresh_digest_snapshots() -> None:
 
 
 def schedule_state() -> dict:
+    from ..ingestion.coordination import running_providers
+
     return {
         "enabled": settings.scheduler_enabled,
         "tick_seconds": settings.scheduler_tick_seconds,
-        "running": sorted(_running),
+        # Shared coordination state: manual runs are visible here too.
+        "running": running_providers(),
         "jobs": [
             {
                 "provider": key,
@@ -70,14 +72,10 @@ def schedule_state() -> dict:
 
 
 async def _run_job(key: str) -> None:
-    if key in _running:
-        logger.debug("[SCHEDULER] %s still running; skipping this tick", key)
-        return
     provider = PROVIDERS.get(key)
     if provider is None or not provider.is_enabled() or not provider.validate_config()[0]:
         return
 
-    _running.add(key)
     try:
         logger.info("[SCHEDULER] collecting %s", key)
         # Canonical processing path: scheduled collection goes through
@@ -91,6 +89,16 @@ async def _run_job(key: str) -> None:
         from ..ingestion.service import ingest_provider
 
         summary = await ingest_provider(key, trigger="scheduled")
+        if key in (summary.get("providers_skipped") or []):
+            # Another run (manual or scheduled) holds this provider.
+            # The skip is already recorded in collection history by
+            # the service; reschedule at the normal interval without
+            # claiming a run happened.
+            logger.info("[SCHEDULER] %s already running elsewhere; skipped", key)
+            _next_run[key] = datetime.now(timezone.utc) + timedelta(
+                seconds=provider_interval_seconds(key)
+            )
+            return
         _last_run[key] = datetime.now(timezone.utc).isoformat()
         provider_rows = summary.get("providers") or []
         status = provider_rows[0].get("status") if provider_rows else None
@@ -112,8 +120,6 @@ async def _run_job(key: str) -> None:
         _next_run[key] = datetime.now(timezone.utc) + timedelta(
             seconds=provider_interval_seconds(key)
         )
-    finally:
-        _running.discard(key)
 
 
 async def scheduler_loop() -> None:

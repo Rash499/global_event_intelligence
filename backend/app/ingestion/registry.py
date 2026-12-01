@@ -183,9 +183,19 @@ def record_run(result: CollectionResult, trigger: str = "manual") -> int:
         ).fetchone()
 
         success = result.status in {"healthy", "degraded"}
-        failures = 0 if success else (row["consecutive_failures"] if row else 0) + 1
+        # A skipped run (another run already holds this provider) is
+        # neither a success nor a failure: it must not reset or advance
+        # failure counters, freshness, or the last-error record.
+        skipped = result.status == "skipped"
+        if skipped:
+            failures = row["consecutive_failures"] if row else 0
+        else:
+            failures = 0 if success else (row["consecutive_failures"] if row else 0) + 1
         avg = row["avg_duration_ms"] if row else None
-        empty_runs = ((row["consecutive_empty_runs"] or 0) + 1) if success and result.records_received == 0 else 0
+        if skipped:
+            empty_runs = (row["consecutive_empty_runs"] or 0) if row else 0
+        else:
+            empty_runs = ((row["consecutive_empty_runs"] or 0) + 1) if success and result.records_received == 0 else 0
         if result.duration_ms and success:
             avg = (
                 result.duration_ms
@@ -209,7 +219,8 @@ def record_run(result: CollectionResult, trigger: str = "manual") -> int:
                 result.finished_at or now,
                 1 if success else 0,
                 result.finished_at or now,
-                1 if success else 0,
+                # Keep the previous error on success *and* on skips.
+                1 if (success or skipped) else 0,
                 ("; ".join(result.errors)[:1000] if result.errors else f"status={result.status}"),
                 failures,
                 avg,

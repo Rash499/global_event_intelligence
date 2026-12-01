@@ -79,8 +79,20 @@ class CollectionResult:
     records_rejected: int = 0
     records_duplicate: int = 0
     records_failed: int = 0
+    records_skipped: int = 0
     events_created: int = 0
     events_updated: int = 0
+    # Per-provider *processing* attribution (Phase 2 §2/§3), filled by
+    # the ingestion service from records actually carrying this
+    # provider's identity — never from cycle-wide totals.
+    articles_created: int = 0
+    articles_duplicate: int = 0
+    observations_received: int = 0
+    observations_created: int = 0
+    observations_updated: int = 0
+    observations_rejected: int = 0
+    observations_failed: int = 0
+    processing_status: str = "not_run"
     articles: list[dict] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
     details: dict = field(default_factory=dict)
@@ -114,8 +126,17 @@ class CollectionResult:
             "records_rejected": self.records_rejected,
             "records_duplicate": self.records_duplicate,
             "records_failed": self.records_failed,
+            "records_skipped": self.records_skipped,
             "events_created": self.events_created,
             "events_updated": self.events_updated,
+            "articles_created": self.articles_created,
+            "articles_duplicate": self.articles_duplicate,
+            "observations_received": self.observations_received,
+            "observations_created": self.observations_created,
+            "observations_updated": self.observations_updated,
+            "observations_rejected": self.observations_rejected,
+            "observations_failed": self.observations_failed,
+            "processing_status": self.processing_status,
             "errors": self.errors[:10],
             "details": self.details,
             "skipped_reason": self.skipped_reason,
@@ -295,6 +316,7 @@ class SourceProvider:
         result.records_received = len(raw_records)
 
         accepted: list[dict] = []
+        normalise_started = time.perf_counter()
         for record in raw_records:
             try:
                 normalised = self.normalise(record)
@@ -319,6 +341,9 @@ class SourceProvider:
 
         result.articles = accepted
         result.records_accepted = len(accepted)
+        result.details["normalization_ms"] = round(
+            (time.perf_counter() - normalise_started) * 1000, 2
+        )
         result.duration_ms = duration
 
         if result.errors and accepted:
