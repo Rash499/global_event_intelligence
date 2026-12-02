@@ -5,6 +5,7 @@ import FlatMap from "../globe/FlatMap.jsx";
 import MapToolbar from "./map/MapToolbar.jsx";
 import MapIntelPanel from "./map/MapIntelPanel.jsx";
 import MapDock from "./map/MapDock.jsx";
+import OverviewView from "./OverviewView.jsx";
 import { Icon } from "../shell/icons.jsx";
 import WeatherModeToggle from "../weather/WeatherModeToggle.jsx";
 import useApiResource from "../../hooks/useApiResource";
@@ -658,6 +659,18 @@ export default function MapView({
     });
   }
   dockTabs.push({ id: "intel", label: "Intel" });
+  dockTabs.unshift({
+    id: "summary",
+    label: "Summary",
+    // The existing Overview view, unchanged, minus its page header: the dock
+    // already provides the heading, and a second h1 inside a tabpanel would
+    // break the heading order.
+    content: () => (
+      <div className="ws-dock-summary">
+        <OverviewView onSelectEvent={(event) => onSelectEvent?.(event)} />
+      </div>
+    ),
+  });
 
   return (
     <div className="ws-view ws-map ws-map-view">

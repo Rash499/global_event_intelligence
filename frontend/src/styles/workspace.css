@@ -1762,3 +1762,38 @@
     overflow-y: visible;
   }
 }
+
+/* --- Summary tab: the Overview view, re-parented into the dock --------- */
+/* The dock is a narrow column, so the view's own multi-column grid and page
+ * header must not apply here. Its panels and stats stack. */
+.ws-dock-summary .ws-view-head {
+  display: none;
+}
+
+.ws-dock-summary .ws-view {
+  gap: 10px;
+  padding-bottom: 0;
+}
+
+.ws-dock-summary .ws-stat-grid,
+.ws-dock-summary .ws-grid-3 {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.ws-dock-summary .ws-stat {
+  padding: 10px 12px;
+}
+
+.ws-dock-summary .ws-stat-value {
+  font-size: 22px;
+}
+
+.ws-dock-summary .ws-panel-head {
+  padding: 10px 12px 0;
+}
+
+.ws-dock-summary .ws-panel-body {
+  padding: 8px 12px 12px;
+  gap: 8px;
+}
