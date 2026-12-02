@@ -247,6 +247,38 @@ test("responsive sweep: no horizontal overflow and the map stays usable", async 
   }
 });
 
+test("dock: tabs are reachable and switch panels at desktop and tablet widths", async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginAndOpen(page, request);
+
+  const dock = page.getByRole("complementary", { name: /Intelligence dock/ });
+  await expect(dock).toBeVisible();
+
+  // Tab strip is a real tablist with the three panels the reorganization
+  // consolidated: Summary (Overview), Events (the in-view list), Intel.
+  const tablist = dock.getByRole("tablist");
+  await expect(tablist).toBeVisible();
+  const summary = dock.getByRole("tab", { name: /Summary/ });
+  const intel = dock.getByRole("tab", { name: /Intel/ });
+  await expect(summary).toBeVisible();
+  await expect(intel).toBeVisible();
+
+  // Keyboard-operable: arrow keys move selection and the panel follows.
+  await intel.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(summary).toHaveAttribute("aria-selected", "true");
+  await expect(dock.getByRole("tabpanel")).toHaveAttribute("aria-labelledby", await summary.getAttribute("id"));
+
+  await intel.click();
+  await expect(intel).toHaveAttribute("aria-selected", "true");
+
+  // Tablet: the dock overlays rather than stacking below the canvas.
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(dock).toBeVisible();
+  const style = await dock.evaluate((el) => getComputedStyle(el).position);
+  expect(style).toBe("absolute");
+});
+
 test("map dominates the workspace and expands when the panel collapses", async ({ page, request }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await loginAndOpen(page, request);

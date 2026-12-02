@@ -216,3 +216,35 @@ renames or relocates those. I will update selectors where the structure
 legitimately changed and keep every assertion's intent; where an assertion
 cannot survive the move, I will say which and why rather than deleting it
 quietly.
+
+---
+
+## 6. Outcome (updated after implementation)
+
+| Phase | Status | Commit subject |
+| --- | --- | --- |
+| P1 consolidated rail | **done** | `refactor(nav): consolidate the rail from 11 destinations to 10 across 3 groups` |
+| P2 Summary dock tab | **done** | folded into `feat(map): Summary dock tab; shared page frame` |
+| P3 tabbed dock | **done** | `feat(map): tabbed right dock with Events + Intel panels` |
+| P4 shared page frame | **done** | folded into the same commit as P2 |
+| P5 tablet / mobile dock | **done** | dock responsive ladder + a new e2e assertion |
+| P6 delete dead files | **done** | `chore(ui): delete the components the reorganization made unreachable` |
+
+### What the audit predicted vs what happened
+
+| Prediction | Reality |
+| --- | --- |
+| 7 root-level files are dead | **Correct**, and `GlobalEventDashboard` was dead too once approved — but it had 6 hidden siblings in `global-event-dashboard/`, plus `event-details/` and `country/` were reachable only through the two dead dashboards. **30 files removed, not 7.** |
+| 5 live files "look dead" | Correct — `Footer`, `AlertToast`, `Globe` shim and `HistoricalIntelligenceDashboard` are all still in use and were kept. Deleting on appearance would have broken the app. |
+| Overview's route must survive | Correct, and it needed one extra change the audit did not foresee: with `overview` no longer a section, it had to be added back to `SECTION_PAGES` explicitly or navigation would have fallen through to the unknown-page fallback. |
+| e2e selectors will legitimately change (R4) | One selector changed (the rail's Overview button). Two others broke for a different reason — a real `className` bug, not the reorganization. |
+
+### Regressions found during implementation
+
+1. **`MapDock` blanked itself** — selection was corrected in a `useEffect` that ran before the caller's tabs resolved. Fixed by deriving the effective tab during render. Caught by the new unit test.
+2. **`MapDock` lost its own classes** — `...rest` spread `className` over `ws-map-aside ws-dock`, so every rule keyed on `.ws-map-aside` stopped applying and the mobile bottom sheet could never match `.ws-map-aside.is-sheet`. Caught by e2e, missed by unit tests; a regression test now asserts all three classes.
+
+### Not done
+
+- **Screenshots.** No browser in this environment. `docs/design/screenshots/` was deliberately not created rather than filled with placeholders.
+- **`dashboard` page retired entirely** (route, reducer case, `SECTION_PAGES`, both derive helpers). It rendered `events={[]}` and nothing dispatched its action.
