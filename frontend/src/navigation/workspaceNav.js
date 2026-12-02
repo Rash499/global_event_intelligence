@@ -21,19 +21,30 @@
  *   dashboard   analytics dashboard (existing feature, kept as-is)
  */
 
+/**
+ * Top-level navigation.
+ *
+ * The app is map-first: the map is home and everything else is either a
+ * supporting workspace or live data docked beside it.
+ *
+ * `overview` is deliberately NOT a rail item. Its content is the map dock's
+ * Summary tab, and its route is still reachable (`navReducer` keeps handling
+ * `{type: "overview"}`, which the History page's "back" action dispatches).
+ * Removing the entry here only removes the competing top-level destination.
+ */
 export const workspaceSections = [
   { id: "map", label: "Global Map", group: "Monitor" },
-  { id: "overview", label: "Overview", group: "Monitor" },
   { id: "events", label: "Events", group: "Monitor" },
   { id: "alerts", label: "Alerts", group: "Monitor" },
+
   { id: "countries", label: "Countries", group: "Analyse" },
   { id: "entities", label: "Entities", group: "Analyse" },
   { id: "historical", label: "Historical Intelligence", group: "Analyse" },
 
-  { id: "reports", label: "Reports", group: "Intelligence" },
-  { id: "evaluation", label: "Evaluation", group: "Intelligence" },
+  { id: "reports", label: "Reports", group: "Operate" },
   { id: "providers", label: "Providers", group: "Operate" },
   { id: "system", label: "System", group: "Operate" },
+  { id: "evaluation", label: "Evaluation", group: "Operate" },
 ];
 
 /** Sections whose primary surface is the globe/weather map. */

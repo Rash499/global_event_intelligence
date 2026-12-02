@@ -46,6 +46,8 @@ export default function NavigationRail({
 
   const go = (id) => {
     onCloseMobile?.();
+    // "overview" is no longer a rail item (it is the map dock's Summary tab),
+    // but the handler stays so a caller can still request that route.
     if (id === "overview" && onOverview) onOverview();
     else onNavigate?.(id);
   };
