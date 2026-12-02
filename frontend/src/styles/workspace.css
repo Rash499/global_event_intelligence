@@ -1675,3 +1675,90 @@
     height: clamp(260px, calc(100dvh - 200px), 420px);
   }
 }
+
+/* ==================================================================== */
+/* Map dock — tabbed right column                                       */
+/*                                                                      */
+/* Layout only. The panels inside keep their own existing styling; this */
+/* block governs the tab strip, the panel slot and the scroll region.   */
+/* ==================================================================== */
+
+.ws-dock {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-height: 0;
+}
+
+.ws-dock-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 2px;
+  margin: 0 0 8px;
+  padding: 2px;
+  overflow-x: auto;
+  border: 1px solid var(--c-line);
+  border-radius: 8px;
+  background: rgba(4, 12, 20, 0.6);
+  scrollbar-width: none;
+}
+
+.ws-dock-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.ws-dock-tab {
+  flex: 1 1 auto;
+  min-height: 28px;
+  padding: 6px 9px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--c-text-tertiary);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.ws-dock-tab:hover {
+  color: var(--c-text-primary);
+  background: var(--c-raised);
+}
+
+.ws-dock-tab.is-active {
+  color: var(--c-text-primary);
+  background: var(--c-accent-soft);
+  box-shadow: inset 0 0 0 1px rgba(66, 201, 255, 0.22);
+}
+
+.ws-dock-tab-count {
+  margin-left: 5px;
+  color: var(--c-text-tertiary);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.ws-dock-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  outline: none;
+}
+
+/* The dock's panel slot already provides the scroll container, so the
+ * panels inside must not create a second one. */
+.ws-dock-panel > .ws-panel,
+.ws-dock-panel > div {
+  min-height: 0;
+}
+
+@media (max-width: 900px) {
+  .ws-dock-panel {
+    overflow-y: visible;
+  }
+}

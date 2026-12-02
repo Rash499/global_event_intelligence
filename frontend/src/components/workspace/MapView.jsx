@@ -4,6 +4,7 @@ import Globe from "../Globe.jsx";
 import FlatMap from "../globe/FlatMap.jsx";
 import MapToolbar from "./map/MapToolbar.jsx";
 import MapIntelPanel from "./map/MapIntelPanel.jsx";
+import MapDock from "./map/MapDock.jsx";
 import { Icon } from "../shell/icons.jsx";
 import WeatherModeToggle from "../weather/WeatherModeToggle.jsx";
 import useApiResource from "../../hooks/useApiResource";
@@ -97,6 +98,9 @@ export default function MapView({
   const [panelOpen, setPanelOpen] = useState(
     () => typeof window === "undefined" || window.innerWidth >= 1024
   );
+  // Which dock panel is showing. Separate from panelOpen so collapsing and
+  // reopening the dock returns the analyst to the tab they were reading.
+  const [dockTab, setDockTab] = useState("intel");
   // Advanced filters (client-side over the fetched rows, so markers,
   // list, clusters, heatmap and statistics always agree).
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -609,6 +613,52 @@ export default function MapView({
     setZoomSignal({ dir, nonce: Date.now() });
   }, []);
 
+  {/* Dock tabs. "Intel" is the existing MapIntelPanel (rendered as the
+      dock's children so its props stay untouched). "Events" is the
+      existing in-view list, moved here from under the canvas so the dock
+      and the list cannot show different slices of the same filter set. */}
+  const dockTabs = [];
+  if (mode === "events") {
+    dockTabs.push({
+      id: "events",
+      label: "Events",
+      count: visibleItems.length,
+      content: () => (
+        <div className="ws-events-drawer-body">
+          {visibleItems.length === 0 ? (
+            <p className="ws-muted ws-small">No events match the current filters.</p>
+          ) : (
+            <>
+              <ul className="ws-view-list">
+                {visibleItems.slice(0, 30).map((event) => (
+                  <li key={event.id} className={selected?.id === event.id ? "is-selected" : ""}>
+                    <button
+                      type="button"
+                      className="ws-rank-link"
+                      aria-current={selected?.id === event.id || undefined}
+                      onClick={() => selectFromList(event)}
+                    >
+                      {event.title}
+                    </button>
+                    <span className="ws-muted ws-small">
+                      {(event.category || "unclassified").replace(/_/g, " ")} · {event.country || event.location_text || "location not specified"} · sev {formatNumber(pointSeverity(event), 1)} · imp {formatNumber(pointImportanceScore(event), 1)} · pri {formatNumber(pointPriorityScore(event), 1)} · {formatDateTime(event.occurred_at)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {visibleItems.length > 30 && (
+                <p className="ws-muted ws-small">
+                  Showing 30 of {formatNumber(visibleItems.length)} — open the Event Explorer for the full filtered list.
+                </p>
+              )}
+            </>
+          )}
+        </div>
+      ),
+    });
+  }
+  dockTabs.push({ id: "intel", label: "Intel" });
+
   return (
     <div className="ws-view ws-map ws-map-view">
       <header className="ws-view-head">
@@ -837,6 +887,7 @@ export default function MapView({
         </p>
       )}
 
+
       <div className={panelOpen ? "ws-map-grid" : "ws-map-grid is-panel-collapsed"}>
         <div className="ws-map-main">
         <div className="ws-map-canvas" ref={canvasRef}>
@@ -961,7 +1012,7 @@ export default function MapView({
           </div>
         </div>
 
-        {mode === "events" && visibleItems.length > 0 && (
+        {mode === "events" && visibleItems.length > 0 && dockTab !== "events" && (
           <div className="ws-events-drawer">
             <button
               type="button"
@@ -1004,31 +1055,14 @@ export default function MapView({
         </div>
 
 {panelOpen && (
-        <aside className={selected || selectedCluster || selectedCountryLocal ? "ws-map-aside is-sheet" : "ws-map-aside"}>
-          <div className="ws-intel-head">
-            <strong>
-              <Icon name={selected ? "pin" : selectedCluster ? "cluster" : selectedCountryLocal ? "countries" : "map"} size={16} />{" "}
-              Intelligence ·{" "}
-              <span className="ws-intel-context">
-                {selected ? "Event" : selectedCluster ? "Cluster" : selectedCountryLocal ? "Country" : "Global"}
-              </span>
-            </strong>
-            <span>
-              {selected && (
-                <button type="button" className="ws-intel-collapse" onClick={detail.reload} title="Reload event detail">
-                  Refresh
-                </button>
-              )}
-              <button
-                type="button"
-                className="ws-intel-collapse"
-                aria-label="Collapse intelligence panel"
-                onClick={() => setPanelOpen(false)}
-              >
-                <Icon name="panelRight" size={15} />
-              </button>
-            </span>
-          </div>
+        <MapDock
+          className={selected || selectedCluster || selectedCountryLocal ? "is-sheet" : undefined}
+          open={panelOpen}
+          onOpenChange={setPanelOpen}
+          context={selected ? "Event" : selectedCluster ? "Cluster" : selectedCountryLocal ? "Country" : "Global"}
+          tabs={dockTabs}
+          defaultTab="intel"
+        >
           <MapIntelPanel
             mode={mode}
             days={days}
@@ -1075,7 +1109,7 @@ export default function MapView({
             showEmpty={displayItems.length === 0 && !layer.loading && !layer.error}
             majorDefinition={layer.data?.major_definition}
           />
-        </aside>
+        </MapDock>
         )}
       </div>
 
