@@ -9,6 +9,7 @@ import WorkspaceHeader from "./components/shell/WorkspaceHeader.jsx";
 import Footer from "./components/Footer";
 import PageTransition from "./components/ui/PageTransition";
 import ViewErrorBoundary from "./components/ui/ViewErrorBoundary";
+import PageFrame from "./components/workspace/PageFrame";
 import CommandPalette from "./components/workspace/CommandPalette";
 import { ViewFallback } from "./components/ui/Skeleton";
 import OverviewView from "./components/workspace/OverviewView";
@@ -26,8 +27,6 @@ const ProvidersView = lazy(() => import("./components/workspace/ProvidersView"))
 const ReportsView = lazy(() => import("./components/workspace/ReportsView"));
 const EvaluationView = lazy(() => import("./components/workspace/EvaluationView"));
 const SystemView = lazy(() => import("./components/workspace/SystemView"));
-const CountryDashboard = lazy(() => import("./components/CountryDashboard"));
-const GlobalEventDashboard = lazy(() => import("./components/GlobalEventDashboard"));
 const HistoricalIntelligenceDashboard = lazy(() => import("./components/HistoricalIntelligenceDashboard"));
 const WeatherDashboard = lazy(() => import("./components/weather/WeatherDashboard"));
 const CountryMiniMap = lazy(() => import("./components/weather/CountryMiniMap"));
@@ -272,12 +271,12 @@ function IntelligenceWorkspace({ user, onLogout }) {
     switch (screen) {
       case "country":
         return (
-          <main className="app app-page">
+          <PageFrame>
             <CountriesView
               initialSelection={{ country: selectedCountry?.code, name: selectedCountry?.name }}
               onSelectEvent={openEvent}
             />
-          </main>
+          </PageFrame>
         );
       case "weather-detail":
         return (
@@ -293,7 +292,7 @@ function IntelligenceWorkspace({ user, onLogout }) {
         );
       case "event":
         return (
-          <main className="app app-page">
+          <PageFrame>
             <EventInvestigation
               eventId={selectedEvent?.id || selectedEventId || pendingEvent?.id}
               initialEvent={selectedEvent?.title ? { ...selectedEvent, ...pendingEvent } : pendingEvent}
@@ -301,21 +300,21 @@ function IntelligenceWorkspace({ user, onLogout }) {
               onSelectEvent={(event) => openEvent(event)}
               onOpenCountry={(country) => dispatch({ type: "selectCountry", country })}
             />
-          </main>
+          </PageFrame>
         );
       case "events":
         return (
-          <main className="app app-page">
+          <PageFrame>
             <EventsView
               initialFilters={nav.pendingFilters}
               onSelectEvent={openEvent}
               onNavigate={navigate}
             />
-          </main>
+          </PageFrame>
         );
       case "map":
         return (
-          <main className="app app-page">
+          <PageFrame>
             <MapView
               mode={mode}
               onModeChange={(next) => dispatch({ type: "setMode", mode: next })}
@@ -328,61 +327,55 @@ function IntelligenceWorkspace({ user, onLogout }) {
               selectedCountryCode={selectedCountry?.code}
               initialFilters={nav.pendingFilters}
             />
-          </main>
+          </PageFrame>
         );
       case "entities":
         return (
-          <main className="app app-page">
+          <PageFrame>
             <EntitiesView initialSelection={nav.pendingFilters} onSelectEvent={openEvent} />
-          </main>
+          </PageFrame>
         );
       case "alerts":
         return (
-          <main className="app app-page">
+          <PageFrame>
             <AlertsView onSelectEvent={openEvent} />
-          </main>
+          </PageFrame>
         );
       case "providers":
         return (
-          <main className="app app-page">
+          <PageFrame>
             <ProvidersView />
-          </main>
+          </PageFrame>
         );
       case "reports":
         return (
-          <main className="app app-page">
+          <PageFrame>
             <ReportsView onSelectEvent={openEvent} />
-          </main>
+          </PageFrame>
         );
       case "evaluation":
         return (
-          <main className="app app-page">
+          <PageFrame>
             <EvaluationView />
-          </main>
+          </PageFrame>
         );
       case "system":
         return (
-          <main className="app app-page">
+          <PageFrame>
             <SystemView />
-          </main>
+          </PageFrame>
         );
       case "historical":
         return (
-          <main className="app app-page">
+          <PageFrame>
             <HistoricalIntelligenceDashboard onBack={() => dispatch({ type: "overview" })} />
-          </main>
-        );
-      case "dashboard":
-        return (
-          <main className="app app-page">
-            <GlobalEventDashboard events={[]} />
-          </main>
+          </PageFrame>
         );
       case "countries":
         return (
-          <main className="app app-page">
+          <PageFrame>
             <CountriesView onSelectEvent={openEvent} />
-          </main>
+          </PageFrame>
         );
       case "overview":
       default:
@@ -390,9 +383,9 @@ function IntelligenceWorkspace({ user, onLogout }) {
         // workspace lives only on the "map" screen - rendering a second
         // MapView here made Overview a competing map dashboard.
         return (
-          <main className="app app-page">
+          <PageFrame>
             <OverviewView onSelectEvent={openEvent} onNavigate={navigate} />
-          </main>
+          </PageFrame>
         );
     }
   }, [
