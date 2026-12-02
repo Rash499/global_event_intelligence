@@ -92,6 +92,21 @@ describe("MapDock", () => {
     expect(onOpenChange).toHaveBeenCalledWith(true);
   });
 
+  it("keeps its own classes when a caller passes one", () => {
+    // Regression: className arriving through ...rest used to REPLACE the
+    // dock's classes, so the aside lost .ws-map-aside entirely and every
+    // style keyed on it stopped applying.
+    const { container } = render(
+      <MapDock tabs={tabs} onOpenChange={() => {}} className="is-sheet">
+        <p>x</p>
+      </MapDock>
+    );
+    const aside = container.querySelector("aside");
+    expect(aside).toHaveClass("ws-map-aside");
+    expect(aside).toHaveClass("ws-dock");
+    expect(aside).toHaveClass("is-sheet");
+  });
+
   it("hides the tab strip for a single panel", () => {
     render(
       <MapDock tabs={[{ id: "intel", label: "Intel" }]} onOpenChange={() => {}}>

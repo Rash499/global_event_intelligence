@@ -25,6 +25,7 @@ export default function MapDock({
   open = true,
   onOpenChange,
   children,
+  className = "",
   ...rest
 }) {
   const baseId = useId();
@@ -81,7 +82,7 @@ export default function MapDock({
   const active = enabledTabs.find((tab) => tab.id === resolvedId) || enabledTabs[0];
 
   return (
-    <aside className="ws-map-aside ws-dock" aria-label={`${title} dock`} {...rest}>
+    <aside className={`ws-map-aside ws-dock ${className}`.trim()} aria-label={`${title} dock`} {...rest}>
       <div className="ws-intel-head">
         <strong>
           {title}
