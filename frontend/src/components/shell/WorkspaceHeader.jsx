@@ -78,11 +78,10 @@ export default function WorkspaceHeader({
       {/* No aria-label: the accessible name comes from the visible
           text itself ("Global Intelligence / OPERATIONS WORKSPACE"),
           which is what voice-control users speak (axe
-          label-content-name-mismatch, WCAG 2.5.3). */}
-      {/* aria-label matches the visible text (WCAG 2.5.3) and keeps
-          an accessible name at mobile widths where the text is
-          visually hidden (QA UIX-02). */}
-      <button className="navbar-brand ws-header-brand" aria-label="Global Intelligence" onClick={() => onNavigate?.("map")}>
+          label-content-name-mismatch, WCAG 2.5.3). At mobile widths
+          the text is visually hidden (not display:none) so the
+          name still computes (QA UIX-02). */}
+      <button className="navbar-brand ws-header-brand" onClick={() => onNavigate?.("map")}>
         <span className="navbar-orbit" aria-hidden="true">
           <i />
           <i />
@@ -96,7 +95,7 @@ export default function WorkspaceHeader({
 
       <div className="ws-header-spacer" />
 
-      <button type="button" className="navbar-search ws-header-search" aria-label="Search" onClick={onOpenSearch}>
+      <button type="button" className="navbar-search ws-header-search" onClick={onOpenSearch}>
         <Icon name="search" size={16} />
         <span className="navbar-search-text">Search</span>
         <kbd>⌘K</kbd>

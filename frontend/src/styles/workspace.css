@@ -1052,7 +1052,16 @@
 
 @media (max-width: 1180px) {
   .navbar-links { gap: 10px; }
-  .navbar-search-text, .navbar-search kbd { display: none; }
+  /* Visually hidden (not display:none) so the search button keeps
+     its accessible name at this width (QA UIX-02). */
+  .navbar-search-text, .navbar-search kbd {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
   .ws-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ws-grid-main-aside { grid-template-columns: minmax(0, 1fr); }
   .ws-map-grid { grid-template-columns: minmax(0, 1fr); }

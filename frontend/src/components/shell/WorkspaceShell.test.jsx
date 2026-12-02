@@ -120,7 +120,7 @@ describe("Workspace shell (header + rail)", () => {
 
   it("opens the command palette", async () => {
     const { user, onOpenSearch } = setup();
-    await user.click(screen.getByRole("button", { name: "Search" }));
+    await user.click(screen.getByRole("button", { name: "Search⌘K" }));
     expect(onOpenSearch).toHaveBeenCalledTimes(1);
   });
 
@@ -202,7 +202,9 @@ describe("WorkspaceHeader provider health (QA fixes)", () => {
 
   it("brand and search buttons keep accessible names (UIX-02)", () => {
     render(<WorkspaceHeader user={null} />);
-    expect(screen.getByRole("button", { name: "Global Intelligence" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Search" })).toBeInTheDocument();
+    // Names derive from the visible text (WCAG 2.5.3); the CSS keeps
+    // that text available to the name computation at mobile widths.
+    expect(screen.getByRole("button", { name: /Global Intelligence/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Search/ })).toBeInTheDocument();
   });
 });

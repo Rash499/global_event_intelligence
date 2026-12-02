@@ -335,7 +335,16 @@ body {
 
 @media (max-width: 1050px) {
   .navbar-brand { min-width: auto; }
-  .navbar-brand span:last-child { display: none; }
+  /* Visually hidden (not display:none) so the button keeps its
+     accessible name at this width (QA UIX-02). */
+  .navbar-brand span:last-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
   .navbar-links { overflow-x: auto; justify-content: flex-start; }
   .account-copy, .account-chevron { display: none; }
   .footer-inner { grid-template-columns: 1fr 1fr; }
