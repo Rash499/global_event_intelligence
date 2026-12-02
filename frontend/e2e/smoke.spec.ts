@@ -24,7 +24,14 @@ test("login, map loads, alerts view is accessible", async ({ page, request }) =>
   }, session.access_token);
   await page.goto("/");
   const navigation = page.getByRole("navigation", { name: "Workspace" });
-  await expect(navigation.getByRole("button", { name: /Overview/ })).toBeVisible();
+  // The app is map-first: the rail leads with the map and Overview is no
+  // longer a top-level destination (its content is the map dock's Summary
+  // tab). Assert the consolidated set rather than the old 11 items.
+  await expect(navigation.getByRole("button", { name: /Global Map/ })).toBeVisible();
+  await expect(navigation.getByRole("button", { name: /Events/ })).toBeVisible();
+  await expect(navigation.getByRole("button", { name: /Countries/ })).toBeVisible();
+  await expect(navigation.getByRole("button", { name: /Providers/ })).toBeVisible();
+  await expect(navigation.getByRole("button", { name: /^Overview$/ })).toHaveCount(0);
   await navigation.getByRole("button", { name: /Map/ }).click();
   await expect(page.getByText("Spatial convergence", { exact: true })).toBeVisible();
   // Map layers live in the floating toolbar's "More" popover.
