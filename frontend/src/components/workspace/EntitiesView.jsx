@@ -90,7 +90,14 @@ export default function EntitiesView({ initialSelection, onSelectEvent }) {
             <Empty title="Select an entity">Pick an entity to see its events, aliases and relationships.</Empty>
           ) : detail.error ? (
             <ErrorState error={detail.error} onRetry={detail.reload} title="Entity could not be loaded" />
-          ) : detail.loading && !detail.data ? (
+          ) : !detail.data || detail.data.id !== selected ? (
+            // Data for the *current* selection has not arrived yet.
+            // useApiResource sets loading in an effect, so the first
+            // render after a click still has data=null (or the
+            // previous entity's data while refetching): rendering the
+            // detail dereferenced detail.data.name and crashed, or
+            // showed the wrong entity. Show loading until the payload
+            // matches the selection.
             <Loading label="Loading entity" />
           ) : (
             <>
