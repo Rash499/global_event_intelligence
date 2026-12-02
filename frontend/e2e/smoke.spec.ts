@@ -182,6 +182,12 @@ test("mobile: intelligence panel starts collapsed so the map is visible first", 
 });
 
 test("responsive sweep: no horizontal overflow and the map stays usable", async ({ page, request }) => {
+  // Nine resizes plus nine lazy chart chunks in a 60s budget that already
+  // ran out once at 375x812 with the same SHA passing on another runner.
+  // This test measures the map at each width; it does not test how fast
+  // that surface hydrates.
+  test.setTimeout(150_000);
+
   const viewports = [
     { width: 1920, height: 1080 },
     { width: 1600, height: 900 },
@@ -223,7 +229,12 @@ test("responsive sweep: no horizontal overflow and the map stays usable", async 
     });
     expect(overflow.body, `body overflow at ${size.width}x${size.height}`).toBeLessThanOrEqual(1);
     expect(overflow.view, `workspace overflow at ${size.width}x${size.height}: ${JSON.stringify(overflow.worst)}`).toBeLessThanOrEqual(1);
-    const box = await canvas.boundingBox();
+    // Wrapped so a slow resize reports the offending viewport instead of
+    // timing out somewhere inside boundingBox().
+    const box = await canvas
+      .boundingBox({ timeout: 15_000 })
+      .catch(() => null);
+    expect(box, `canvas box measurable at ${size.width}x${size.height}`).not.toBeNull();
     expect(box.width, `map width at ${size.width}x${size.height}`).toBeGreaterThan(size.width * 0.4);
     expect(box.height, `map height at ${size.width}x${size.height}`).toBeGreaterThan(240);
   }
