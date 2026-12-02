@@ -259,13 +259,18 @@ test("dock: tabs are reachable and switch panels at desktop and tablet widths", 
   const tablist = dock.getByRole("tablist");
   await expect(tablist).toBeVisible();
   const summary = dock.getByRole("tab", { name: /Summary/ });
+  const events = dock.getByRole("tab", { name: /Events/ });
   const intel = dock.getByRole("tab", { name: /Intel/ });
   await expect(summary).toBeVisible();
   await expect(intel).toBeVisible();
 
   // Keyboard-operable: arrow keys move selection and the panel follows.
+  // Tab order is Summary, Events, Intel, so ArrowLeft from Intel reaches
+  // Events, and Home jumps to the first tab.
   await intel.focus();
   await page.keyboard.press("ArrowLeft");
+  await expect(events).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Home");
   await expect(summary).toHaveAttribute("aria-selected", "true");
   await expect(dock.getByRole("tabpanel")).toHaveAttribute("aria-labelledby", await summary.getAttribute("id"));
 
