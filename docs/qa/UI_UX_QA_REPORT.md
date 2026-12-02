@@ -168,3 +168,7 @@ The available task brief retained the request for 12 decision answers but not an
 10. **Are System migration and scheduling labels reliable? — NO.** Migration objects stringify as `[object Object]`; provider-eligible jobs say “scheduled” although the global scheduler is disabled and `next_run_at` is null.
 11. **Is production performance proven acceptable? — PARTIALLY.** Local production-preview timings and asset sizes were measured, but the software renderer, long tasks, mobile outlier, and lack of field/device/network tests prevent a production performance sign-off.
 12. **Is this audited baseline release-ready? — NO.** The UI/UX status is **FAIL**; the separate security/reliability report is an additional NO-GO for public or multi-account release.
+
+## Additional project-wide QA follow-up
+
+The subsequent cross-project regression, API-contract, isolated startup/auth smoke, coverage, and configuration checks are recorded separately in [`PROJECT_QA_FOLLOWUP_REPORT.md`](PROJECT_QA_FOLLOWUP_REPORT.md). That follow-up does **not** change this report's UI/UX FAIL decision or mark any rendered UI finding fixed; its local application-source snapshot remains `bfdc4e8`. GitHub CI for PR #68 reported success for backend, frontend, and E2E jobs, but those remote checks and this local follow-up are recorded as separate evidence.
