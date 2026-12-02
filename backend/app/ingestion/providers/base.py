@@ -291,7 +291,12 @@ class SourceProvider:
             except asyncio.CancelledError:
                 raise
             except Exception as exc:  # noqa: BLE001 - provider errors are data
-                message = f"{type(exc).__name__}: {exc}"
+                # Provider exceptions can embed credential-bearing
+                # URLs (e.g. FIRMS map key): redact before the message
+                # reaches logs, run records or health surfaces (SEC-02).
+                from ...security.redaction import redact_secrets
+
+                message = redact_secrets(f"{type(exc).__name__}: {exc}")
                 logger.warning(
                     "[PROVIDER] %s fetch attempt %s/%s failed: %s",
                     self.key, attempt, attempts, message,

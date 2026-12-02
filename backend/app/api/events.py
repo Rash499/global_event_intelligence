@@ -49,8 +49,33 @@ class ImageMetaParser(HTMLParser):
             self.image_url = values.get("content")
 
 
+# Discovery results are cached process-locally (QA H6): without this,
+# repeated event views re-fetch publisher pages on every request.
+# Successes cache for an hour; failures briefly, so a down publisher
+# is not hammered per view either.
+_IMAGE_CACHE: dict[str, tuple[float, str | None]] = {}
+_IMAGE_CACHE_SUCCESS_TTL = 3600.0
+_IMAGE_CACHE_FAILURE_TTL = 300.0
+
+
 async def discover_image_url(url: str) -> str | None:
     """Fetch an article page safely and read its social image metadata."""
+    import time as _time
+
+    cached = _IMAGE_CACHE.get(url)
+    if cached is not None:
+        cached_at, cached_value = cached
+        ttl = _IMAGE_CACHE_SUCCESS_TTL if cached_value else _IMAGE_CACHE_FAILURE_TTL
+        if _time.monotonic() - cached_at < ttl:
+            return cached_value
+    discovered = await _discover_image_url_uncached(url)
+    if len(_IMAGE_CACHE) > 2000:
+        _IMAGE_CACHE.clear()
+    _IMAGE_CACHE[url] = (_time.monotonic(), discovered)
+    return discovered
+
+
+async def _discover_image_url_uncached(url: str) -> str | None:
     try:
         result = await safe_fetch(url)
     except SsrfError as exc:

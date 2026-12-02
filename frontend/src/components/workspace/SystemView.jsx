@@ -54,7 +54,7 @@ export default function SystemView() {
             <div><dt>Integrity check</dt><dd>{db.integrity || "not run"}</dd></div>
             <div><dt>Path</dt><dd>{db.path || "unknown"}</dd></div>
             {Array.isArray(migrations.applied) && (
-              <div><dt>Applied</dt><dd>{migrations.applied.map((version) => `v${version}`).join(", ") || "none"}</dd></div>
+              <div><dt>Applied</dt><dd>{migrations.applied.map((entry) => `v${typeof entry === "object" ? entry.version : entry}`).join(", ") || "none"}</dd></div>
             )}
             <div><dt>Schema current</dt><dd>{migrations.up_to_date ? "yes" : "no — migrations pending"}</dd></div>
             {db.error && <div><dt>Error</dt><dd className="ws-error-text">{db.error}</dd></div>}
@@ -81,7 +81,11 @@ export default function SystemView() {
               {scheduler.jobs.map((job) => (
                 <li key={job.provider}>
                   <strong>{job.provider}</strong>
-                  <Badge tone={job.enabled ? "ok" : "muted"}>{job.enabled ? "scheduled" : "not scheduled"}</Badge>
+                  {/* Per-provider eligibility is not scheduling: when
+                      the global scheduler is off, say so (QA UIX-07). */}
+                  <Badge tone={scheduler.enabled && job.enabled ? "ok" : "muted"}>
+                    {!scheduler.enabled ? "scheduler off" : job.enabled ? "scheduled" : "not scheduled"}
+                  </Badge>
                   <span className="ws-muted">every {formatNumber((job.interval_seconds || 0) / 60)} min</span>
                   {job.next_run_at && <span className="ws-muted">next {formatDateTime(job.next_run_at)}</span>}
                 </li>

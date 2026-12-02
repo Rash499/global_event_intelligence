@@ -135,7 +135,7 @@ def backup_database(reason: str = "manual") -> dict:
     return {"created": True, "path": str(target)}
 
 
-HISTORICAL_RETENTION_DAYS = max(1, settings.historical_retention_days)
+HISTORICAL_RETENTION_DAYS = max(30, settings.historical_retention_days)
 
 
 def purge_expired_events(retention_days: int | None = None) -> int:

@@ -16,7 +16,55 @@ export default function CommandPalette({ open, onClose, onNavigate, onOpenEvent,
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const inputRef = useRef(null);
+  const paletteRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const [cursor, setCursor] = useState(0);
+
+  // Focus containment for the aria-modal dialog (QA UIX-03): Tab
+  // cycles inside the palette, Escape closes from anywhere, and
+  // closing returns focus to the control that opened it.
+  useEffect(() => {
+    if (!open) return undefined;
+    const previouslyFocused = document.activeElement;
+    const onGlobalKeyDown = (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const root = paletteRef.current;
+      if (!root) return;
+      const focusable = root.querySelectorAll(
+        "input, button, [tabindex]:not([tabindex='-1'])",
+      );
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (!root.contains(document.activeElement)) {
+        event.preventDefault();
+        first.focus();
+      } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onGlobalKeyDown, true);
+    return () => {
+      document.removeEventListener("keydown", onGlobalKeyDown, true);
+      if (
+        previouslyFocused &&
+        typeof previouslyFocused.focus === "function" &&
+        !paletteRef.current?.contains(previouslyFocused)
+      ) {
+        previouslyFocused.focus();
+      }
+    };
+  }, [open ]);
 
   useEffect(() => {
     if (!open) {
@@ -144,6 +192,7 @@ export default function CommandPalette({ open, onClose, onNavigate, onOpenEvent,
   return (
     <div className="ws-palette-backdrop" role="presentation" onClick={onClose}>
       <div
+        ref={paletteRef}
         className="ws-palette"
         role="dialog"
         aria-modal="true"

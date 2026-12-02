@@ -1,4 +1,4 @@
-![alt text](image.png)
+![Global Event Intelligence workspace screenshot](docs/image.png)
 
 
 # Global Event Intelligence
@@ -39,7 +39,7 @@ The database layer can later be upgraded to PostgreSQL/PostGIS.
 ## Requirements
 
 - Python 3.11+
-- Node.js 22.22.2 or newer (matching the frontend engine requirement)
+- Node.js `^22.22.2 || ^24.15.0 || >=26.0.0` (the frontend `engines` requirement; Node 23/25 are not in range)
 - npm
 - Internet connection for GDELT/RSS/Google News RSS ingestion
 - Optional: Ollama for local AI analysis
@@ -89,13 +89,22 @@ API:
 
 The API creates `backend/data/events.db` automatically.
 
-API routes are organized by responsibility under `backend/app/api/`:
+API routes are organized by responsibility under `backend/app/api/`
+(12 routers combined by `routes.py`, plus the weather router mounted
+in `main.py`):
 
+- `auth.py` - registration, login, sessions
 - `health.py` - health check
 - `events.py` - event queries, details, and demo seed data
 - `countries.py` - country events and intelligence
 - `statistics.py` - global statistics
 - `ingestion.py` - news ingestion
+- `intelligence.py` - providers, alerts, reports, system status
+- `interactions.py` - likes and comments
+- `historical.py` - historical intelligence
+- `evaluation.py` - intelligence evaluation
+- `realtime.py` - real-time updates (REST + WebSocket)
+- `ai.py` - admin-only AI indexing
 - `routes.py` - combines the API routers
 
 ## 2. Frontend
@@ -258,15 +267,13 @@ Statistics:
 GET /api/statistics/global
 ```
 
-Global Intelligence Assistant (Phase 3):
+AI indexing (admin only; the conversational assistant was removed —
+there are no chat/query endpoints):
 ```text
-POST /api/ai/query        {"question": "What happened in Japan recently?"}
-GET  /api/ai/status
-GET  /api/ai/suggestions
 POST /api/ai/index        {"force": false, "limit": 300}
 ```
 
-## 14. Global Intelligence Assistant (Phase 3)
+## 14. Internal AI indexing and retrieval
 
 The assistant answers questions strictly from indexed platform data. Every answer
 carries numbered evidence records and source links that were verified against the
@@ -304,7 +311,7 @@ QDRANT_COLLECTION=global_event_intelligence
 
 OLLAMA_CHAT_MODEL=llama3.2:3b          # falls back to OLLAMA_MODEL
 OLLAMA_EMBEDDING_MODEL=nomic-embed-text
-OLLAMA_REQUEST_TIMEOUT_SECONDS=180     # small local models can be slow
+OLLAMA_REQUEST_TIMEOUT_SECONDS=120     # small local models can be slow
 OLLAMA_MAX_TOKENS=512                  # bounds answer length/time on small models
 ```
 
@@ -330,8 +337,8 @@ and changed documents are re-embedded. Indexing runs in the background:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `RAG_ENABLED` | `true` | Master switch for the assistant. |
-| `RAG_EMBEDDING_PROVIDER` | `ollama` | `ollama` (semantic) or `hashing` (offline). |
+| `RAG_ENABLED` | `true` | Master switch for internal RAG indexing/retrieval. |
+| `RAG_EMBEDDING_PROVIDER` | `hashing` | `hashing` (offline default) or `ollama` (semantic). |
 | `OLLAMA_EMBEDDING_MODEL` | `nomic-embed-text` | Embedding model. |
 | `RAG_EMBEDDING_DIMENSIONS` | `768` | Vector width. |
 | `RAG_VECTOR_STORE` | `auto` | `auto`, `sqlite` or `qdrant`. |
@@ -368,15 +375,16 @@ model server as the assistant:
 
 ### 8.4 Using it
 
-Open **Global Intelligence** in the app header (or `/` → assistant view). The
-status chips show whether the assistant, the chat model, the embedding provider,
-the vector store and the index are ready. Suggested questions include ones
-derived from the current database contents.
+The conversational assistant was removed (Phase 5): `POST /api/ai/query`,
+`GET /api/ai/status` and `GET /api/ai/suggestions` return 404. RAG now
+operates internally only (indexing, retrieval support); the single
+remaining AI endpoint is admin-only indexing:
 
 ```bash
-curl -X POST http://localhost:8000/api/ai/query \
+curl -X POST http://localhost:8000/api/ai/index \
+  -H "Authorization: Bearer <admin-token>" \
   -H "Content-Type: application/json" \
-  -d "{\"question\": \"What happened in Japan recently?\"}"
+  -d "{\"force\": false, \"limit\": 300}"
 ```
 
 ### 8.5 Tests
@@ -398,49 +406,46 @@ report test prints scope accuracy and retrieval coverage.
 global-event-intelligence/
 ├── backend/
 │   ├── app/
-│   │   ├── api/
-│   │   │   ├── ai.py
-│   │   │   ├── countries.py
-│   │   │   ├── events.py
-│   │   │   ├── health.py
-│   │   │   ├── ingestion.py
-│   │   │   ├── routes.py
-│   │   │   └── statistics.py
-│   │   ├── rag/
-│   │   │   ├── documents.py
-│   │   │   ├── embeddings.py
-│   │   │   ├── indexer.py
-│   │   │   ├── llm.py
-│   │   │   ├── models.py
-│   │   │   ├── prompts.py
-│   │   │   ├── query.py
-│   │   │   ├── retriever.py
-│   │   │   ├── schema.py
-│   │   │   ├── service.py
-│   │   │   └── vector_store.py
-│   │   ├── ai/
-│   │   ├── database/
-│   │   ├── ingestion/
-│   │   ├── processing/
+│   │   ├── api/            # 12 routers (auth, health, events, countries,
+│   │   │                   # statistics, ingestion, intelligence,
+│   │   │                   # interactions, historical, evaluation,
+│   │   │                   # realtime, ai) combined by routes.py
+│   │   ├── alerts/         # alert rule evaluation
+│   │   ├── database/       # SQLite access + versioned migrations
+│   │   ├── evaluation/     # golden-dataset intelligence evaluation
+│   │   ├── ingestion/      # providers, canonical pipeline, scheduler glue
+│   │   ├── intelligence/   # classification, dedupe, clustering, geolocation
+│   │   ├── rag/            # internal indexing/retrieval (no chat endpoints)
+│   │   ├── realtime/       # sequenced event publication hub
+│   │   ├── reports/        # report generation/exports
+│   │   ├── scheduler/      # in-process provider scheduler
+│   │   ├── security/       # SSRF guard, rate limiting, redaction
+│   │   ├── weather/        # Open-Meteo weather intelligence
+│   │   ├── ai/  processing/
+│   │   ├── config.py
 │   │   └── main.py
-│   ├── tests/
-│   │   ├── eval_dataset.json
-│   │   ├── test_intelligence.py
-│   │   └── test_rag.py
+│   ├── tests/              # pytest suite (test_api, test_security,
+│   │                       # test_providers_and_ingestion,
+│   │                       # test_pipeline_phase2, test_qa_fixes,
+│   │                       # test_realtime, test_evaluation, test_rag, …)
+│   ├── evaluation/         # golden datasets + baselines
+│   ├── scripts/            # evaluation CLI and utilities
 │   ├── data/
 │   ├── requirements.txt
 │   └── .env.example
 ├── frontend/
 │   ├── src/
-│   │   ├── components/
-│   │   │   └── assistant/
+│   │   ├── components/     # shell, workspace, globe, auth, …
 │   │   ├── services/
 │   │   ├── styles/
-│   │   │   └── assistant/
 │   │   ├── App.jsx
 │   │   └── main.tsx
 │   ├── package.json
 │   └── vite.config.ts
+├── docs/                   # architecture, engineering, features, qa
+├── .github/                # CI workflows and templates
+├── AGENTS.md               # agent/contributor operating rules
+├── docker-compose.yml
 └── README.md
 ```
 

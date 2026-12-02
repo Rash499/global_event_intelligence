@@ -120,7 +120,7 @@ describe("Workspace shell (header + rail)", () => {
 
   it("opens the command palette", async () => {
     const { user, onOpenSearch } = setup();
-    await user.click(screen.getByRole("button", { name: "Search⌘K" }));
+    await user.click(screen.getByRole("button", { name: "Search" }));
     expect(onOpenSearch).toHaveBeenCalledTimes(1);
   });
 
@@ -185,5 +185,24 @@ describe("Workspace shell (header + rail)", () => {
   it("has no axe violations", async () => {
     const { container } = setup();
     expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe("WorkspaceHeader provider health (QA fixes)", () => {
+  it("does not claim Feeds OK when zero providers are healthy (UIX-01)", () => {
+    render(
+      <WorkspaceHeader
+        user={null}
+        providerHealth={{ healthy: 0, degraded: 0, unavailable: 0, not_configured: 6 }}
+      />,
+    );
+    expect(screen.queryByText("Feeds OK")).not.toBeInTheDocument();
+    expect(screen.getByText("Feeds")).toBeInTheDocument();
+  });
+
+  it("brand and search buttons keep accessible names (UIX-02)", () => {
+    render(<WorkspaceHeader user={null} />);
+    expect(screen.getByRole("button", { name: "Global Intelligence" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Search" })).toBeInTheDocument();
   });
 });

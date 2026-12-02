@@ -93,6 +93,17 @@ export default function AuthLanding() {
     if (submitting) return;
 
     setError("");
+    // Client-side validation (QA UIX-05): a whitespace-only name is
+    // empty after trimming; say so here instead of surfacing a raw
+    // server validation message.
+    if (mode === "register" && !displayName.trim()) {
+      setError("Please enter your name.");
+      return;
+    }
+    if (!email.trim()) {
+      setError("Please enter your email address.");
+      return;
+    }
     setSubmitting(true);
     try {
       if (mode === "register") {

@@ -1117,8 +1117,19 @@ def alerts(
     limit: int = Query(100, ge=1, le=300),
     user=Depends(get_optional_user),
 ):
-    condition = "WHERE a.status = ?" if status else ""
-    params = ([status] if status else []) + [limit]
+    # Alerts inherit their rule's ownership (QA SEC-01 follow-up):
+    # alerts from shared rules (user_id NULL) or rule-less alerts are
+    # visible to everyone; alerts from a signed-in user's rule only
+    # to that user. Anonymous callers no longer see or mutate other
+    # accounts' alerts.
+    owner_id = user["id"] if user else -1
+    conditions = ["(r.user_id IS NULL OR r.user_id = ?)"]
+    params: list = [owner_id]
+    if status:
+        conditions.append("a.status = ?")
+        params.append(status)
+    condition = "WHERE " + " AND ".join(conditions)
+    params.append(limit)
     conn = get_connection()
     try:
         rows = [
@@ -1142,7 +1153,13 @@ def alerts(
         counts = {
             row["status"]: row["count"]
             for row in conn.execute(
-                "SELECT status, COUNT(*) AS count FROM alerts GROUP BY status"
+                """
+                SELECT a.status, COUNT(*) AS count FROM alerts a
+                LEFT JOIN alert_rules r ON r.id = a.rule_id
+                WHERE (r.user_id IS NULL OR r.user_id = ?)
+                GROUP BY a.status
+                """,
+                (owner_id,),
             ).fetchall()
         }
     finally:
@@ -1166,6 +1183,26 @@ def update_alert_status(
     status = payload.get("status")
     if status not in {"new", "acknowledged", "resolved", "dismissed"}:
         raise HTTPException(status_code=422, detail="Invalid alert status")
+    # Ownership: only the rule's owner (or anyone, for shared rules)
+    # may transition the alert; anonymous mutation of an account's
+    # alerts is rejected as not-found.
+    owner_id = user["id"] if user else -1
+    conn = get_connection()
+    try:
+        owner_row = conn.execute(
+            """
+            SELECT r.user_id AS owner FROM alerts a
+            LEFT JOIN alert_rules r ON r.id = a.rule_id
+            WHERE a.id = ?
+            """,
+            (alert_id,),
+        ).fetchone()
+    finally:
+        conn.close()
+    if owner_row is None or (
+        owner_row["owner"] is not None and owner_row["owner"] != owner_id
+    ):
+        raise HTTPException(status_code=404, detail="Alert not found")
     now = _iso(datetime.now(timezone.utc))
     with write_connection() as conn:
         cursor = conn.execute(
@@ -1184,9 +1221,16 @@ def update_alert_status(
 
 @router.get("/alert-rules")
 def alert_rules(user=Depends(get_optional_user)):
+    # Ownership (QA SEC-01): shared rules (user_id NULL, created
+    # signed-out) are visible to everyone; a signed-in user's rules
+    # are visible only to that user.
+    owner_id = user["id"] if user else -1
     conn = get_connection()
     try:
-        rows = [dict(row) for row in conn.execute("SELECT * FROM alert_rules ORDER BY id").fetchall()]
+        rows = [dict(row) for row in conn.execute(
+            "SELECT * FROM alert_rules WHERE user_id IS NULL OR user_id = ? ORDER BY id",
+            (owner_id,),
+        ).fetchall()]
     finally:
         conn.close()
     return {"items": rows}
@@ -1222,9 +1266,14 @@ def create_alert_rule(payload: AlertRuleRequest, user=Depends(get_optional_user)
 
 @router.delete("/alert-rules/{rule_id}", status_code=204)
 def delete_alert_rule(rule_id: int, user=Depends(get_optional_user)):
+    owner_id = user["id"] if user else -1
     with write_connection() as conn:
-        cursor = conn.execute("DELETE FROM alert_rules WHERE id = ?", (rule_id,))
+        cursor = conn.execute(
+            "DELETE FROM alert_rules WHERE id = ? AND (user_id IS NULL OR user_id = ?)",
+            (rule_id, owner_id),
+        )
     if not cursor.rowcount:
+        # 404 for both missing and not-owned rows: no existence leak.
         raise HTTPException(status_code=404, detail="Alert rule not found")
 
 
@@ -1233,10 +1282,13 @@ def delete_alert_rule(rule_id: int, user=Depends(get_optional_user)):
 # ----------------------------------------------------------------------
 @router.get("/saved-searches")
 def saved_searches(user=Depends(get_optional_user)):
+    owner_id = user["id"] if user else -1
     conn = get_connection()
     try:
         rows = [dict(row) for row in conn.execute(
-            "SELECT * FROM saved_searches ORDER BY COALESCE(last_used_at, created_at) DESC"
+            "SELECT * FROM saved_searches WHERE user_id IS NULL OR user_id = ? "
+            "ORDER BY COALESCE(last_used_at, created_at) DESC",
+            (owner_id,),
         ).fetchall()]
     finally:
         conn.close()
@@ -1269,8 +1321,12 @@ def create_saved_search(payload: dict = Body(...), user=Depends(get_optional_use
 
 @router.delete("/saved-searches/{search_id}", status_code=204)
 def delete_saved_search(search_id: int, user=Depends(get_optional_user)):
+    owner_id = user["id"] if user else -1
     with write_connection() as conn:
-        cursor = conn.execute("DELETE FROM saved_searches WHERE id = ?", (search_id,))
+        cursor = conn.execute(
+            "DELETE FROM saved_searches WHERE id = ? AND (user_id IS NULL OR user_id = ?)",
+            (search_id, owner_id),
+        )
     if not cursor.rowcount:
         raise HTTPException(status_code=404, detail="Saved search not found")
 
