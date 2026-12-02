@@ -27,8 +27,6 @@ const ProvidersView = lazy(() => import("./components/workspace/ProvidersView"))
 const ReportsView = lazy(() => import("./components/workspace/ReportsView"));
 const EvaluationView = lazy(() => import("./components/workspace/EvaluationView"));
 const SystemView = lazy(() => import("./components/workspace/SystemView"));
-const CountryDashboard = lazy(() => import("./components/CountryDashboard"));
-const GlobalEventDashboard = lazy(() => import("./components/GlobalEventDashboard"));
 const HistoricalIntelligenceDashboard = lazy(() => import("./components/HistoricalIntelligenceDashboard"));
 const WeatherDashboard = lazy(() => import("./components/weather/WeatherDashboard"));
 const CountryMiniMap = lazy(() => import("./components/weather/CountryMiniMap"));
@@ -371,12 +369,6 @@ function IntelligenceWorkspace({ user, onLogout }) {
         return (
           <PageFrame>
             <HistoricalIntelligenceDashboard onBack={() => dispatch({ type: "overview" })} />
-          </PageFrame>
-        );
-      case "dashboard":
-        return (
-          <PageFrame>
-            <GlobalEventDashboard events={[]} />
           </PageFrame>
         );
       case "countries":

@@ -97,11 +97,16 @@ describe("workspaceNav", () => {
     expect(cleared.pendingFilters).toBeNull();
   });
 
-  it("handles the legacy dashboard page", () => {
+  it("retires the legacy dashboard page", () => {
+    // The dashboard was unreachable (nothing dispatched its action) and
+    // rendered an empty shell (events={[]}). It, its seven supporting files
+    // and its route are deleted. An unknown action must leave state alone
+    // rather than navigate somewhere that no longer renders.
     const state = reduce([{ type: "dashboard" }]);
-    expect(deriveScreen(state)).toBe("dashboard");
-    // Analytics has no top-level nav item any more; the overview entry stays active.
-    expect(deriveActiveView(state)).toBe("overview");
+    expect(deriveScreen(state)).not.toBe("dashboard");
+    expect(state.page).toBe(initialNavState.page);
+    // With state untouched, the active view is simply the opening screen.
+    expect(deriveActiveView(state)).toBe("map");
   });
 
   it("handles weather mode and detail", () => {
