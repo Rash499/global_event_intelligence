@@ -152,3 +152,27 @@ describe("ConfidenceExplanation", () => {
     expect(screen.getByText("Single-source report.")).toBeInTheDocument();
   });
 });
+
+describe("CommandPalette focus containment (QA UIX-03)", () => {
+  it("pulls Tab focus back inside and Escape closes from anywhere", async () => {
+    const onClose = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <>
+        <button type="button">outside control</button>
+        <CommandPalette open onClose={onClose} onNavigate={() => {}} onOpenEvent={() => {}} onOpenCountry={() => {}} />
+      </>,
+    );
+    const input = screen.getByLabelText("Search query");
+    await waitFor(() => expect(input).toHaveFocus());
+
+    const outside = screen.getByRole("button", { name: "outside control" });
+    outside.focus();
+    await user.tab();
+    expect(input).toHaveFocus();
+
+    outside.focus();
+    await user.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalled();
+  });
+});

@@ -82,8 +82,10 @@ flowchart TD
   `test_answer_with_ollama_down_returns_evidence`).
 - Empty or poor retrieval returns an honest "insufficient evidence"
   answer; the assistant does not fabricate citations or findings.
-- `POST /api/ai/index` is admin-only; `POST /api/ai/query` requires a
-  non-empty question (validated).
+- `POST /api/ai/index` is admin-only. The conversational endpoints
+  (`POST /api/ai/query`, `GET /api/ai/status`,
+  `GET /api/ai/suggestions`) were removed in Phase 5 and return 404;
+  RAG operates internally only.
 
 ## Resource notes
 

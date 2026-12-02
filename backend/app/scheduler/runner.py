@@ -30,6 +30,37 @@ _next_run: dict[str, datetime] = {}
 _last_run: dict[str, str] = {}
 _next_digest_refresh: datetime | None = None
 
+# Child tasks spawned by the loop (provider jobs, digest refreshes).
+# Tracked so application shutdown can cancel/drain them explicitly
+# instead of leaving untracked work running past the lifespan (REL-01).
+_job_tasks: set[asyncio.Task] = set()
+
+
+def _spawn(coro) -> asyncio.Task:
+    task = asyncio.create_task(coro)
+    _job_tasks.add(task)
+    task.add_done_callback(_job_tasks.discard)
+    return task
+
+
+async def cancel_running_jobs(timeout: float = 10.0) -> None:
+    """Cancel and drain in-flight scheduler child tasks (shutdown)."""
+    tasks = [task for task in _job_tasks if not task.done()]
+    if not tasks:
+        return
+    for task in tasks:
+        task.cancel()
+    try:
+        await asyncio.wait_for(
+            asyncio.gather(*tasks, return_exceptions=True), timeout=timeout
+        )
+    except asyncio.TimeoutError:
+        logger.warning(
+            "[SCHEDULER] %s job task(s) did not finish within %ss of shutdown",
+            len(tasks),
+            timeout,
+        )
+
 
 def _refresh_digest_snapshots() -> None:
     """Prewarm the bounded dashboard, country, and convergence snapshots."""
@@ -139,11 +170,12 @@ async def scheduler_loop() -> None:
             now = datetime.now(timezone.utc)
             due = [key for key, when in _next_run.items() if when <= now]
             for key in due:
-                # Fire and forget: independent jobs, never awaited in sequence.
-                asyncio.create_task(_run_job(key))
+                # Independent jobs, never awaited in sequence — but
+                # tracked in _job_tasks so shutdown can drain them.
+                _spawn(_run_job(key))
                 _next_run[key] = now + timedelta(seconds=provider_interval_seconds(key))
             if _next_digest_refresh is not None and now >= _next_digest_refresh:
-                asyncio.create_task(asyncio.to_thread(_refresh_digest_snapshots))
+                _spawn(asyncio.to_thread(_refresh_digest_snapshots))
                 _next_digest_refresh = now + timedelta(minutes=15)
             await asyncio.sleep(tick)
         except asyncio.CancelledError:

@@ -190,3 +190,24 @@ describe("Workspace shell (header + rail)", () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 });
+
+describe("WorkspaceHeader provider health (QA fixes)", () => {
+  it("does not claim Feeds OK when zero providers are healthy (UIX-01)", () => {
+    render(
+      <WorkspaceHeader
+        user={null}
+        providerHealth={{ healthy: 0, degraded: 0, unavailable: 0, not_configured: 6 }}
+      />,
+    );
+    expect(screen.queryByText("Feeds OK")).not.toBeInTheDocument();
+    expect(screen.getByText("Feeds")).toBeInTheDocument();
+  });
+
+  it("brand and search buttons keep accessible names (UIX-02)", () => {
+    render(<WorkspaceHeader user={null} />);
+    // Names derive from the visible text (WCAG 2.5.3); the CSS keeps
+    // that text available to the name computation at mobile widths.
+    expect(screen.getByRole("button", { name: /Global Intelligence/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Search/ })).toBeInTheDocument();
+  });
+});

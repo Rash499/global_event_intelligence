@@ -167,6 +167,15 @@ async def lifespan(app: FastAPI):
                     await task
                 except (asyncio.CancelledError, Exception):  # noqa: BLE001
                     pass
+        # Drain scheduler child jobs (provider collections, digest
+        # refreshes): cancelling the loop alone leaves its spawned
+        # tasks running past shutdown (QA REL-01).
+        try:
+            from .scheduler.runner import cancel_running_jobs
+
+            await cancel_running_jobs()
+        except Exception:  # noqa: BLE001 - shutdown must complete
+            logger.exception("Scheduler job drain failed")
         logger.info("Shutdown complete")
 
 
@@ -178,8 +187,10 @@ app = FastAPI(
         "event correlation, explainable assessments and evidence-grounded AI."
     ),
     lifespan=lifespan,
-    docs_url="/docs",
-    openapi_url="/openapi.json",
+    # Interactive API docs are a development aid; they are not exposed
+    # in production deployments (QA M6).
+    docs_url=None if settings.environment == "production" else "/docs",
+    openapi_url=None if settings.environment == "production" else "/openapi.json",
 )
 
 # Registered first so CORS ends up outermost and decorates error responses.
@@ -249,6 +260,23 @@ async def security_headers(request: Request, call_next):
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "no-referrer")
+    # Content-Security-Policy (QA H5): the API serves JSON (and the
+    # docs UI in non-production); a restrictive default limits the
+    # blast radius of any injected content. Images may come from
+    # article publishers over https; scripts/styles stay same-origin.
+    response.headers.setdefault(
+        "Content-Security-Policy",
+        "default-src 'self'; img-src 'self' data: https:; "
+        "script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+        "connect-src 'self' ws: wss: https:; frame-ancestors 'none'",
+    )
+    response.headers.setdefault(
+        "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
+    )
+    if settings.environment == "production":
+        response.headers.setdefault(
+            "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+        )
     return response
 
 

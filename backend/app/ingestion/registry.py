@@ -137,16 +137,29 @@ def ensure_provider_rows() -> None:
 
 
 def load_provider_state() -> dict[str, dict]:
+    from ..security.redaction import redact_secrets
+
     conn = get_connection()
     try:
         rows = conn.execute("SELECT * FROM providers").fetchall()
-        return {row["key"]: dict(row) for row in rows}
+        state = {}
+        for row in rows:
+            item = dict(row)
+            # Sanitise on read as well: rows persisted before redaction
+            # existed must not disclose credentials through the API.
+            if item.get("last_error"):
+                item["last_error"] = redact_secrets(item["last_error"])
+            state[row["key"]] = item
+        return state
     finally:
         conn.close()
 
 
 def record_run(result: CollectionResult, trigger: str = "manual") -> int:
     """Persist a collection run and fold its outcome into provider health."""
+    from ..security.redaction import redact_secrets
+
+    result.errors = [redact_secrets(error) or "" for error in result.errors]
     now = _utc_now_iso()
     with write_connection() as conn:
         cursor = conn.execute(
@@ -323,9 +336,13 @@ def collection_history(provider_key: str | None = None, limit: int = 50) -> list
             rows = conn.execute(
                 "SELECT * FROM collection_runs ORDER BY id DESC LIMIT ?", (limit,)
             ).fetchall()
+        from ..security.redaction import redact_secrets
+
         results = []
         for row in rows:
             item = dict(row)
+            if item.get("error"):
+                item["error"] = redact_secrets(item["error"])
             if item.get("details"):
                 try:
                     item["details"] = json.loads(item["details"])

@@ -13,8 +13,9 @@ const TREND_ARROWS = { rising: "▲", falling: "▼", steady: "→" };
 function LaneTimeline({ timeline }) {
   const days = timeline?.days || [];
   if (!days.length) return null;
-  return (
-    <div className="ws-lane-timeline">
+    // Scrollable region must be keyboard-focusable (QA UIX-04).
+    return (
+    <div className="ws-lane-timeline" tabIndex={0} role="region" aria-label="Seven-day activity timeline">
       <div className="ws-lane-row ws-lane-head" aria-hidden="true">
         <span />
         {days.map((day) => (
