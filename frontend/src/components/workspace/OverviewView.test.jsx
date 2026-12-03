@@ -15,7 +15,21 @@ vi.mock("../../services/api.jsx", () => ({
   getEarlyWarning: vi.fn(async () => ({
     window_days: 7,
     method: "Reporting-trend indicator over stored events. It is not a forecast of real-world escalation.",
-    findings: [],
+    findings: [
+      {
+        country_code: "KE",
+        country: "Kenya",
+        category: "protest_unrest",
+        current_events: 5,
+        baseline_mean: 1,
+        ratio: 5,
+        mean_severity: 8.2,
+        max_severity: 9,
+        risk_band: "elevated",
+        window_days: 7,
+        evidence_events: [],
+      },
+    ],
   })),
   getAnomalies: vi.fn(async () => ({ items: [], count: 0 })),
   getConvergence: vi.fn(async () => ({
@@ -83,5 +97,12 @@ describe("OverviewView convergence panel", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Quake A" }));
     expect(onSelectEvent).toHaveBeenCalledWith(expect.objectContaining({ id: 12 }));
+
+    // Early warning panel: band, baseline comparison and method label.
+    expect(screen.getByText("Early warning")).toBeInTheDocument();
+    expect(screen.getByText("Kenya")).toBeInTheDocument();
+    expect(screen.getByText("elevated")).toBeInTheDocument();
+    expect(screen.getByText(/5 events in 7d/)).toBeInTheDocument();
+    expect(screen.getAllByText(/not a forecast/i).length).toBeGreaterThan(0);
   });
 });

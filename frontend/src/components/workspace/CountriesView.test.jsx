@@ -7,7 +7,7 @@ const api = vi.hoisted(() => ({
   getCountryImpact: vi.fn(async () => ({
     method: "Impact here means the impacts described in identified reporting; not confirmed casualties.",
     indicators: [{ category: "armed_conflict", events: 3, mean_severity: 8.1, high_severity_events: 2, kind: "reported" }],
-    claims: [],
+    claims: [{ claim_type: "deaths", total: 14, maximum: 12, by_state: [{ state: "unverified", total: 14, maximum: 12 }] }],
   })),
 }));
 

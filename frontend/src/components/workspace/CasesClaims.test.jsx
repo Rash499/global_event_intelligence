@@ -9,8 +9,8 @@ vi.mock("../../services/api.jsx", () => ({
       { id: 4, title: "Mombasa port unrest", status: "open", item_count: 1, updated_at: "2026-11-26T09:00:00Z" },
     ],
   })),
-  getCase: vi.fn(async () => ({
-    id: 4, title: "Mombasa port unrest", status: "open", description: "Track the strike.",
+  getCase: vi.fn(async (id) => ({
+    id, title: "Mombasa port unrest", status: "open", description: "Track the strike.",
     items: [
       { id: 9, item_type: "event", item_id: 11, note: "Trigger", target: { id: 11, title: "Port strike in Mombasa" } },
     ],
@@ -49,6 +49,42 @@ describe("CasesView", () => {
     expect(await screen.findByText("Trigger")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Port strike in Mombasa" }));
     expect(onSelectEvent).toHaveBeenCalledWith({ id: 11 });
+  });
+
+  it("creates a case, then closes, extends, prunes and deletes it", async () => {
+    const user = userEvent.setup();
+    render(<CasesView onSelectEvent={vi.fn()} />);
+    await user.type(await screen.findByLabelText("Case title"), "Coastal unrest watch");
+    await user.click(screen.getByRole("button", { name: "Create case" }));
+    await waitFor(() =>
+      expect(api.createCase).toHaveBeenCalledWith({ title: "Coastal unrest watch" }),
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Close case" }));
+    await waitFor(() =>
+      expect(api.updateCase).toHaveBeenCalledWith(5, { status: "closed" }),
+    );
+
+    await user.type(screen.getByLabelText("Item id"), "42");
+    await user.click(screen.getByRole("button", { name: "Add item" }));
+    await waitFor(() =>
+      expect(api.addCaseItem).toHaveBeenCalledWith(5, { item_type: "event", item_id: 42 }),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(api.removeCaseItem).toHaveBeenCalledWith(5, 9));
+
+    await user.click(screen.getByRole("button", { name: "Delete case" }));
+    await waitFor(() => expect(api.deleteCase).toHaveBeenCalledWith(5));
+  });
+
+  it("explains when a case action is refused", async () => {
+    const user = userEvent.setup();
+    api.createCase.mockRejectedValueOnce(new Error("401"));
+    render(<CasesView onSelectEvent={vi.fn()} />);
+    await user.type(await screen.findByLabelText("Case title"), "Refused case");
+    await user.click(screen.getByRole("button", { name: "Create case" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/signed-in account/);
   });
 });
 
