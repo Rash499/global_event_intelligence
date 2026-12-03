@@ -382,7 +382,10 @@ function IntelligenceWorkspace({ user, onLogout }) {
       case "historical":
         return (
           <PageFrame>
-            <HistoricalIntelligenceDashboard onBack={() => dispatch({ type: "overview" })} />
+            <HistoricalIntelligenceDashboard
+              onBack={() => dispatch({ type: "overview" })}
+              onOpenEvent={openEvent}
+            />
           </PageFrame>
         );
       case "countries":
