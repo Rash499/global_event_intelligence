@@ -52,10 +52,13 @@ describe("Workspace shell (header + rail)", () => {
     }
   });
 
-  it("routes overview to its dedicated handler and other sections through onNavigate", async () => {
-    const { user, onOverview, onNavigate } = setup();
-    await user.click(screen.getByRole("button", { name: /Overview/ }));
-    expect(onOverview).toHaveBeenCalledTimes(1);
+  it("routes rail sections through onNavigate", async () => {
+    // Overview is no longer a rail item (it is the map dock's Summary tab),
+    // so the rail's job is simply to hand every section id to onNavigate.
+    const { user, onNavigate } = setup();
+    expect(screen.queryByRole("button", { name: /Overview/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /Events/ }));
+    expect(onNavigate).toHaveBeenCalledWith("events");
     await user.click(screen.getByRole("button", { name: /Providers/ }));
     expect(onNavigate).toHaveBeenCalledWith("providers");
     await user.click(screen.getByRole("button", { name: /System/ }));
