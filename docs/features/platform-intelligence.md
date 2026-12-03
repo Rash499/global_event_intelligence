@@ -84,6 +84,18 @@ Middleware honours an inbound `X-Request-ID` (truncated to 64
 characters) or mints one, and echoes it on every response, so a
 client-visible failure can be traced to server logs.
 
+## Phase 13 — Workspace surfaces
+The increments above are reachable in the UI without new rail
+destinations (the ≤10/≤3 navigation guard stands): Overview carries
+the Early warning, Evidence search and GeoJSON export panels —
+including inside the map dock's Summary tab; the Countries view
+carries Impact indicators; Event Investigation carries the
+Connected graph panel next to Claims. Test mocks for these panels
+mirror the backend payload shapes exactly
+(`insights.py` / `api/ai.py`); an invented mock shape once let a
+render crash reach the dock on live data while unit tests stayed
+green, and the mocks now record that.
+
 ## Tests
 
 `backend/tests/test_platform_phases.py`: GeoJSON precision,

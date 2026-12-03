@@ -445,6 +445,24 @@ export const patchClaim = async (claimId, patch) => {
   return response.data;
 };
 
+// Graph exploration (Phase 11) over existing tables, and grounded
+// evidence retrieval (Phase 12 — retrieval only, never generation).
+export const getGraphExplore = async (itemType, itemId, depth = 1) => {
+  const response = await api.get("/graph/explore", {
+    params: { item_type: itemType, item_id: itemId, depth },
+  });
+  return response.data;
+};
+
+export const searchEvidence = async (query) => {
+  const response = await api.post("/ai/evidence", { query });
+  return response.data;
+};
+
+// GeoJSON export (Phase 5) is a plain download, not an axios call.
+export const geojsonUrl = (kind, days = 7) =>
+  `${API_BASE_URL}/api/geoint/${kind}.geojson?days=${days}`;
+
 // Early warning (Phase 7) and impact (Phase 6) — computed from
 // stored reporting, always labelled with method and uncertainty.
 export const getEarlyWarning = async (days = 7) => {

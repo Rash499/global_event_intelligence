@@ -1,6 +1,13 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 
-import { getAnomalies, getConvergence, getDashboardOverview, getEarlyWarning } from "../../services/api.jsx";
+import {
+  geojsonUrl,
+  getAnomalies,
+  getConvergence,
+  getDashboardOverview,
+  getEarlyWarning,
+  searchEvidence,
+} from "../../services/api.jsx";
 import { formatRelativeTime } from "../../services/dateFormat.jsx";
 import { formatCount, formatNumber, severityColour } from "../../services/format.jsx";
 import useApiResource from "../../hooks/useApiResource";
@@ -14,6 +21,24 @@ export default function OverviewView({ onSelectEvent, onNavigate, refreshMs = 60
   const anomalies = useApiResource(() => getAnomalies(), [], { pollMs: refreshMs * 2 });
   const convergence = useApiResource(() => getConvergence(), [], { pollMs: refreshMs * 2 });
   const earlyWarning = useApiResource(() => getEarlyWarning(7), [], { pollMs: refreshMs * 2 });
+
+  const [evidenceQuery, setEvidenceQuery] = useState("");
+  const [evidence, setEvidence] = useState(null);
+  const [evidenceState, setEvidenceState] = useState("idle");
+
+  const runEvidenceSearch = async (event) => {
+    event.preventDefault();
+    const query = evidenceQuery.trim();
+    if (query.length < 3) return;
+    setEvidenceState("pending");
+    try {
+      setEvidence(await searchEvidence(query));
+      setEvidenceState("idle");
+    } catch {
+      setEvidence(null);
+      setEvidenceState("error");
+    }
+  };
 
   const data = overview.data;
   const totals = data?.totals || {};
@@ -252,6 +277,64 @@ export default function OverviewView({ onSelectEvent, onNavigate, refreshMs = 60
                 <p className="ws-muted ws-small">{earlyWarning.data?.method}</p>
               </>
             )}
+          </Panel>
+
+          <Panel title="Evidence search" eyebrow="STORED EVIDENCE ONLY — NO GENERATED ANSWERS">
+            <form className="ws-toolbar" onSubmit={runEvidenceSearch}>
+              <label className="ws-field ws-field-grow">
+                <span>Search stored events</span>
+                <input
+                  type="text"
+                  value={evidenceQuery}
+                  onChange={(event) => setEvidenceQuery(event.target.value)}
+                  placeholder="e.g. earthquake Sendai"
+                />
+              </label>
+              <button
+                type="submit"
+                className="ws-button"
+                disabled={evidenceQuery.trim().length < 3 || evidenceState === "pending"}
+              >
+                {evidenceState === "pending" ? "Searching…" : "Search evidence"}
+              </button>
+            </form>
+            {evidenceState === "error" ? (
+              <p className="ws-muted ws-small">Evidence search needs a signed-in account and a reachable API.</p>
+            ) : evidence?.status === "abstained" ? (
+              <p className="ws-muted ws-small">{evidence.reason}</p>
+            ) : evidence ? (
+              <ul className="ws-compact-list">
+                {evidence.results.map((result) => (
+                  <li key={result.event_id}>
+                    <button
+                      type="button"
+                      className="ws-link"
+                      onClick={() => onSelectEvent?.({ id: result.event_id })}
+                    >
+                      {result.title}
+                    </button>
+                    <span className="ws-muted ws-small">
+                      {result.citations.length > 0
+                        ? `cited by ${[...new Set(result.citations.map((c) => c.publisher).filter(Boolean))].join(", ") || "stored articles"}`
+                        : "no stored article citations"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="ws-muted ws-small">
+                Retrieves matching stored events with their article citations — and says so when nothing matches.</p>
+            )}
+          </Panel>
+
+          <Panel title="GeoJSON export" eyebrow="PRECISION TRAVELS WITH THE DATA">
+            <div className="ws-row-actions">
+              <a className="ws-button" href={geojsonUrl("events", 7)} download>Events (7d)</a>
+              <a className="ws-button" href={geojsonUrl("situations", 7)} download>Situations</a>
+            </div>
+            <p className="ws-muted ws-small">
+              Every feature carries its location_precision; a situation polygon is the bounding
+              box of its member events, not an affected-area boundary.</p>
           </Panel>
 
           <Panel
