@@ -231,16 +231,21 @@ export default function OverviewView({ onSelectEvent, onNavigate, refreshMs = 60
               <>
                 <ul className="ws-stack" aria-label="Early-warning findings">
                   {earlyWarning.data.findings.map((finding) => (
-                    <li key={`${finding.country_code}-${finding.category}`}>
+                    <li key={finding.country_code}>
                       <div className="ws-row-actions">
-                        <strong>{finding.country}</strong>
+                        <strong>{finding.country_code}</strong>
                         <span className="ws-badge">{finding.risk_band}</span>
-                        <span className="ws-muted ws-small">{finding.category.replaceAll("_", " ")}</span>
+                        <span className="ws-muted ws-small">max sev {formatNumber(finding.max_severity, 1)}</span>
                       </div>
                       <span className="ws-muted ws-small">
-                        {finding.current_events} events in {finding.window_days}d
-                        {" "}vs {finding.baseline_mean} baseline mean × {finding.ratio}
+                        {finding.events} events in {earlyWarning.data.window_days}d
+                        {finding.ratio != null
+                          ? ` vs ${finding.baseline_events_per_window}/window baseline (${finding.ratio}×)`
+                          : " — no baseline history"}
                       </span>
+                      {(finding.reasons ?? []).map((reason) => (
+                        <span key={reason} className="ws-muted ws-small">{reason}</span>
+                      ))}
                     </li>
                   ))}
                 </ul>

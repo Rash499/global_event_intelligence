@@ -12,21 +12,22 @@ vi.mock("../../services/api.jsx", () => ({
     freshness: {},
     event_states: [],
   })),
+  // Shape mirrors backend/app/intelligence/insights.py early_warning()
+  // exactly — a drift here once crashed the map dock's Summary tab on
+  // real data while mocked unit tests stayed green.
   getEarlyWarning: vi.fn(async () => ({
     window_days: 7,
-    method: "Reporting-trend indicator over stored events. It is not a forecast of real-world escalation.",
+    generated_at: "2026-11-27T00:00:00Z",
+    method: "Observed reporting change only. This is not a forecast and says nothing about places with no reporting coverage.",
     findings: [
       {
         country_code: "KE",
-        country: "Kenya",
-        category: "protest_unrest",
-        current_events: 5,
-        baseline_mean: 1,
-        ratio: 5,
-        mean_severity: 8.2,
-        max_severity: 9,
         risk_band: "elevated",
-        window_days: 7,
+        events: 5,
+        max_severity: 9,
+        baseline_events_per_window: 1,
+        ratio: 5,
+        reasons: ["5 events in 7d vs 1.0/window baseline (5.0x)"],
         evidence_events: [],
       },
     ],
@@ -100,9 +101,11 @@ describe("OverviewView convergence panel", () => {
 
     // Early warning panel: band, baseline comparison and method label.
     expect(screen.getByText("Early warning")).toBeInTheDocument();
-    expect(screen.getByText("Kenya")).toBeInTheDocument();
+    expect(screen.getByText("KE")).toBeInTheDocument();
     expect(screen.getByText("elevated")).toBeInTheDocument();
-    expect(screen.getByText(/5 events in 7d/)).toBeInTheDocument();
+    // The count line and the backend reason both state the window.
+    expect(screen.getAllByText(/5 events in 7d/)).toHaveLength(2);
+    expect(screen.getByText(/\(5×\)/)).toBeInTheDocument();
     expect(screen.getAllByText(/not a forecast/i).length).toBeGreaterThan(0);
   });
 });

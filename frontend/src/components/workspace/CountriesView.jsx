@@ -377,17 +377,17 @@ export default function CountriesView({ initialSelection, onSelectEvent }) {
                           {(impact.data?.indicators ?? []).map((item) => (
                             <li key={item.category} className="ws-row-actions">
                               <span>{item.category.replaceAll("_", " ")}</span>
-                              <span className="ws-muted">{item.events} events · sev {item.mean_severity}</span>
+                              <span className="ws-muted">{item.events} events · max sev {formatNumber(item.max_severity, 1)}</span>
                             </li>
                           ))}
                         </ul>
                       )}
-                      {(impact.data?.claims ?? []).length > 0 && (
+                      {(impact.data?.reported_claims ?? []).length > 0 && (
                         <ul className="ws-list">
-                          {(impact.data?.claims ?? []).map((claim) => (
-                            <li key={claim.claim_type} className="ws-row-actions">
-                              <span>Claimed {claim.claim_type}</span>
-                              <span className="ws-muted">total {claim.total} · max {claim.maximum} · state: {[...new Set(claim.by_state.map((s) => s.state))].join(", ")}</span>
+                          {(impact.data?.reported_claims ?? []).map((claim) => (
+                            <li key={`${claim.claim_type}-${claim.value}-${claim.verification_status}`} className="ws-row-actions">
+                              <span>Claimed {claim.claim_type}: {claim.value}</span>
+                              <span className="ws-muted">{claim.verification_status} · {formatCount(claim.claims, "claim")}</span>
                             </li>
                           ))}
                         </ul>

@@ -15,20 +15,24 @@ affected-area boundary.
 
 ## Phase 6 — Impact indicators
 `GET /api/impact/countries/{code}` (Countries view → "Impact
-indicators") reports stored event counts and mean severity by
-category, plus quantified claims (Phase 4) attributed to the country,
-grouped by analyst verification state. These are *reported* figures:
-no exposure, infrastructure or casualty modelling is performed, and
-the payload states this explicitly (`method`).
+indicators") reports stored event counts and max severity for a
+fixed set of impact categories, active situation count, plus
+quantified claims (Phase 4) attributed to the country as
+`reported_claims` (value + analyst verification state + count).
+These are *reported* figures: no exposure, infrastructure or
+casualty modelling is performed, and the payload states this
+explicitly (`method`).
 
 ## Phase 7 — Early warning
 `GET /api/early-warning` (Overview → "Early warning") compares each
-country-category's current window against the mean of the three
-preceding equal windows. Findings require ≥3 current events and a
-ratio ≥2; bands are watch (<2.5×), elevated (<4×) and high (≥4×),
-sorted by ratio then mean severity. Each finding carries its evidence
-events. It is a reporting-trend indicator, **not a forecast** of
-real-world escalation, and the payload says so.
+country's current window against the mean of the three preceding
+equal windows. A finding needs ≥3 current events: **elevated** at
+≥2× baseline, **high** when elevated with max severity ≥8, **watch**
+when there is no baseline history (a new reporting area). Each
+finding carries reason strings and its top evidence events, sorted
+high → elevated → watch, then by ratio. It is a reporting-trend
+indicator, **not a forecast** of real-world escalation, and the
+payload says so.
 
 ## Phase 8 — Multilingual classification
 Deterministic Spanish, French and German keyword sets
