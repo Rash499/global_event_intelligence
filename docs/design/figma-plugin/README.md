@@ -1,8 +1,15 @@
 # GEI Design Import — Figma plugin
 
-Rebuilds the three screens in this folder as **native, editable Figma layers** —
-named frames, real text nodes (Inter / IBM Plex Mono), editable vectors. No
-raster images anywhere.
+Rebuilds the design as **native, editable Figma objects** — not pictures:
+
+- **5 pages**: Design System, GEOINT Workspace, Operations Overview, Event
+  Investigation, Login Modern
+- **24 paint styles** (`Surface/*`, `Line/*`, `Text/*`, `Accent/*`,
+  `Severity/*`, `State/*`)
+- **11 text styles** (`Display/*`, `Heading/*`, `Body/*`, `Metric/*`)
+- **10 component sets / 38 variants** (Button, Badge, Chip, Field, Tab, Nav,
+  Stat, State) — real `COMPONENT_SET`s you can instance and switch variants on
+- **545 text layers, 94 vectors, 597 shapes** — all editable, no raster
 
 `code.js` is **self-contained**: the generated screen data is compiled into it,
 so there is nothing to paste and no build step before importing.
@@ -13,6 +20,20 @@ Figma's REST API has no endpoint that creates nodes. It can read a file, post
 comments, manage webhooks — but drawing into a file is only possible from a
 plugin, a widget, or a human. So this is the shortest real path from "design in
 the repo" to "editable layers in the file".
+
+## Verifying before you import
+
+```
+cd docs/design
+node build.js                       # regenerates code.js from the screens
+node scripts/simulate-figma-plugin.mjs
+```
+
+The simulator runs `code.js` against a mock Figma API and fails the build if
+the plugin would create a bad resize, an arc in a `vectorPaths` path, a NaN
+coordinate, a non-string text node, or fewer styles/components than expected.
+Last run: 5 pages, 24 paint styles, 11 text styles, 38 components in 10 sets,
+1,272 layers, no errors.
 
 ## Setup — once, about one minute
 

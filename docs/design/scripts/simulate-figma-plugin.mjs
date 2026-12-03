@@ -13,7 +13,7 @@ import vm from "node:vm";
  */
 
 const code = fs.readFileSync("figma-plugin/code.js", "utf8");
-const created = { pages: [], frames: [], texts: 0, vectors: 0, shapes: 0, errors: [] };
+const created = { pages: [], frames: [], texts: 0, vectors: 0, shapes: 0, errors: [], paintStyles: [], textStyles: [], components: 0, variantSets: 0 };
 const fontsLoaded = new Set();
 
 function makeNode(type) {
@@ -25,6 +25,7 @@ function makeNode(type) {
     fills: [], strokes: [],
     opacity: 1,
     appendChild(child) { this.children.push(child); },
+    constrain() { return true; },
     resize(w, h) { if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) created.errors.push(`bad resize ${w}x${h} on ${type}`); this.width = w; this.height = h; },
     loadAsync: async () => {},
   };
@@ -77,6 +78,18 @@ const figma = {
     return Promise.resolve();
   },
   createVectorPaths: null,
+  getLocalPaintStyles() { return created.paintStyles; },
+  createPaintStyle() { const st = { name: "", paints: [] }; created.paintStyles.push(st); return st; },
+  getLocalTextStyles() { return created.textStyles; },
+  createTextStyle() { const st = { name: "", fontName: null }; created.textStyles.push(st); return st; },
+  createComponent() { created.components += 1; return makeNode("COMPONENT"); },
+  combineAsVariants(list, parent) {
+    created.variantSets += 1;
+    const set = makeNode("COMPONENT_SET");
+    for (const c of list) set.appendChild(c);
+    parent.appendChild(set);
+    return set;
+  },
 };
 
 // relativeTransform is needed on every node type
@@ -98,11 +111,16 @@ setTimeout(() => {
   console.log("vector layers:", created.vectors);
   console.log("rect/ellipse layers:", created.shapes);
   console.log("fonts loaded:", [...fontsLoaded].join(", "));
+  console.log("paint styles:", created.paintStyles.length, "text styles:", created.textStyles.length);
+  console.log("components:", created.components, "variant sets:", created.variantSets);
   const total = created.frames.reduce((a, f) => a + f.children.length, 0);
   console.log("layers attached to screen frames:", total);
   if (!created.pages.length) FAIL("no pages created");
   if (created.texts < 300) FAIL(`only ${created.texts} text layers — expected 400+`);
   if (!created.vectors) FAIL("no vector layers");
+  if (created.paintStyles.length < 20) FAIL(`only ${created.paintStyles.length} paint styles`);
+  if (created.textStyles.length < 10) FAIL(`only ${created.textStyles.length} text styles`);
+  if (!created.variantSets) FAIL("no component sets");
   if (created.errors.length) FAIL(`${created.errors.length} errors:\n  ${created.errors.slice(0, 8).join("\n  ")}`);
   console.log("errors: none");
   console.log("\nOK");
