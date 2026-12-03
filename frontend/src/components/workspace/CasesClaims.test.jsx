@@ -104,4 +104,18 @@ describe("ClaimsPanel", () => {
     await user.click(screen.getByRole("button", { name: "Extract claims" }));
     await waitFor(() => expect(api.extractEventClaims).toHaveBeenCalledWith(11));
   });
+
+  it("shows the empty state before any extraction", async () => {
+    api.getEventClaims.mockResolvedValueOnce({ event_id: 11, claims: [], agreement: {} });
+    render(<ClaimsPanel eventId={11} />);
+    expect(await screen.findByText("No claims extracted yet")).toBeInTheDocument();
+  });
+
+  it("explains when extraction is refused", async () => {
+    const user = userEvent.setup();
+    api.extractEventClaims.mockRejectedValueOnce(new Error("401"));
+    render(<ClaimsPanel eventId={11} />);
+    await user.click(await screen.findByRole("button", { name: "Extract claims" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/signed-in analyst/);
+  });
 });

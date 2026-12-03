@@ -354,7 +354,7 @@ and changed documents are re-embedded. Indexing runs in the background:
 | `RAG_INDEX_STARTUP_PAUSE_SECONDS` | `2.0` | Pause between startup batches. |
 | `RAG_AUTO_INDEX_ON_QUERY` | `true` | Top up the index when a query finds nothing. |
 | `RAG_AUTO_INDEX_BACKGROUND` | `true` | Run that top-up off the request path. |
-| `RAG_STATUS_CACHE_TTL_SECONDS` | `5.0` | `/api/ai/status` cache (the UI polls it). |
+| `RAG_STATUS_CACHE_TTL_SECONDS` | `5.0` | Legacy setting retained for configuration compatibility; no status endpoint consumes it since the assistant API was removed. |
 | `RAG_INDEX_BATCH_LIMIT` | `300` | Documents per indexing run. |
 
 ### 8.3.1 Performance notes
@@ -369,9 +369,8 @@ model server as the assistant:
 - startup indexing pauses between batches and yields to the event loop;
 - the pre-query top-up runs in the background, so an answer is never delayed by
   it;
-- the optional Qdrant probe is cached (and fails fast on a closed port), the
-  SQLite vector store keeps a decoded embedding matrix in memory, and
-  `/api/ai/status` is briefly cached.
+- the optional Qdrant probe is cached (and fails fast on a closed port), and
+  the SQLite vector store keeps a decoded embedding matrix in memory.
 
 ### 8.4 Using it
 

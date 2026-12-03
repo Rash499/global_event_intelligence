@@ -199,7 +199,8 @@ startup. Connections enable foreign keys and a busy timeout
 `get_connection`, writes `write_connection`. The default path is
 `backend/data/events.db` (`DATABASE_URL=sqlite:///./data/events.db`).
 
-Migrations (`MIGRATIONS`, currently versions 1-12) run one transaction per
+Migrations (`MIGRATIONS`, versions 1–17 at time of writing — the
+registry in `backend/app/database/migrations.py` is authoritative) run one transaction per
 migration: schema changes and the `schema_migrations` ledger insert commit
 or roll back together, and a failed migration stops startup with a clear
 error. Migration SQL scripts are executed statement-by-statement inside
