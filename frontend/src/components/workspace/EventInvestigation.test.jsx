@@ -51,17 +51,21 @@ vi.mock("../../services/api.jsx", () => ({
 }));
 
 const { default: EventInvestigation } = await import("./EventInvestigation.jsx");
+const api = await import("../../services/api.jsx");
+
+const renderView = (props = {}) =>
+  render(
+    <EventInvestigation
+      eventId={42}
+      onBack={() => {}}
+      onSelectEvent={() => {}}
+      {...props}
+    />,
+  );
 
 describe("EventInvestigation", () => {
   it("renders the investigation, including the confidence explanation", async () => {
-    render(
-      <EventInvestigation
-        eventId={42}
-        initialEvent={eventFixture}
-        onBack={() => {}}
-        onSelectEvent={() => {}}
-      />,
-    );
+    renderView({ initialEvent: eventFixture });
 
     expect(
       await screen.findByRole("heading", { name: /Magnitude 6\.4 earthquake/ }),
@@ -71,5 +75,35 @@ describe("EventInvestigation", () => {
     expect(await screen.findByText(/Intelligence confidence is 72%/)).toBeInTheDocument();
     expect(screen.getByText(/3 independent publishers/)).toBeInTheDocument();
     expect(screen.getByText(/incident time is approximate/)).toBeInTheDocument();
+  });
+
+  it("shows a loading state while the event is fetched", () => {
+    api.getEvent.mockImplementationOnce(() => new Promise(() => {}));
+    renderView();
+    expect(screen.getByText("Loading event evidence")).toBeInTheDocument();
+  });
+
+  it("shows an error state when the fetch fails", async () => {
+    api.getEvent.mockRejectedValueOnce(new Error("network down"));
+    renderView();
+    expect(await screen.findByText("Event could not be loaded")).toBeInTheDocument();
+  });
+
+  it("shows a not-found state when the event no longer exists", async () => {
+    api.getEvent.mockResolvedValueOnce(null);
+    renderView();
+    expect(await screen.findByText("Event not found")).toBeInTheDocument();
+  });
+
+  it("keeps missing scores unassessed rather than zero", async () => {
+    api.getEvent.mockResolvedValueOnce({
+      id: 9,
+      title: "Unassessed wire report",
+      sources: [],
+    });
+    renderView({ eventId: 9 });
+    expect(await screen.findByRole("heading", { name: "Unassessed wire report" })).toBeInTheDocument();
+    expect(screen.getAllByText("not assessed")).toHaveLength(2);
+    expect(screen.getByText("No summary was stored for this event.")).toBeInTheDocument();
   });
 });
