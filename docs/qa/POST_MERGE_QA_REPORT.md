@@ -1,84 +1,89 @@
 # Post-merge QA report
 
-**Overall status: NOT FULLY GREEN — do not treat this as a complete release sign-off.**
+**Verdict: conditional pass for automated code gates; not an unconditional release sign-off.** The latest merged source passes the full backend and frontend test/build gates, and GitHub CI passes all three jobs on the exact merge SHA. The local Chromium E2E rerun is inconclusive: 5 of 11 tests passed and 6 timed out, while the sandbox browser is Chromium 158 although this Playwright install expects Chromium 159. One dock-tab pointer-target symptom remains a candidate UI issue; the individual timeout causes are not established. The production dependency audit still reports three high-severity advisories, and Docker runtime validation was not available.
 
-The merged source passes the full backend and frontend unit/build gates, and the API/auth/security checks run here passed. The corrected browser E2E run was **6/11**, with five timeouts; one is reproducible as an Intel-tab pointer-target problem, while the causes of the other four remain unconfirmed. The production-dependency audit also reports **three high-severity advisories**. The GitHub workflow triggered on the merge SHA was cancelled, and Docker deployment could not be exercised in this environment.
+## Target and scope
 
-## Target and method
+- **Source tested:** fetched `master` at `a4beae65ddb5bcda84fba4d031594541a04c6635` (merge of PR #76).
+- The source includes the changes from PR #72 (EntitiesView selection crash fix), PRs #74–#75 (smaller/capped event and weather rings), and PR #76 (evaluation Phase 1, expanded golden dataset, tag metrics, and Papua New Guinea geolocation). PR #73's earlier QA report is also in this master history.
+- **Session branch:** `arena/7f336f59-global-event-intelligence`, HEAD `c7af159b092f31694ce5f84ba7ca1c6205433dd5` before this QA report update. Tests ran from a temporary archive of the fetched merge commit, not from the older branch checkout. Only the report in this branch is being updated; no application or dependency fixes were made.
+- Test data and auth used an isolated SQLite database and synthetic accounts. No real provider credentials, production data, or live provider services were used.
 
-- **Source tested:** fetched `master` at `769c70f00df8f6bd183c7943c3393b69f9143d3c` (PR #71 merge commit).
-- **Local session branch:** `arena/7f336f59-global-event-intelligence`, HEAD `37d6b393d019dc26e9522f583edc422fd42dd180` at the start of QA. Tests ran from a temporary archive of the merged source, not the older local checkout.
-- Dependencies were installed from the committed frontend lockfile. Backend integration smoke checks used a throwaway SQLite database and synthetic credentials. No production data or real provider credentials were used.
-- No application code or dependency fixes were made as part of this QA work.
+## Results at a glance
 
-## Results
-
-| Area | Result | Notes |
+| Area | Result | Evidence |
 |---|---|---|
-| Backend | **PASS** | 392 tests passed; 77.87% total coverage, above the 70% gate. Ruff passed; `pip check` found no broken requirements. |
-| Frontend | **PASS** | 251 tests passed across 33 files; lint, TypeScript, generated API types, and production build passed. |
-| API/auth/security | **PASS** | 108 focused API/security/config/auth/CORS tests passed, plus isolated HTTP smoke checks and the 8-test QA-remediation file. |
-| Browser E2E | **INCOMPLETE** | 6 passed, 5 timed out. One likely UI interaction defect was reproduced; remaining causes are not established. |
-| Dependency audit | **REVIEW REQUIRED** | `npm audit --omit=dev --audit-level=low` exited 1 with 3 high-severity findings and fixes reported available. |
-| Deployment | **PARTIAL** | Compose YAML parsed and Dockerfile properties were statically checked; Docker/Compose CLI was unavailable, so no schema validation, image build, or container startup was possible. |
-| GitHub CI | **MIXED** | PR-head workflows passed; the push workflow on the exact merge SHA was cancelled. |
+| Backend | **PASS** | 393 tests passed; 77.92% total coverage (70% minimum). Ruff and `pip check` passed. |
+| Frontend | **PASS** | 256 tests across 35 files; lint, TypeScript, generated API type check, and production build passed. |
+| API/auth/evaluation smoke | **PASS** | Health, providers, events, system status, OpenAPI, CORS, auth/session revocation, and an admin evaluation API flow passed against a disposable database. |
+| Evaluation quality | **BASELINE PASS; GAPS VISIBLE** | 42-case dev evaluation completed without processing errors and did not regress against the stored baseline; 16 cases were scored as quality misses. |
+| Local browser E2E | **INCONCLUSIVE** | 5 passed, 6 timed out. Chromium version mismatch and several timeouts despite visible DOM state limit conclusions; see details below. |
+| GitHub CI | **PASS** | Backend, frontend, and E2E smoke/accessibility jobs all succeeded on the exact merge SHA. |
+| Dependency audit | **REVIEW REQUIRED** | 3 high, 0 critical findings in the production dependency audit; fixes are reported available. |
+| Deployment | **PARTIAL** | Compose YAML and Dockerfile were statically checked; Docker/Compose runtime, image build, and container startup could not be tested. |
 
-### Backend and API
+## Backend and current changes
 
-- Full suite: `pytest -q -rf --cov=app --cov-report=term --cov-report=xml --cov-fail-under=70` → **392 passed**, **77.87% coverage**.
-- `ruff check app tests scripts` passed; `pip check` passed.
-- Import/OpenAPI inventory succeeded: **81 application routes**, **71 OpenAPI paths**. Frontend API type generation from those 71 paths produced no committed-file drift.
-- Focused regression/security selection (`test_qa_fixes.py`, `test_security.py`, `test_foundation.py`, `test_api_validation.py`, `test_intelligence.py`) → **108 passed**. The standalone remediation regression file also passed **8/8**.
-- Isolated API smoke: `/api/health`, `/api/providers`, `/api/events`, `/api/system/status`, and development `/openapi.json` returned 200; health reported `ok`; the CORS preflight returned 200 with the configured origin. Registration returned 201, login and `/api/auth/me` succeeded, unauthenticated `/me` returned 401, logout returned 204 and revoked the session, and invalid credentials returned 401. Startup applied migrations 1–14 to the disposable database.
-- The focused tests cover owner isolation, credential redaction, security headers, SSRF protections, rate limiting, auth/admin boundaries, expired sessions, scheduler child-task draining, error sanitization, and related regressions. These are automated tests, not a penetration test.
+- Full run: `pytest -q -rf --cov=app --cov-report=term --cov-report=xml --cov-fail-under=70` → **393 passed**, **77.92% total coverage**.
+- `ruff check app tests scripts` passed. `pip check` reported no broken requirements.
+- The focused evaluation file, `pytest -q -rf tests/test_evaluation.py`, passed **14/14**. It exercises dev/holdout dataset loading, deterministic evaluation, per-tag outcomes, the baseline regression gate, evaluation API persistence/export, and related cases.
+- A fresh in-process API smoke on the merged source returned 200 from `/api/health`, `/api/providers`, `/api/events`, `/api/system/status`, and development `/openapi.json`; health returned `ok`; the configured CORS preflight passed. Synthetic registration and `/api/auth/me` passed, unauthenticated and non-admin evaluation attempts were rejected (401/403), logout revoked the session, and the admin evaluation run/list/detail/failures/CSV-export flow passed.
+- The evaluation dataset endpoint returned `golden_dev` **1.1.0**: **42 cases, 41 reviewed, 1 unreviewed, 10 duplicate pairs, 5 source scenarios**. The admin run processed all 42 cases with **0 processing errors** and returned per-tag metrics. It scored **26 cases passed / 16 quality misses**; the stored-baseline comparison reported **no regression**. These 16 are model/pipeline-vs-golden-label quality misses, not failing pytest tests. Current notable quality gaps include deduplication recall **0.20** (precision 1.00) and multilingual performance **0/2**; geography country accuracy was **0.8529**. Review the one unreviewed case before treating this dataset as fully human-approved.
+- The merged changes' targeted frontend regression tests also passed in the full Vitest run: `EntitiesView.test.jsx` (2 tests) and `useEventRings.test.jsx` (3 tests). The 42-case evaluation and existing baseline test cover the geolocation and evaluation changes.
 
-### Frontend
+## Frontend
 
-- `npm ci --no-audit --no-fund` installed 320 packages.
-- Biome lint, `tsc -b`, API type generation/no-drift check, and `npm run build` passed.
-- Vitest coverage run: **251 passed / 33 files**; 72.53% statements/lines, 79.44% branches, 60.45% functions.
-- The build completed with a non-fatal warning that `EventInvestigation.jsx` is dynamically imported by `App.jsx` but also statically imported by `MapIntelPanel.jsx`. The generated globe chunk was approximately 1,197 KB uncompressed; consider splitting/reviewing it for load performance.
+- `npm ci --no-audit --no-fund` installed 320 packages. It emitted a non-blocking deprecation warning for `glob@10.5.0`.
+- API type generation used **71 OpenAPI paths**; comparing the generated file before and after found no drift.
+- Biome lint and `tsc -b` passed.
+- `npx vitest run --coverage` → **256 passed across 35 files**; 74.58% statements/lines, 79.14% branches, and 61.73% functions. All configured coverage thresholds passed.
+- `npm run build` passed. Vite repeated the non-fatal warning that `EventInvestigation.jsx` is dynamically imported by `App.jsx` and statically imported by `MapIntelPanel.jsx`. The generated globe chunk was approximately **1,197 KB uncompressed / 359.65 KB gzip**; consider a performance follow-up.
 
-### Browser E2E and accessibility
+## Browser E2E and accessibility
 
-The corrected Playwright run used an isolated backend/frontend target on port 8001 after the initial port-mismatch run was discarded. Result: **6 passed, 5 failed by timeout** out of 11.
+The full local Playwright run used the merged source with isolated temporary ports (backend 8001, frontend 5174) because 8000/5173 were already occupied. Result: **5 passed, 6 timed out** out of 11.
 
-Timed-out scenarios:
+Local browser/runtime evidence:
 
-1. `login, map loads, alerts view is accessible` — Alerts navigation timed out. A separate focused physical-mouse click reached the Alerts page, so this timeout is **not** a confirmed product defect.
-2. `geoint workspace: mouse wheel over the map scrolls the page` — exceeded the test timeout; the error then reported that the page/browser had closed. Cause undetermined.
-3. `geoint workspace: clicking an event shows full details with sources` — event-selection click timed out. A separate physical-mouse diagnostic selected an event, but did not verify the full source/details flow.
-4. `dock: tabs are reachable and switch panels at desktop and tablet widths` — Intel tab click timed out. In a focused 1366×768 run with an event selected, the event row and Summary tab responded to physical clicks, but a click at the Intel tab's center hit the enclosing dock `<aside>` rather than the tab; `aria-selected` remained false. This is a **reproducible pointer-target interaction issue requiring investigation**, not a generalized failure of all dock tabs.
-5. `realtime: live status, notifications, historical hold and return to live` — Return to live click timed out. Root cause was not established.
+- Playwright 1.65.1's install metadata expects **Chrome for Testing 159.0.8154.6**; the sandbox's installed Chromium and headless shell both report **158.0.8127.0**. The browser launches only with the sandbox's extra library path. This is a test-environment mismatch, not proof that all failures are product defects.
+- Alerts navigation timed out even though the DOM snapshot contained the Alerts button. A prior focused physical-mouse diagnostic on this code path reached the Alerts page; the navigation timeout is therefore not a confirmed product defect.
+- The map-wheel test ran to its 150-second limit and then reported that the page/browser had closed. Root cause was not established.
+- The full event-details test timed out locating a `.ws-view-list` button even though its final DOM snapshot contained seeded event rows. The mobile bottom-sheet flow also timed out; its snapshot showed event rows and a selected-event state. Neither is classified as a confirmed product defect from this run.
+- The dock-tab test resolved the Intel tab as visible, enabled, and stable, but its click timed out. A focused pointer hit-test on the prior post-merge source found the Intel tab's center point resolving to the enclosing dock `<aside>` rather than the tab. This remains a **candidate pointer-target interaction issue** to verify on the supported Chromium build; it is not a generalized failure of all dock keyboard navigation.
+- In the realtime test, the Historical button was resolved as visible/stable but its click timed out. Cause remains unconfirmed.
 
-An axe-core scan of the default map and selected-event states found **zero automated violations** for the configured WCAG 2.0/2.1/2.2 A/AA tags. Axe returned incomplete/manual-review items for `aria-prohibited-attr` and `color-contrast`; this is a focused two-state scan, not a full accessibility sign-off.
+The exact merge SHA's GitHub **E2E smoke and accessibility** job passed. The local first smoke scenario timed out before reaching its Axe scan, so this run does not claim a new local full-page Axe pass. Treat the successful CI job as CI evidence, not as a substitute for the incomplete local browser rerun.
+
+## Evaluation quality, audit, and deployment review
 
 ### Dependency audit
 
-`npm audit --omit=dev --audit-level=low --json` exited **1** and reported **3 high, 0 critical** package findings. Resolved packages and advisory ranges:
+`npm audit --omit=dev --audit-level=low --json` exited **1** with **3 high, 0 critical** findings:
 
-- `follow-redirects@1.16.0` (transitive via Axios), affected through `1.16.1`.
-- `source-map-js@1.2.1` (via PostCSS/Vite), affected below `1.2.2`.
-- `vite@7.3.6` (directly declared under `dependencies`), affected through `7.3.6`.
+- `follow-redirects@1.16.0` (transitive via Axios; affected through 1.16.1).
+- `source-map-js@1.2.1` (transitive via PostCSS/Vite; affected below 1.2.2).
+- `vite@7.3.6` (directly declared; affected through 7.3.6).
 
-npm reported a fix available for each. The audit's `--omit=dev` classification includes Vite because of how it is declared in this package; whether these findings are reachable in a deployed, built frontend was **not** assessed. No dependency changes were made. Review applicability, update the lockfile, and rerun the audit/tests or document an explicit risk acceptance before release.
+npm reported fixes available. No lockfile/dependency changes were made. The audit's `--omit=dev` result includes Vite because of its current package classification; runtime reachability in a production deployment was not assessed. Review/remediate or formally accept these findings before release. The Compose frontend starts Vite's **development server**, not a production static-serving configuration.
 
-### Deployment and GitHub CI evidence
+### Deployment configuration
 
-- `docker-compose.yml` parsed as YAML with `backend` and `frontend` services. Static Dockerfile checks confirmed the Python slim base, non-root `app` user, `/app/data` volume, healthcheck, and `0.0.0.0` bind.
-- `docker` and `docker compose` were not installed. Compose schema validation, image build, and container startup therefore remain **untested**. The checked Compose frontend command runs Vite's development server (`npm run dev`), so it is not evidence of a production frontend deployment.
-- PR #69, #70, and #71 head workflows reported successful backend, frontend, and E2E jobs. See [#69 run 46871679627](https://github.com/Rash499/global_event_intelligence/actions/runs/46871679627), [#70 run 46871596842](https://github.com/Rash499/global_event_intelligence/actions/runs/46871596842), and [#71 run 46869954202](https://github.com/Rash499/global_event_intelligence/actions/runs/46869954202). These are PR-head checks, not proof of a successful run on the final merge SHA.
-- The push workflow for merge SHA `769c70f00df8f6bd183c7943c3393b69f9143d3c` (run [46934263119](https://github.com/Rash499/global_event_intelligence/actions/runs/46934263119)) was **cancelled**; all three jobs (backend, frontend, E2E) were cancelled before steps ran.
+- `docker-compose.yml` parsed as YAML and defines `backend` and `frontend` services. Static Dockerfile checks passed for the Python slim base, non-root `app` user, `/app/data` volume, healthcheck, and `0.0.0.0` bind.
+- Docker and Docker Compose were not installed, so Compose schema validation, image build, and container startup remain untested. Do not count static YAML parsing as deployment validation.
+
+### GitHub checks
+
+The push workflow on the exact merge SHA [run 47058506019](https://github.com/Rash499/global_event_intelligence/actions/runs/47058506019) succeeded for **Backend tests**, **Frontend checks**, and **E2E smoke and accessibility**. The merged PR head workflows also passed all three checks: [PR #72 run 46937747015](https://github.com/Rash499/global_event_intelligence/actions/runs/46937747015), [PR #74 run 46948365758](https://github.com/Rash499/global_event_intelligence/actions/runs/46948365758), [PR #75 run 47049170689](https://github.com/Rash499/global_event_intelligence/actions/runs/47049170689), and [PR #76 run 47056995203](https://github.com/Rash499/global_event_intelligence/actions/runs/47056995203). These are distinguished from the independent tests rerun in this sandbox.
 
 ## Release-readiness recommendation
 
-Do not record a blanket QA sign-off yet. Before release, I recommend:
+The code-level unit, lint, typecheck, build, and exact-merge CI gates are green. Keep release approval **conditional** until the following are resolved or explicitly accepted:
 
-1. Investigate and correct the Intel-tab hit target, then rerun the five timed-out browser scenarios and the full E2E suite.
-2. Review/remediate or formally accept the three high npm audit findings, then rerun `npm audit`, frontend tests, and the production build.
-3. Obtain a successful CI run against the final merged source (the merge-SHA run currently shows cancelled).
-4. If Docker is a deployment path, validate Compose with Docker and build/start the services; separately smoke-test the actual production serving configuration.
+1. Review/remediate or formally accept the three high npm audit findings; rerun the audit and frontend build/tests after any dependency changes.
+2. Rerun the complete E2E suite on the supported Chromium 159 build. Investigate the Intel-tab pointer hit target if it reproduces there; do not treat the sandbox's other timeouts as confirmed product defects without reproduction.
+3. If Docker Compose is a deployment path, validate the Compose schema, build/start the containers, and smoke-test the actual production serving setup in an environment with Docker.
+4. Review the unreviewed golden case and keep the known evaluation gaps (notably multilingual and deduplication recall) visible in product-quality decisions.
 
 ## Limitations
 
-This run did not exercise live third-party provider APIs, real credentials, Ollama/LLM services, production database data, Docker containers, or Safari/Firefox/physical mobile devices. E2E coverage was Chromium in the sandbox, and axe checks covered only the map and selected-event states. The older pre-merge QA results are historical and are not counted as post-merge passes here.
+No live third-party provider calls, real credentials, Ollama/LLM service, production database, Docker container, Safari/Firefox, or physical mobile device was exercised. Browser interaction coverage was local Chromium 158 in the sandbox plus successful GitHub CI; the full local E2E rerun remains inconclusive. The temporary Playwright port adjustment affected only the QA archive, not project source/configuration.
