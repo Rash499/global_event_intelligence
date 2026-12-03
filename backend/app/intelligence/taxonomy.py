@@ -318,3 +318,58 @@ def taxonomy_payload() -> dict:
             for key, value in TAXONOMY.items()
         ],
     }
+
+
+# Multilingual keyword support (Phase 8). The Phase 1 evaluation
+# measured multilingual classification at 0/2: the classifier only
+# knew English. These ES/FR/DE terms score exactly like English
+# keywords; the original-language text is always preserved and the
+# detected language is recorded separately (language.py). Coverage
+# follows actual provider/evaluation evidence — es/fr first.
+KEYWORDS_I18N: dict[str, tuple[str, ...]] = {
+    "natural_disaster": (
+        # es
+        "terremoto", "magnitud", "inundación", "inundaciones", "incendio forestal",
+        "huracán", "erupción", "deslizamiento", "sequía", "evacuación",
+        # fr
+        "tremblement de terre", "séisme", "inondation", "incendie de forêt",
+        "ouragan", "éruption", "glissement de terrain", "sécheresse", "évacuation",
+        # de
+        "erdbeben", "überschwemmung", "waldbrand", "vulkanausbruch", "evakuierung",
+    ),
+    "protest_unrest": (
+        "protesta", "protestas", "manifestación", "manifestaciones", "huelga",
+        "manifestation", "manifestations", "grève", "grèves", "protestation",
+        "demonstration", "proteste", "streik",
+    ),
+    "armed_conflict": (
+        "guerra", "misil", "bombardeo", "ataque armado", "combates",
+        "guerre", "missile", "bombardement", "combats", "frappes",
+        "krieg", "raketenangriff", "bombardierung",
+    ),
+    "public_health": (
+        "brote", "epidemia", "salud pública", "enfermedad",
+        "épidémie", "santé publique", "hôpital", "maladie",
+        "epidemie", "krankenhaus", "krankheit",
+    ),
+    "humanitarian": (
+        "crisis humanitaria", "refugiados", "desplazados", "ayuda humanitaria",
+        "crise humanitaire", "réfugiés", "déplacés", "aide humanitaire",
+        "flüchtlinge", "humanitäre hilfe",
+    ),
+    "economic_financial": (
+        "economía", "inflación", "mercados", "banco central", "recesión",
+        "économie", "inflation", "marchés", "banque centrale", "récession",
+        "wirtschaft", "inflation", "märkte", "zentralbank",
+    ),
+    "transportation": (
+        "accidente de tren", "accidente aéreo", "aeropuerto", "naufragio",
+        "accident de train", "aéroport", "naufrage", "collision",
+        "zugunglück", "flughafen", "schiffsunglück",
+    ),
+    "cyber_technology": (
+        "ciberataque", "piratería informática", "filtración de datos",
+        "cyberattaque", "piratage", "fuite de données",
+        "cyberangriff", "datenleck",
+    ),
+}

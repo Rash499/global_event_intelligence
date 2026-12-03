@@ -1,7 +1,7 @@
 /* Generated from FastAPI OpenAPI. Do not edit manually; run npm run types:api. */
 export interface components {
   schemas: {
-    "AlertRuleRequest": { "name": string; "enabled"?: boolean; "country_code"?: string | null; "category"?: string | null; "subcategory"?: string | null; "min_severity"?: number | null; "min_confidence"?: number | null; "min_magnitude"?: number | null; "event_state"?: string | null; "entity"?: string | null; "keywords"?: string | null };
+    "AlertRuleRequest": { "name": string; "enabled"?: boolean; "country_code"?: string | null; "category"?: string | null; "subcategory"?: string | null; "min_severity"?: number | null; "min_confidence"?: number | null; "min_magnitude"?: number | null; "event_state"?: string | null; "entity"?: string | null; "keywords"?: string | null; "quiet_hours"?: number; "situation_id"?: number | null };
     "CaseCreate": { "title": string; "description"?: string | null };
     "CasePatch": { "title"?: string | null; "description"?: string | null; "status"?: string | null };
     "ClaimPatch": { "verification_status"?: string | null; "analyst_note"?: string | null };
@@ -11,6 +11,7 @@ export interface components {
     "DiscoverRequest": { "days"?: number };
     "EvaluationRunRequest": { "dataset"?: string };
     "EventActionRequest": { "event_id": number; "action"?: string };
+    "EvidenceRequest": { "query": string; "limit"?: number };
     "HTTPValidationError": { "detail"?: Array<components["schemas"]["ValidationError"]> };
     "IndexRequest": { "force"?: boolean; "limit"?: number | null };
     "IndexResult": { "status"?: "ok" | "disabled" | "unavailable" | "partial"; "message"?: string | null; "scanned"?: number; "indexed"?: number; "skipped"?: number; "failed"?: number; "pruned"?: number; "embedding_model"?: string | null; "vector_store"?: string | null; "errors"?: Array<string>; "elapsed_ms"?: number };
@@ -32,6 +33,7 @@ export interface components {
 
 export interface ApiPaths {
   "GET /": unknown;
+  "POST /api/ai/evidence": unknown;
   "POST /api/ai/index": components["schemas"]["IndexResult"];
   "GET /api/alert-rules": unknown;
   "POST /api/alert-rules": unknown;
@@ -39,6 +41,7 @@ export interface ApiPaths {
   "GET /api/alerts": unknown;
   "GET /api/alerts/preferences": unknown;
   "PUT /api/alerts/preferences": unknown;
+  "POST /api/alerts/{alert_id}/assign": unknown;
   "POST /api/alerts/{alert_id}/status": unknown;
   "GET /api/anomalies": unknown;
   "POST /api/anomalies/{anomaly_id}/dismiss": unknown;
@@ -60,6 +63,7 @@ export interface ApiPaths {
   "GET /api/countries/{country_code}/intelligence": unknown;
   "GET /api/countries/{country_code}/risk": unknown;
   "GET /api/dashboard/overview": unknown;
+  "GET /api/early-warning": unknown;
   "GET /api/entities": unknown;
   "GET /api/entities/{entity_id}": unknown;
   "GET /api/entities/{entity_id}/graph": unknown;
@@ -84,7 +88,11 @@ export interface ApiPaths {
   "GET /api/events/{event_id}/interactions": unknown;
   "POST /api/events/{event_id}/like": unknown;
   "GET /api/events/{event_id}/timeline": unknown;
+  "GET /api/geoint/events.geojson": unknown;
+  "GET /api/geoint/situations.geojson": unknown;
+  "GET /api/graph/explore": unknown;
   "GET /api/health": unknown;
+  "GET /api/impact/countries/{country_code}": unknown;
   "POST /api/ingestion/run": unknown;
   "GET /api/ingestion/status": unknown;
   "GET /api/intelligence-gaps": unknown;
@@ -124,6 +132,7 @@ export interface ApiPaths {
   "GET /api/spatial-convergence": unknown;
   "GET /api/statistics/global": unknown;
   "GET /api/statistics/overview": unknown;
+  "GET /api/system/pipeline-stages": unknown;
   "GET /api/system/status": unknown;
   "GET /api/taxonomy": unknown;
   "POST /api/weather/global": unknown;

@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 
-import { getAnomalies, getConvergence, getDashboardOverview } from "../../services/api.jsx";
+import { getAnomalies, getConvergence, getDashboardOverview, getEarlyWarning } from "../../services/api.jsx";
 import { formatRelativeTime } from "../../services/dateFormat.jsx";
 import { formatCount, formatNumber, severityColour } from "../../services/format.jsx";
 import useApiResource from "../../hooks/useApiResource";
@@ -13,6 +13,7 @@ export default function OverviewView({ onSelectEvent, onNavigate, refreshMs = 60
   const overview = useApiResource(() => getDashboardOverview(24), [], { pollMs: refreshMs });
   const anomalies = useApiResource(() => getAnomalies(), [], { pollMs: refreshMs * 2 });
   const convergence = useApiResource(() => getConvergence(), [], { pollMs: refreshMs * 2 });
+  const earlyWarning = useApiResource(() => getEarlyWarning(7), [], { pollMs: refreshMs * 2 });
 
   const data = overview.data;
   const totals = data?.totals || {};
@@ -217,6 +218,35 @@ export default function OverviewView({ onSelectEvent, onNavigate, refreshMs = 60
               Related events — demonstrations, transport disruption, emergency announcements — grouped into
               developing situations, linked rather than merged, each with an explainable status.
             </p>
+          </Panel>
+
+          <Panel title="Early warning" eyebrow="TREND ACCELERATION — NOT A FORECAST">
+            {earlyWarning.status === "error" ? (
+              <p className="ws-muted ws-small">Early-warning trends are unavailable right now.</p>
+            ) : (earlyWarning.data?.findings ?? []).length === 0 ? (
+              <p className="ws-muted ws-small">
+                No country-category trend is accelerating enough to flag. This is not proof of calm —
+                monitoring coverage differs by region and language.</p>
+            ) : (
+              <>
+                <ul className="ws-stack" aria-label="Early-warning findings">
+                  {earlyWarning.data.findings.map((finding) => (
+                    <li key={`${finding.country_code}-${finding.category}`}>
+                      <div className="ws-row-actions">
+                        <strong>{finding.country}</strong>
+                        <span className="ws-badge">{finding.risk_band}</span>
+                        <span className="ws-muted ws-small">{finding.category.replaceAll("_", " ")}</span>
+                      </div>
+                      <span className="ws-muted ws-small">
+                        {finding.current_events} events in {finding.window_days}d
+                        {" "}vs {finding.baseline_mean} baseline mean × {finding.ratio}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="ws-muted ws-small">{earlyWarning.data?.method}</p>
+              </>
+            )}
           </Panel>
 
           <Panel

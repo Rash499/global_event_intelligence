@@ -4,6 +4,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const api = vi.hoisted(() => ({
   getCountriesSummary: vi.fn(),
   getCountryRisk: vi.fn(),
+  getCountryImpact: vi.fn(async () => ({
+    method: "Impact here means the impacts described in identified reporting; not confirmed casualties.",
+    indicators: [{ category: "armed_conflict", events: 3, mean_severity: 8.1, high_severity_events: 2, kind: "reported" }],
+    claims: [],
+  })),
 }));
 
 vi.mock("../../services/api.jsx", () => api);

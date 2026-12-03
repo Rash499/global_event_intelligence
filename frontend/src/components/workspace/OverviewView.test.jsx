@@ -12,6 +12,11 @@ vi.mock("../../services/api.jsx", () => ({
     freshness: {},
     event_states: [],
   })),
+  getEarlyWarning: vi.fn(async () => ({
+    window_days: 7,
+    method: "Reporting-trend indicator over stored events. It is not a forecast of real-world escalation.",
+    findings: [],
+  })),
   getAnomalies: vi.fn(async () => ({ items: [], count: 0 })),
   getConvergence: vi.fn(async () => ({
     window_days: 7,

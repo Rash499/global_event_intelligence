@@ -445,6 +445,18 @@ export const patchClaim = async (claimId, patch) => {
   return response.data;
 };
 
+// Early warning (Phase 7) and impact (Phase 6) — computed from
+// stored reporting, always labelled with method and uncertainty.
+export const getEarlyWarning = async (days = 7) => {
+  const response = await api.get("/early-warning", { params: { days } });
+  return response.data;
+};
+
+export const getCountryImpact = async (countryCode, days = 30) => {
+  const response = await api.get(`/impact/countries/${countryCode}`, { params: { days } });
+  return response.data;
+};
+
 // Investigation cases (Phase 9, owner-scoped).
 export const getCases = async () => {
   const response = await api.get("/cases");

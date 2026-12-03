@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { getCountriesSummary, getCountryRisk } from "../../services/api.jsx";
+import { getCountriesSummary, getCountryRisk, getCountryImpact } from "../../services/api.jsx";
 import { useRealtimeFeed } from "../../realtime/useRealtimeFeed";
 import { formatCount, formatNumber, severityColour } from "../../services/format.jsx";
 import useApiResource from "../../hooks/useApiResource";
@@ -125,6 +125,11 @@ export default function CountriesView({ initialSelection, onSelectEvent }) {
   const summary = useApiResource(() => getCountriesSummary(days), [days]);
   const risk = useApiResource(
     () => getCountryRisk(selected, days),
+    [selected, days],
+    { enabled: Boolean(selected) }
+  );
+  const impact = useApiResource(
+    () => getCountryImpact(selected, days),
     [selected, days],
     { enabled: Boolean(selected) }
   );
@@ -357,6 +362,38 @@ export default function CountriesView({ initialSelection, onSelectEvent }) {
                     </li>
                   ))}
                 </ul>
+              </Panel>
+
+              <Panel title="Impact indicators" eyebrow="REPORTED — NOT MODELLED">
+                  {impact.status === "error" ? (
+                    <p className="ws-muted ws-small">Impact indicators are unavailable right now.</p>
+                  ) : (
+                    <>
+                      <p className="ws-muted ws-small">{impact.data?.method}</p>
+                      {(impact.data?.indicators ?? []).length === 0 ? (
+                        <p className="ws-muted ws-small">No events stored for this country in the period.</p>
+                      ) : (
+                        <ul className="ws-list">
+                          {(impact.data?.indicators ?? []).map((item) => (
+                            <li key={item.category} className="ws-row-actions">
+                              <span>{item.category.replaceAll("_", " ")}</span>
+                              <span className="ws-muted">{item.events} events · sev {item.mean_severity}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      {(impact.data?.claims ?? []).length > 0 && (
+                        <ul className="ws-list">
+                          {(impact.data?.claims ?? []).map((claim) => (
+                            <li key={claim.claim_type} className="ws-row-actions">
+                              <span>Claimed {claim.claim_type}</span>
+                              <span className="ws-muted">total {claim.total} · max {claim.maximum} · state: {[...new Set(claim.by_state.map((s) => s.state))].join(", ")}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </>
+                  )}
               </Panel>
 
               {risk.data.timeline && (

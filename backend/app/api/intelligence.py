@@ -1171,6 +1171,10 @@ class AlertRuleRequest(BaseModel):
     event_state: str | None = None
     entity: str | None = None
     keywords: str | None = None
+    # Phase 10 watchlists: silence after firing, and/or watch every
+    # event that joins a situation.
+    quiet_hours: int = Field(default=0, ge=0, le=720)
+    situation_id: int | None = None
 
 
 @router.get("/alerts/preferences")
@@ -1308,6 +1312,40 @@ def update_alert_status(
     return {"id": alert_id, "status": status}
 
 
+@router.post("/alerts/{alert_id}/assign", status_code=200)
+def assign_alert(
+    alert_id: int,
+    payload: dict = Body(...),
+    user=Depends(require_user),
+):
+    """Assign/unassign an alert to the signed-in analyst (Phase 10).
+    Same visibility rule as status transitions: the rule owner's
+    alerts are invisible to everyone else (404)."""
+    conn = get_connection()
+    try:
+        owner_row = conn.execute(
+            """
+            SELECT r.user_id AS owner FROM alerts a
+            LEFT JOIN alert_rules r ON r.id = a.rule_id
+            WHERE a.id = ?
+            """,
+            (alert_id,),
+        ).fetchone()
+    finally:
+        conn.close()
+    if owner_row is None or (
+        owner_row["owner"] is not None and owner_row["owner"] != user["id"]
+    ):
+        raise HTTPException(status_code=404, detail="Alert not found")
+    assigned_to = user["id"] if payload.get("assigned", True) else None
+    with write_connection() as conn:
+        conn.execute(
+            "UPDATE alerts SET assigned_to = ? WHERE id = ?",
+            (assigned_to, alert_id),
+        )
+    return {"id": alert_id, "assigned_to": assigned_to}
+
+
 @router.get("/alert-rules")
 def alert_rules(user=Depends(get_optional_user)):
     # Ownership (QA SEC-01): shared rules (user_id NULL, created
@@ -1332,8 +1370,9 @@ def create_alert_rule(payload: AlertRuleRequest, user=Depends(get_optional_user)
             """
             INSERT INTO alert_rules (
                 user_id, name, enabled, country_code, category, subcategory,
-                min_severity, min_confidence, min_magnitude, event_state, entity, keywords
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                min_severity, min_confidence, min_magnitude, event_state, entity, keywords,
+                quiet_hours, situation_id
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 user["id"] if user else None,
@@ -1348,6 +1387,8 @@ def create_alert_rule(payload: AlertRuleRequest, user=Depends(get_optional_user)
                 payload.event_state,
                 payload.entity,
                 payload.keywords,
+                payload.quiet_hours,
+                payload.situation_id,
             ),
         ).lastrowid
     return {"id": rule_id, **payload.model_dump()}

@@ -195,6 +195,22 @@ app = FastAPI(
 
 # Registered first so CORS ends up outermost and decorates error responses.
 app.add_middleware(ErrorResponseMiddleware)
+
+
+@app.middleware("http")
+async def request_id(request: Request, call_next):
+    """Correlation IDs (Phase 15): honour an inbound X-Request-ID or
+    mint one, echo it on every response, and make it available to
+    handlers/log lines via request.state. IDs are opaque — the
+    client's value is reflected only into its own response header."""
+    import uuid
+
+    incoming = request.headers.get("x-request-id") or ""
+    request_id_value = incoming[:64] if incoming else uuid.uuid4().hex
+    request.state.request_id = request_id_value
+    response = await call_next(request)
+    response.headers.setdefault("X-Request-ID", request_id_value)
+    return response
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,

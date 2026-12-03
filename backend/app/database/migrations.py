@@ -867,6 +867,17 @@ def _m016_analyst_intelligence(conn: sqlite3.Connection) -> None:
     add_index(conn, "idx_event_claims_event", "event_claims(event_id)")
 
 
+def _m017_alert_watchlists(conn: sqlite3.Connection) -> None:
+    # Advanced alerting (master plan Phase 10). Additive only:
+    # quiet periods per rule, situation watchlists, alert assignment.
+    # Duplicate suppression already exists (INSERT OR IGNORE +
+    # alert_event_suppressions); these columns complete the
+    # watchlist model without touching it.
+    add_column(conn, "alert_rules", "quiet_hours", "INTEGER NOT NULL DEFAULT 0")
+    add_column(conn, "alert_rules", "situation_id", "INTEGER")
+    add_column(conn, "alerts", "assigned_to", "INTEGER")
+
+
 def _m013_evaluation_runs(conn: sqlite3.Connection) -> None:
     # Intelligence evaluation history (Phase 4). Additive only: two
     # new tables, no changes to existing schema or data. Article
@@ -926,6 +937,7 @@ MIGRATIONS: list[Migration] = [
     Migration(14, "realtime_sequence", _m014_realtime_sequence),
     Migration(15, "situations", _m015_situations),
     Migration(16, "analyst_intelligence", _m016_analyst_intelligence),
+    Migration(17, "alert_watchlists", _m017_alert_watchlists),
 ]
 
 LATEST_VERSION = max(m.version for m in MIGRATIONS)
