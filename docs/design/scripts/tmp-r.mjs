@@ -1,0 +1,13 @@
+import fs from "node:fs";
+import path from "node:path";
+import { Resvg } from "@resvg/resvg-js";
+import { renderSvg } from "../src/svgkit.js";
+import { responsivePage, RESPONSIVE_BOUNDS } from "../src/screens/responsive.js";
+const FONT_DIR = path.join(import.meta.dirname, "..", ".fonts");
+const fonts = ["Inter-400.ttf","Inter-500.ttf","Inter-600.ttf","Inter-700.ttf","IBMPlexMono-400.ttf","IBMPlexMono-500.ttf","IBMPlexMono-600.ttf"].map(f=>path.join(FONT_DIR,f));
+const b = RESPONSIVE_BOUNDS;
+const doc = { tag: "svg", xmlns: "http://www.w3.org/2000/svg", width: b.w, height: b.h, viewBox: `0 0 ${b.w} ${b.h}`, children: [responsivePage()] };
+const svg = renderSvg(doc);
+fs.writeFileSync("/tmp/resp.svg", svg);
+fs.writeFileSync("/tmp/resp.png", new Resvg(svg, { font:{fontFiles:fonts,loadSystemFonts:false,defaultFontFamily:"Inter"}, fitTo:{mode:"width",value:1664}, background:"#050B14" }).render().asPng());
+console.log("ok", (svg.length/1024).toFixed(0)+"kB");

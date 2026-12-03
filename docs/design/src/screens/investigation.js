@@ -66,7 +66,7 @@ export function investigationScreen() {
   const stripH = 72;
   parts.push(rect(x0, y, contentW, stripH, { rx: 10, fill: T.colour.panel, stroke: T.colour.line, "stroke-width": 1 }));
   const scores = [
-    { label: "SEVERITY", value: "9.1", colour: SEV, caption: "critical band · ≥ 8.5" },
+    { label: "SEVERITY", value: "9.1", colour: SEV, caption: "critical band · 8.5" },
     { label: "IMPORTANCE", value: "8.8", colour: T.colour.accent, caption: "rank 4 of 2,418 active" },
     { label: "CONFIDENCE", value: "0.94", colour: T.colour.stateOk, caption: "14 sources · 6 languages" },
     { label: "PRIORITY", value: "P1", colour: T.colour.stateWarn, caption: "act within 12h" },

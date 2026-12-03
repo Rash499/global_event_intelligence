@@ -61,6 +61,46 @@ function estimateWidth(str, size, letterSpacing) {
   return units * size + Math.max(0, String(str).length - 1) * (letterSpacing || 0);
 }
 
+// ---------------------------------------------------------------------------
+// Style binding
+//
+// Screens declare `style: "Text/Heading"` / `fillStyle: "Severity/Critical"`.
+// Because the design-system page is built first, those styles already exist by
+// the time the screens are imported — so layers are genuinely *linked* to the
+// system rather than carrying a copied hex value.
+// ---------------------------------------------------------------------------
+let paintStyleIndex = null;
+let textStyleIndex = null;
+
+function indexStyles() {
+  paintStyleIndex = {};
+  textStyleIndex = {};
+  for (const st of figma.getLocalPaintStyles()) paintStyleIndex[st.name] = st;
+  for (const st of figma.getLocalTextStyles()) textStyleIndex[st.name] = st;
+}
+
+function textStyleFor(raw) {
+  if (!raw.style) return null;
+  return (textStyleIndex || {})[raw.style] || null;
+}
+
+/** Try to bind every paint this layer uses to a matching local paint style. */
+function bindPaintStyles(el, raws) {
+  if (!paintStyleIndex) return;
+  for (const name of raws) {
+    const style = paintStyleIndex[name];
+    if (style) {
+      try {
+        el.fillStyleId = style.id;
+        return true;
+      } catch (err) {
+        /* layer type does not support style binding */
+      }
+    }
+  }
+  return false;
+}
+
 function fontFor(raw) {
   const face = String(raw["font-family"] || "Inter");
   const family = face.indexOf("IBM Plex Mono") === 0 ? "IBM Plex Mono" : "Inter";
@@ -74,38 +114,92 @@ function fontFor(raw) {
  * arcs and repeated Z. The build already flattens arcs, so this only has to
  * normalise point lists and drop duplicate consecutive vertices.
  */
+/**
+ * Convert SVG path data into the absolute M/L/C/Q/Z form `vectorPaths` expects.
+ *
+ * Figma rejects arcs and repeated Z, but the real trap is relative commands:
+ * reading `l4 9` as an absolute point puts the vertex near the origin and
+ * produces a shape nowhere near the artwork. Every command is resolved
+ * against the current point here.
+ */
 function toVectorData(d) {
   const tokens = String(d).match(/[A-Za-z]|-?\d*\.?\d+(?:e[-+]?\d+)?/gi) || [];
   const out = [];
-  let open = false;
-  let last = null;
   let i = 0;
+  let cur = [0, 0];
+  let start = [0, 0];
+  let open = false;
+  let cmd = null;
+  const num = () => parseFloat(tokens[i++]);
+  const f = (v) => {
+    const r = Math.round(v * 100) / 100;
+    return Number.isFinite(r) ? r : 0;
+  };
+
   while (i < tokens.length) {
-    const t = tokens[i];
-    if (/[A-Za-z]/.test(t)) {
-      const cmd = t.toUpperCase();
+    if (/[A-Za-z]/.test(tokens[i])) {
+      cmd = tokens[i];
       i += 1;
-      if (cmd === "Z") {
-        if (open) {
-          out.push("Z");
-          open = false;
-        }
-        last = null;
-        continue;
+    }
+    if (!cmd) {
+      i += 1;
+      continue;
+    }
+    const rel = cmd === cmd.toLowerCase();
+    const C = cmd.toUpperCase();
+
+    if (C === "Z") {
+      if (open) {
+        out.push("Z");
+        open = false;
       }
-      const arity = cmd === "C" ? 6 : cmd === "Q" ? 4 : 2;
-      if (i + arity > tokens.length) break;
+      cur = [...start];
+      cmd = null;
+      continue;
+    }
+
+    if (C === "M" || C === "L") {
+      const x = num();
+      const y = num();
+      const nx = rel ? cur[0] + x : x;
+      const ny = rel ? cur[1] + y : y;
+      out.push(`${C === "M" ? "M" : "L"}${f(nx)} ${f(ny)}`);
+      cur = [nx, ny];
+      if (C === "M") {
+        start = [nx, ny];
+        open = true;
+        cmd = rel ? "l" : "L"; // implicit continuation becomes a line
+      }
+      continue;
+    }
+
+    if (C === "H" || C === "V") {
+      const v = num();
+      const nx = C === "H" ? (rel ? cur[0] + v : v) : cur[0];
+      const ny = C === "V" ? (rel ? cur[1] + v : v) : cur[1];
+      out.push(`L${f(nx)} ${f(ny)}`);
+      cur = [nx, ny];
+      continue;
+    }
+
+    if (C === "C" || C === "Q") {
+      const arity = C === "C" ? 6 : 4;
+      const nums = [];
+      for (let k = 0; k < arity; k += 1) nums.push(num());
       const pts = [];
       for (let k = 0; k < arity; k += 2) {
-        pts.push(`${parseFloat(tokens[i + k])} ${parseFloat(tokens[i + k + 1])}`);
+        const nx = rel ? cur[0] + nums[k] : nums[k];
+        const ny = rel ? cur[1] + nums[k + 1] : nums[k + 1];
+        pts.push(`${f(nx)} ${f(ny)}`);
       }
-      const point = pts[pts.length - 1];
-      if (point !== last) {
-        out.push(`${cmd}${pts.join(" ")}`);
-        last = point;
-      }
-      i += arity;
-      open = true;
+      out.push(`${C}${pts.join(" ")}`);
+      cur = [rel ? cur[0] + nums[arity - 2] : nums[arity - 2], rel ? cur[1] + nums[arity - 1] : nums[arity - 1]];
+      continue;
+    }
+
+    // Arcs must never reach here; skip rather than emit garbage.
+    if (C === "A") {
+      for (let k = 0; k < 7; k += 1) num();
       continue;
     }
     i += 1;
@@ -148,6 +242,17 @@ async function buildText(raw, alpha, fontCache) {
   el.fontSize = n(raw["font-size"], 13);
   const fill = paint(raw.fill);
   el.fills = fill ? [fill] : [{ type: "SOLID", color: { r: 1, g: 1, b: 1 } }];
+  // Link to the design-system text style when the screen declares one.
+  const ts = textStyleFor(raw);
+  if (ts) {
+    try {
+      el.textStyleId = ts.id;
+    } catch (err) {
+      /* not available on this node */
+    }
+  }
+  const wantPaint = raw.fillStyle ? [raw.fillStyle] : [];
+  if (wantPaint.length) bindPaintStyles(el, wantPaint);
   const ls = n(raw["letter-spacing"], 0);
   if (ls) {
     try {
@@ -188,6 +293,7 @@ function buildShape(raw, alpha) {
       el.strokes = stroke ? [stroke] : [];
       if (stroke) el.strokeWeight = n(raw["stroke-width"], 1);
       el.opacity = alpha;
+      if (raw.fillStyle) bindPaintStyles(el, [raw.fillStyle]);
       return el;
     }
     // Non-uniform radius: approximate with a frame so nothing is lost.
@@ -222,6 +328,7 @@ function buildShape(raw, alpha) {
     el.strokes = stroke ? [stroke] : [];
     if (stroke) el.strokeWeight = n(raw["stroke-width"], 1);
     el.opacity = alpha;
+    if (raw.fillStyle) bindPaintStyles(el, [raw.fillStyle]);
     return el;
   }
 
@@ -269,6 +376,57 @@ function buildShape(raw, alpha) {
   return null;
 }
 
+/**
+ * Translate absolute path data. The generator already flattens relative
+ * commands, so only M/L/C/Q/Z remain and every coordinate is absolute.
+ */
+function shiftPath(d, dx, dy) {
+  const tokens = String(d).match(/[A-Za-z]|-?\d*\.?\d+(?:e[-+]?\d+)?/gi) || [];
+  const r = (v) => Math.round(v * 100) / 100;
+  const out = [];
+  let i = 0;
+  while (i < tokens.length) {
+    const t = tokens[i];
+    if (/[A-Za-z]/.test(t)) {
+      const cmd = t.toUpperCase();
+      i += 1;
+      if (cmd === "Z") {
+        out.push("Z");
+        continue;
+      }
+      const arity = cmd === "C" ? 6 : cmd === "Q" ? 4 : 2;
+      const pts = [];
+      for (let k = 0; k < arity; k += 2) {
+        pts.push(`${r(parseFloat(tokens[i + k]) + dx)} ${r(parseFloat(tokens[i + k + 1]) + dy)}`);
+      }
+      out.push(`${cmd}${pts.join(" ")}`);
+      i += arity;
+      continue;
+    }
+    i += 1;
+  }
+  return out.join("");
+}
+
+/** Deep-copy a node list, translating every absolute coordinate by (dx, dy). */
+function shiftNodes(nodes, dx, dy) {
+  const walk = (node) => {
+    if (node === null || node === undefined) return node;
+    if (Array.isArray(node)) return node.map(walk);
+    if (typeof node !== "object") return node;
+    const out = {};
+    for (const key of Object.keys(node)) out[key] = node[key];
+    const X = ["x", "x1", "x2", "cx"];
+    const Y = ["y", "y1", "y2", "cy"];
+    for (const key of X) if (typeof out[key] === "number") out[key] += dx;
+    for (const key of Y) if (typeof out[key] === "number") out[key] += dy;
+    if (Array.isArray(node.children)) out.children = node.children.map(walk);
+    if (typeof out.d === "string") out.d = shiftPath(out.d, dx, dy);
+    return out;
+  };
+  return nodes.map(walk);
+}
+
 async function importTree(nodes, parent, inherited, fontCache, stats) {
   for (const raw of nodes) {
     if (!raw || typeof raw !== "object") continue;
@@ -279,15 +437,140 @@ async function importTree(nodes, parent, inherited, fontCache, stats) {
       continue;
     }
 
+    // A prototype hotspot: recorded now, resolved into a reaction once every
+    // page exists (a reaction needs the target node's id).
+    if (raw.tag === "hotspot") {
+      const hx = n(raw.x);
+      const hy = n(raw.y);
+      const node = figma.createFrame();
+      node.name = `→ ${raw.name || "hotspot"}`;
+      node.resize(Math.max(1, n(raw.width, 1)), Math.max(1, n(raw.height, 1)));
+      node.x = hx;
+      node.y = hy;
+      node.fills = [];
+      node.strokes = [];
+      node.clipsContent = false;
+      parent.appendChild(node);
+      HOTSPOTS.push({ node, link: raw.link, to: raw.to, page: figma.currentPage.name });
+      stats.count += 1;
+      continue;
+    }
+
+    // A named section becomes a real nested FRAME: children keep their
+    // absolute coordinates, so the frame is offset to the section origin and
+    // every child is translated into frame-local space.
+    if (raw.tag === "section") {
+      const fr = figma.createFrame();
+      fr.name = raw.name || "Section";
+      fr.resize(Math.max(1, n(raw.width, 1)), Math.max(1, n(raw.height, 1)));
+      fr.x = n(raw.x);
+      fr.y = n(raw.y);
+      fr.fills = [];
+      fr.clipsContent = raw.clip !== false;
+      fr.opacity = alpha;
+      parent.appendChild(fr);
+      const inner = { count: 0 };
+      // Section children are already in section-local space.
+      await importTree(raw.children || [], fr, 1, fontCache, inner);
+      stats.count += inner.count;
+      stats.count += 1;
+      stats.sections = (stats.sections || 0) + 1;
+      if (stats.count % 300 === 0) {
+        figma.notify(`Importing… ${stats.count} layers`, { timeout: 900 });
+        await yieldToFigma();
+      }
+      continue;
+    }
+
     const el = raw.tag === "text" ? await buildText(raw, alpha, fontCache) : buildShape(raw, alpha);
     if (!el) continue;
     parent.appendChild(el);
     stats.count += 1;
+    // Unique, human-readable names: a layer called "Shape" is unfindable, and
+    // the prototype resolves targets by name.
+    if (!el.name || el.name === "Shape" || el.name === "Rect" || el.name === "Ellipse" || el.name === "Rule") {
+      el.name = `${el.name || "Layer"} ${stats.count}`;
+    }
     if (stats.count % 300 === 0) {
       figma.notify(`Importing… ${stats.count} layers`, { timeout: 900 });
       await yieldToFigma();
     }
   }
+}
+
+// ---------------------------------------------------------------------------
+// Prototype wiring
+//
+// Hotspots are imported as invisible frames. After every page exists, each one
+// gets a real reaction pointing at its target frame — so the prototype in the
+// file is navigable, not a set of pictures.
+// ---------------------------------------------------------------------------
+const HOTSPOTS = [];
+
+/** Prototype viewport presets, by page. */
+const DEVICE_FOR = (name) => {
+  if (/Responsive|Mobile/.test(name)) return { type: "PRESET", preset: "iPhone 14 Pro" };
+  if (/Tablet/.test(name)) return { type: "PRESET", preset: "iPad Pro 11" };
+  return { type: "PRESET", preset: "Desktop" };
+};
+
+function wirePrototype() {
+  let wired = 0;
+  let unresolved = 0;
+  for (const h of HOTSPOTS) {
+    if (!h.link) continue;
+    const page = figma.root.children.find((p) => h.to && p.name === h.to);
+    const scope = page ? page.children : figma.currentPage.children;
+    let scopeNodes = scope;
+    if (page) {
+      // find the frame on that page
+      const all = [];
+      const walk = (list) => {
+        for (const node of list) {
+          all.push(node);
+          if (node.children) walk(node.children);
+        }
+      };
+      walk(page.children);
+      scopeNodes = all;
+    } else {
+      const all = [];
+      const walk = (list) => {
+        for (const node of list) {
+          all.push(node);
+          if (node.children) walk(node.children);
+        }
+      };
+      for (const p of figma.root.children) walk(p.children);
+      scopeNodes = all;
+    }
+
+    const target = scopeNodes.find((node) => node.name === h.link);
+    if (!target) {
+      unresolved += 1;
+      continue;
+    }
+    try {
+      h.node.reactions = [
+        {
+          trigger: { type: "ON_CLICK" },
+          actions: [
+            {
+              type: "NODE",
+              destinationId: target.id,
+              navigation: "NAVIGATE",
+              transition: { type: "DISSOLVE", easing: { type: "EASE_OUT" }, duration: 0.25 },
+              preserveScrollPosition: false,
+            },
+          ],
+        },
+      ];
+      wired += 1;
+    } catch (err) {
+      unresolved += 1;
+    }
+  }
+  return { wired, unresolved };
 }
 
 // ---------------------------------------------------------------------------
@@ -405,7 +688,7 @@ async function loadFontFor(family, colour, cache) {
 
 async function buildDesignSystemPage(screen, fontCache) {
   const page = figma.createPage();
-  page.name = `00 ${screen.name}`;
+  page.name = `${screen.id} ${screen.name}`;
   await page.loadAsync();
   figma.currentPage = page;
 
@@ -459,13 +742,15 @@ async function buildDesignSystemPage(screen, fontCache) {
 
 async function main() {
   const fontCache = {};
-  const stats = { count: 0 };
+  const stats = { count: 0, sections: 0 };
   const firstPageName = GEI_SCREENS[0].id;
 
   for (const screen of GEI_SCREENS) {
     if (screen.components) {
       // Design system: styles + component sets, not a flat screen.
       await buildDesignSystemPage(screen, fontCache);
+      // Styles exist from here on, so the screens below can bind to them.
+      indexStyles();
       await yieldToFigma();
     }
     if (screen.components) {
@@ -476,24 +761,58 @@ async function main() {
     await page.loadAsync();
     figma.currentPage = page;
 
+    // Multi-frame pages (the nine workspace states) are laid out by the
+    // screen itself; a single-frame page needs one container.
+    const multi = screen.nodes.some((nd) => nd && nd.tag === "section" && nd.y > 0);
     const frame = figma.createFrame();
-    frame.name = `${screen.id} · ${screen.name}`;
+    frame.name = multi ? `${screen.id} · ${screen.name}` : `${screen.name}`;
     frame.resize(screen.width, screen.height);
     frame.x = 0;
     frame.y = 0;
-    frame.clipsContent = true;
+    // A page-sized container must not clip: it would cut off every frame that
+    // sits below the fold of a tall board.
+    frame.clipsContent = !multi;
     const bg = paint("#050B14");
     frame.fills = bg ? [bg] : [];
     page.appendChild(frame);
 
     await importTree(screen.nodes, frame, 1, fontCache, stats);
+
+    // Prototype viewport for the page, so Presentation mode frames the board.
+    try {
+      if (screen.prototypeDevice) {
+        page.prototypeDevice = screen.prototypeDevice;
+      } else if (multi) {
+        page.prototypeDevice = { type: "PRESET", preset: "Desktop" };
+      }
+    } catch (err) {
+      /* older API */
+    }
+
     figma.notify(`${screen.name}: ${screen.nodes.length} top-level layers`, { timeout: 1200 });
     await yieldToFigma();
     }
   }
 
   figma.currentPage = figma.root.children.find((p) => p.name.indexOf(firstPageName) === 0) || figma.currentPage;
-  figma.notify(`Done — ${stats.count} editable layers across ${GEI_SCREENS.length} pages.`, { timeout: 6000 });
+
+  // Single-frame pages need a name a hotspot can target. The importer names
+  // them by page title; map those to the prototype keys used on page 2.
+  const PAGE_KEYS = { "03-investigation": "3.1 Event Investigation" };
+  for (const screen of GEI_SCREENS) {
+    if (screen.components) continue;
+    const page = figma.root.children.find((p) => p.name === `${screen.id} ${screen.name}`);
+    if (page && page.children.length === 1 && PAGE_KEYS[screen.id]) {
+      page.children[0].name = PAGE_KEYS[screen.id];
+    }
+  }
+
+  const proto = wirePrototype();
+  figma.notify(
+    `Done — ${stats.count} editable layers, ${stats.sections} sections, ${GEI_SCREENS.length} pages. ` +
+      `Prototype: ${proto.wired} links wired${proto.unresolved ? `, ${proto.unresolved} unresolved` : ""}.`,
+    { timeout: 8000 }
+  );
   figma.closePlugin();
 }
 

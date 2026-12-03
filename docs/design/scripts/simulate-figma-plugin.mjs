@@ -13,7 +13,7 @@ import vm from "node:vm";
  */
 
 const code = fs.readFileSync("figma-plugin/code.js", "utf8");
-const created = { pages: [], frames: [], texts: 0, vectors: 0, shapes: 0, errors: [], paintStyles: [], textStyles: [], components: 0, variantSets: 0 };
+const created = { pages: [], frames: [], texts: 0, vectors: 0, shapes: 0, errors: [], paintStyles: [], textStyles: [], components: 0, variantSets: 0, sections: 0 };
 const fontsLoaded = new Set();
 
 function makeNode(type) {
@@ -79,9 +79,9 @@ const figma = {
   },
   createVectorPaths: null,
   getLocalPaintStyles() { return created.paintStyles; },
-  createPaintStyle() { const st = { name: "", paints: [] }; created.paintStyles.push(st); return st; },
+  createPaintStyle() { const st = { id: `S:${created.paintStyles.length + 1}`, name: "", paints: [] }; created.paintStyles.push(st); return st; },
   getLocalTextStyles() { return created.textStyles; },
-  createTextStyle() { const st = { name: "", fontName: null }; created.textStyles.push(st); return st; },
+  createTextStyle() { const st = { id: `T:${created.textStyles.length + 1}`, name: "", fontName: null }; created.textStyles.push(st); return st; },
   createComponent() { created.components += 1; return makeNode("COMPONENT"); },
   combineAsVariants(list, parent) {
     created.variantSets += 1;
@@ -105,6 +105,43 @@ const FAIL = (msg) => {
   process.exit(1);
 };
 
+/**
+ * Expected pages, in order. A page that the plugin fails to create must be a
+ * loud failure, not a missing line in a log nobody diffs.
+ */
+const EXPECTED_PAGES = [
+  "00-project-overview Project Overview",
+  "01-design-system Design System",
+  "01b-foundations Foundations — Variables, Spacing, Themes",
+  "02-current-desktop Current Application Desktop",
+  "03-current-responsive Current Application Responsive",
+  "02-states Current Application States",
+  "02-geoint-states Current Application — GEOINT States",
+  "09-archive-map Archive Workspace Reference",
+  "09-archive-overview Archive Operations Overview",
+  "09-archive-investigation Archive Event Investigation",
+  "09-archive-login Archive Login",
+  "04-current-components Current Application Components",
+  "05-future-modules Future Design — Proposed Modules",
+  "05-future-desktop Future Design Desktop",
+  "06-future-responsive Future Design Responsive",
+  "07-future-components Future Design Components",
+  "07-responsive Responsive Designs",
+  "08-prototypes Interactive Prototypes",
+  "09-specs Implementation Specs",
+];
+
+/** Duplicate page titles make the second one unreachable — always a bug. */
+function findDuplicates(names) {
+  const seen = new Set();
+  const dupes = [];
+  for (const n of names) {
+    if (seen.has(n)) dupes.push(n);
+    seen.add(n);
+  }
+  return dupes;
+}
+
 setTimeout(() => {
   console.log("pages:", created.pages.length, created.pages.map(p => p.name));
   console.log("text layers:", created.texts);
@@ -116,6 +153,13 @@ setTimeout(() => {
   const total = created.frames.reduce((a, f) => a + f.children.length, 0);
   console.log("layers attached to screen frames:", total);
   if (!created.pages.length) FAIL("no pages created");
+
+  const names = created.pages.map((p) => p.name);
+  const missing = EXPECTED_PAGES.filter((n) => !names.includes(n));
+  if (missing.length) FAIL(`missing pages: ${missing.join(", ")}`);
+  const dupes = findDuplicates(names);
+  if (dupes.length) FAIL(`duplicate page titles: ${dupes.join(", ")}`);
+  console.log(`page coverage: ${EXPECTED_PAGES.length - missing.length}/${EXPECTED_PAGES.length} expected pages present, 0 duplicates`);
   if (created.texts < 300) FAIL(`only ${created.texts} text layers — expected 400+`);
   if (!created.vectors) FAIL("no vector layers");
   if (created.paintStyles.length < 20) FAIL(`only ${created.paintStyles.length} paint styles`);

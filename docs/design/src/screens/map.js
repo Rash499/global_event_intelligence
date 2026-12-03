@@ -93,7 +93,7 @@ export function mapScreen() {
     { label: "Scope", value: "All countries" },
     { label: "Precision", value: "Located + country" },
     { label: "Category", value: "All 16" },
-    { label: "Severity", value: "≥ 2.5" },
+    { label: "Severity", value: "2.5" },
     { label: "Window", value: "24h" },
   ];
   for (const c of chipDefs) {
@@ -208,7 +208,7 @@ export function mapScreen() {
   parts.push(rect(lgX, lgY, lgW, lgH, { rx: 9, fill: "rgba(9,20,32,0.94)", stroke: T.colour.lineStrong, "stroke-width": 1 }));
   parts.push(eyebrow("Severity", lgX + 12, lgY + 20));
   const legend = [
-    ["Critical", "≥ 8.5", T.colour.sevCritical],
+    ["Critical", "8.5", T.colour.sevCritical],
     ["High", "6.5 – 8.4", T.colour.sevHigh],
     ["Moderate", "4.5 – 6.4", T.colour.sevModerate],
     ["Low", "2.5 – 4.4", T.colour.sevLow],
