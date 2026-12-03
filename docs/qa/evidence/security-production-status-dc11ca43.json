@@ -1,0 +1,19 @@
+{
+  "baseline_sha": "dc11ca43ae71dfcf13aee8d9f291759ec974b9ce",
+  "environment": "production (configured with a synthetic origin and temporary SQLite file)",
+  "request": "GET /api/system/status without Authorization",
+  "result": {
+    "status_code": 200,
+    "environment_field": "production",
+    "database_path_present": true,
+    "cors_origins_returned": ["https://frontend.example.invalid"],
+    "response_fields": ["ai", "database", "environment", "retention_days", "scheduler", "security", "version"]
+  },
+  "production_docs_controls": {
+    "GET /openapi.json": 404,
+    "GET /docs": 404,
+    "GET /api/health": 200
+  },
+  "interpretation": "Confirmed unauthenticated disclosure of operational configuration and the temporary database path. No credentials or tokens were present. Detailed system status is distinct from the minimal health route.",
+  "reproduction": "In the extracted backend, set ENVIRONMENT=production, DATABASE_URL to a fresh temporary sqlite:/// file, DEMO_DATA_ENABLED=false, SCHEDULER_ENABLED=false, RAG_INDEX_ON_STARTUP=false, OLLAMA_ENABLED=false, and CORS_ORIGINS=https://frontend.example.invalid; start TestClient(app) and GET /api/system/status with no Authorization header."
+}

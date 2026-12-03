@@ -1,0 +1,2 @@
+FastAPI app import ok; route count: 110
+OpenAPI path count: 95

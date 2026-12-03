@@ -1,0 +1,29 @@
+{
+  "baseline_sha": "dc11ca43ae71dfcf13aee8d9f291759ec974b9ce",
+  "method": "FastAPI TestClient against an isolated temporary SQLite database; synthetic account and synthetic provider error; no production data, credentials, or live providers",
+  "result": {
+    "total_checks": 60,
+    "passed": 60,
+    "failed": 0,
+    "read_routes_exercised": 48,
+    "health": 200,
+    "registration": 201,
+    "login": 200,
+    "current_user": 200,
+    "logout": 204,
+    "revoked_session": 401,
+    "retired_ai_query_route": 404
+  },
+  "provider_error_redaction": {
+    "synthetic_marker_used": true,
+    "marker_returned_by_provider_api": false,
+    "marker_returned_by_provider_history": false,
+    "marker_returned_by_system_status": false,
+    "marker_returned_by_ingestion_status": false,
+    "marker_returned_by_health": false
+  },
+  "limits": [
+    "This is an in-process ASGI/TestClient route smoke, not a browser, reverse-proxy, TLS, external-network, or deployment test.",
+    "The ephemeral harness output was summarized here; it was not committed as a reusable test script. The repository's backend suite independently covers route, auth, validation, and redaction behavior."
+  ]
+}

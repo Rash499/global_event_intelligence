@@ -1,0 +1,29 @@
+Baseline: dc11ca43ae71dfcf13aee8d9f291759ec974b9ce
+Source: extracted exact origin/master snapshot
+
+Static/import checks
+- Ruff: `ruff check app tests scripts` — passed; no findings.
+- Biome: `npm run lint` — passed; 161 frontend source files checked.
+- TypeScript: `npx tsc -b` — passed.
+- API type generation: 95 OpenAPI paths generated; output compared byte-for-byte with the committed generated API type file — no drift.
+- Python compileall — passed.
+- Application import — passed; 110 routes and 95 OpenAPI paths.
+- `pip check` — no broken requirements.
+
+Deployment configuration inspection
+- `docker-compose.yml` parsed as YAML; defines `backend` and `frontend` services.
+- `backend/Dockerfile` uses `python:3.11-slim`, creates and selects non-root `app`, declares `/app/data` volume, exposes port 8000, and declares a `/api/health` Docker HEALTHCHECK.
+- Compose frontend uses `node:22.22.2`, bind-mounts frontend source, runs `npm install && npm run dev -- --host 0.0.0.0`, and exposes port 5173. This is a development server, not a production frontend artifact/serving path.
+- Docker CLI and Docker Compose were not installed (`docker: command not found`). Compose schema validation, image builds, containers, healthchecks, and service-to-service runtime behavior were not run.
+
+Security/dependency checks
+- `npm audit --omit=dev --audit-level=high`: 0 production-tree findings.
+- Full `npm audit`: 7 findings in the full tree (2 critical, 5 moderate), all in test/development packages in the lockfile; no dependency changes were made.
+- `pip-audit` on `backend/requirements.txt`: one distinct pytest advisory (pytest 8.4.2, CVE-2025-71176 / GHSA-6w46-j5rx-g56g; upstream fix listed as 9.0.3); no runtime FastAPI/Starlette findings in this audit. The requirements file is installed wholesale by the Dockerfile, so pytest is physically included in that image unless packaging changes; exploit reachability in the deployment was not assessed.
+- Limited high-confidence credential-pattern scan of readable snapshot files: 0 matches. This is not comprehensive secret scanning or history scanning.
+- No full SAST/CodeQL scan was run.
+
+Workflow / repository controls
+- `.github/workflows/ci.yml` has `contents: read` permissions and backend, frontend, and Playwright E2E jobs; frontend CI audits production npm dependencies, not the full development tree, and no pip-audit step was observed.
+- Branch-protection API query returned HTTP 403; required-check and protection settings are unverified.
+- CI annotations warned that checkout/setup actions target Node.js 20 and were forced onto Node.js 24 on the runner. No CI change was made.

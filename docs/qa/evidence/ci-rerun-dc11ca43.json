@@ -1,0 +1,30 @@
+{
+  "repository": "Rash499/global_event_intelligence",
+  "workflow_run_id": 47133046314,
+  "run_url": "https://github.com/Rash499/global_event_intelligence/actions/runs/47133046314",
+  "head_sha": "dc11ca43ae71dfcf13aee8d9f291759ec974b9ce",
+  "event": "push",
+  "run_attempt": 2,
+  "final_conclusion": "success",
+  "jobs": {
+    "Backend tests": "success",
+    "Frontend checks": "success",
+    "E2E smoke and accessibility": "success"
+  },
+  "e2e_attempt_1": {
+    "check_run_id": 144347667291,
+    "result": "1 failed, 10 passed",
+    "failure": "Axe color-contrast: 14 serious nodes on Alerts view; example #687d8e on #09131f measured 4.36:1, threshold 4.5:1 at 11px normal text",
+    "check_run_url": "https://github.com/Rash499/global_event_intelligence/actions/runs/47133046314/job/144347667291"
+  },
+  "e2e_attempt_2": {
+    "check_run_id": 144354592478,
+    "result": "11 passed (6.6m); no failure annotations",
+    "check_run_url": "https://github.com/Rash499/global_event_intelligence/actions/runs/47133046314/job/144354592478"
+  },
+  "limitations": [
+    "Both attempts tested the same SHA; no application changes occurred between attempts. The contrast failure is intermittent/unresolved, not a fix verified by the rerun.",
+    "The GitHub Actions job-log download endpoint returned EOF. Check-run annotations were available and are copied separately for both attempts.",
+    "Branch protection could not be inspected: the GitHub API returned HTTP 403 for the protection endpoint."
+  ]
+}

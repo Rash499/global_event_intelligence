@@ -1,0 +1,61 @@
+{
+  "baseline_sha": "dc11ca43ae71dfcf13aee8d9f291759ec974b9ce",
+  "provider": "deterministic",
+  "taxonomy_version": "1.0",
+  "dev": {
+    "run_id": "eval-20261203T150801Z-281ee17f",
+    "dataset": "golden_dev",
+    "version": "1.1.0",
+    "cases": 42,
+    "reviewed": 41,
+    "unreviewed": 1,
+    "passed": 28,
+    "failed": 14,
+    "processing_errors": 0,
+    "metrics": {
+      "classification_accuracy": 0.7857,
+      "classification_macro_f1": 0.582,
+      "dedup_precision": 1.0,
+      "dedup_recall": 0.2,
+      "dedup_f1": 0.3333,
+      "clustering_pairwise_f1": 0.3636,
+      "clustering_ari": 0.3604,
+      "geography_country_accuracy": 0.8529,
+      "geography_unresolved_accuracy": 0.875,
+      "importance_mae": 1.5714,
+      "importance_spearman": 0.5192,
+      "confidence_ece": 0.1373,
+      "source_verification_accuracy": 1.0
+    },
+    "baseline_comparison": "All compared deltas were 0.0 versus the stored baseline; this is non-regression evidence, not an absolute quality pass."
+  },
+  "holdout": {
+    "run_id": "eval-20261203T150801Z-2536be66",
+    "dataset": "golden_holdout",
+    "version": "1.0.0",
+    "cases": 8,
+    "reviewed": 8,
+    "passed": 4,
+    "failed": 4,
+    "processing_errors": 0,
+    "metrics": {
+      "classification_accuracy": 0.625,
+      "classification_macro_f1": 0.4545,
+      "dedup_f1": 0.0,
+      "clustering_pairwise_f1": 0.0,
+      "clustering_ari": 1.0,
+      "geography_country_accuracy": 0.8333,
+      "geography_unresolved_accuracy": 1.0,
+      "importance_mae": 2.25,
+      "importance_spearman": -0.1494,
+      "confidence_ece": 0.3357,
+      "source_verification_accuracy": 1.0
+    }
+  },
+  "evaluation_limitations": [
+    "The holdout has only eight cases; several pairwise metrics are based on one duplicate pair or no positive duplicate pairs and are unstable or undefined in practical terms.",
+    "Two dev cases tagged multilingual have null language metadata; this does not establish multilingual robustness.",
+    "No model/LLM provider, live source, or production workload was evaluated.",
+    "Case pass counts are evaluation acceptance outcomes and are not pytest failures."
+  ]
+}

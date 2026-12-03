@@ -1,0 +1,5 @@
+
+> global-event-intelligence-frontend@0.1.0 lint
+> biome lint src
+
+Checked 161 files in 60ms. No fixes applied.

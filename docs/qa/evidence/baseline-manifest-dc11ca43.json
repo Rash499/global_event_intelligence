@@ -1,0 +1,22 @@
+{
+  "repository": "Rash499/global_event_intelligence",
+  "tested_ref": "origin/master",
+  "tested_commit": "dc11ca43ae71dfcf13aee8d9f291759ec974b9ce",
+  "tested_commit_subject": "Merge pull request #84 from Rash499/arena/8a7ae3d4-global-event-intelligence",
+  "tested_commit_date": "2026-12-03",
+  "test_source": "git archive of the exact fetched origin/master commit, extracted to /tmp/gei-qa-master-dc11ca4",
+  "active_work_branch": "arena/7f336f59-global-event-intelligence",
+  "active_work_head_before_report_changes": "2297a71ae872876b2872a74a6f570a48cf8c3af6",
+  "active_work_branch_base_per_arena": "bfdc4e8f00a138603ed25cd71ae75d5eda4ef68f",
+  "environment": {
+    "os": "Linux x86_64",
+    "python": "3.11.2",
+    "node": "22.22.3",
+    "npm": "10.9.8",
+    "git": "2.39.5",
+    "sqlite": "3.40.1",
+    "cpus": 2,
+    "ram_reported": "approximately 3.8 GiB"
+  },
+  "scope_note": "Tests were run against the extracted target snapshot, not the active worktree. No application, dependency, schema, migration, API, threshold, or CI configuration changes were made. QA documentation and evidence are the only intended worktree changes."
+}
