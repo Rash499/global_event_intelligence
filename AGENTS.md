@@ -35,7 +35,7 @@ Frontend routing is reducer-based through `frontend/src/navigation/workspaceNav.
 - Biome 2.6 for source linting.
 
 ### Backend
-- Python 3.11+ and FastAPI 0.116 (uvicorn 0.35).
+- Python 3.11+ and FastAPI 0.135 (uvicorn 0.35).
 - SQLite with WAL and foreign-key enforcement through `backend/app/database/db.py`.
 - Pydantic/Pydantic Settings 2.10 for request and environment models.
 - HTTPX 0.28 and feedparser 6.0 for providers; standard-library HTTP/DNS handling for SSRF-controlled article fetching.

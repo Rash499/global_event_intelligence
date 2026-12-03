@@ -35,3 +35,14 @@ FCP/LCP from the audit (220–252 ms local preview) was not re-measured
 here — no browser is available in this sandbox; CI E2E covers
 rendering behaviour, not field performance. Device budgets
 (PERF-RISK-01) remain an open product task.
+
+
+## Round 2 (PR #83): transfer compression
+
+`GZipMiddleware` (minimum 1 KB) is enabled. Measured with 1,500
+synthetic factory events: `/api/map/events?days=7&limit=2000` decodes
+to 795,722 B and compresses to 27,161 B (29×) — synthetic repeated
+text compresses unusually well, so treat the wire-size win as
+"large" rather than exactly 29× on production data. The response
+schema is unchanged; clients without gzip support are unaffected
+(`test_large_json_responses_are_gzip_compressed`).

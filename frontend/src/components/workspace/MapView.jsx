@@ -11,7 +11,8 @@ import WeatherModeToggle from "../weather/WeatherModeToggle.jsx";
 import useApiResource from "../../hooks/useApiResource";
 import { getEvent, getMapEvents, getRealtimeHeatmap, getSpatialConvergence } from "../../services/api.jsx";
 import { resyncRealtime, useRealtimeFeed } from "../../realtime/useRealtimeFeed";
-import { formatCount, formatNumber, isPlottable } from "../../services/format.jsx";
+import { SEVERITY_BANDS, formatCount, formatNumber, isPlottable } from "../../services/format.jsx";
+import { PALETTE } from "../../services/palette.jsx";
 import { formatDateTime } from "../../services/dateFormat.jsx";
 import {
   ALL_LAYER_IDS,
@@ -971,7 +972,17 @@ export default function MapView({
           )}
           {showLegend && mode === "events" && (
             <div className="ws-map-legend" aria-label="Marker legend">
-              <strong>Colour = severity</strong> <span className="ws-legend-dot" style={{ background: "#ff5d7a" }} /> Critical <span className="ws-legend-dot" style={{ background: "#ff9f43" }} /> High <span className="ws-legend-dot" style={{ background: "#ffd166" }} /> Moderate <span className="ws-legend-dot" style={{ background: "#36b8ff" }} /> Low <span className="ws-legend-dot" style={{ background: "#7d93a8" }} /> Minimal <span className="ws-legend-dot" style={{ background: "#4b5f73" }} /> Unassessed (no severity reported — not low) · <span className="ws-legend-sky" /> country-level (display anchor) · <span className="ws-legend-ring" /> ring = importance ≥ 7 · <strong>Size = importance</strong> (unscored events use the baseline size)
+              {/* Swatches derive from the canonical SEVERITY_BANDS palette
+                  (QA Phase 4): hardcoded hexes here had drifted from the
+                  colours markers actually paint. */}
+              <strong>Colour = severity</strong>
+              {SEVERITY_BANDS.map((band) => (
+                <span key={band.key}>
+                  {" "}
+                  <span className="ws-legend-dot" style={{ background: band.colour }} /> {band.label}
+                </span>
+              ))}{" "}
+              <span className="ws-legend-dot" style={{ background: PALETTE.sevUnassessed }} /> Unassessed (no severity reported — not low) · <span className="ws-legend-sky" /> country-level (display anchor) · <span className="ws-legend-ring" /> ring = importance ≥ 7 · <strong>Size = importance</strong> (unscored events use the baseline size)
               {heatmap && <div className="ws-legend-note">Heatmap brightness = number of located events (reporting density), not severity.</div>}
             </div>
           )}

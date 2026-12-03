@@ -219,6 +219,13 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
 )
 
+# Compress JSON responses (QA Phase 4/6): the map marker payload is
+# ~796 KB uncompressed at 1,500 events and compresses ~6x. Only bodies
+# above 1 KB are touched; WebSocket realtime is unaffected.
+from starlette.middleware.gzip import GZipMiddleware
+
+app.add_middleware(GZipMiddleware, minimum_size=1024)
+
 
 @app.middleware("http")
 async def rate_limit(request: Request, call_next):
