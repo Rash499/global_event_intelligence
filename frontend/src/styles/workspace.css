@@ -1899,3 +1899,4 @@
     transition: none;
   }
 }
+.ws-graph { width: 100%; height: auto; display: block; }

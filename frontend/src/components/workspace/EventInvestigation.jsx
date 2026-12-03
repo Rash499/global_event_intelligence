@@ -14,6 +14,7 @@ import {
   severityColour,
 } from "../../services/format.jsx";
 import { Badge, Breakdown, Empty, ErrorState, Explain, Loading, Meter, Panel, SourceNote } from "./primitives.jsx";
+import ClaimsPanel from "./ClaimsPanel.jsx";
 
 const SEVERITY_LABELS = {
   physical_magnitude: "Physical magnitude",
@@ -362,6 +363,8 @@ export default function EventInvestigation({ eventId, initialEvent, onBack, onSe
             </ul>
           )}
         </Panel>
+
+        <ClaimsPanel eventId={event.id} />
       </div>
 
       {(event.provider_keys || event.data_sources) && (

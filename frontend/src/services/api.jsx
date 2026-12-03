@@ -416,6 +416,69 @@ export const addSituationNote = async (situationId, body) => {
   return response.data;
 };
 
+// Actor & relationship intelligence (Phase 3).
+export const getEntityGraph = async (entityId) => {
+  const response = await api.get(`/entities/${entityId}/graph`);
+  return response.data;
+};
+
+export const updateRelationshipVerification = async (relationshipId, verificationStatus) => {
+  const response = await api.patch(`/entity-relationships/${relationshipId}`, {
+    verification_status: verificationStatus,
+  });
+  return response.data;
+};
+
+// Claim verification (Phase 4).
+export const getEventClaims = async (eventId) => {
+  const response = await api.get(`/events/${eventId}/claims`);
+  return response.data;
+};
+
+export const extractEventClaims = async (eventId) => {
+  const response = await api.post(`/events/${eventId}/claims/extract`);
+  return response.data;
+};
+
+export const patchClaim = async (claimId, patch) => {
+  const response = await api.patch(`/claims/${claimId}`, patch);
+  return response.data;
+};
+
+// Investigation cases (Phase 9, owner-scoped).
+export const getCases = async () => {
+  const response = await api.get("/cases");
+  return response.data;
+};
+
+export const getCase = async (caseId) => {
+  const response = await api.get(`/cases/${caseId}`);
+  return response.data;
+};
+
+export const createCase = async (payload) => {
+  const response = await api.post("/cases", payload);
+  return response.data;
+};
+
+export const updateCase = async (caseId, patch) => {
+  const response = await api.patch(`/cases/${caseId}`, patch);
+  return response.data;
+};
+
+export const deleteCase = async (caseId) => {
+  await api.delete(`/cases/${caseId}`);
+};
+
+export const addCaseItem = async (caseId, payload) => {
+  const response = await api.post(`/cases/${caseId}/items`, payload);
+  return response.data;
+};
+
+export const removeCaseItem = async (caseId, itemRowId) => {
+  await api.delete(`/cases/${caseId}/items/${itemRowId}`);
+};
+
 export const getAlerts = async (status) => {
   const response = await api.get("/alerts", { params: status ? { status } : {} });
   return response.data;

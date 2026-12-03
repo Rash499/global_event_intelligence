@@ -79,6 +79,7 @@ const SECTION_PAGES = new Set([
   ...workspaceSections.map((section) => section.id),
   "overview",
   "situations",
+  "cases",
 ]);
 
 export function navReducer(state, action) {

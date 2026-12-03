@@ -2,6 +2,9 @@
 export interface components {
   schemas: {
     "AlertRuleRequest": { "name": string; "enabled"?: boolean; "country_code"?: string | null; "category"?: string | null; "subcategory"?: string | null; "min_severity"?: number | null; "min_confidence"?: number | null; "min_magnitude"?: number | null; "event_state"?: string | null; "entity"?: string | null; "keywords"?: string | null };
+    "CaseCreate": { "title": string; "description"?: string | null };
+    "CasePatch": { "title"?: string | null; "description"?: string | null; "status"?: string | null };
+    "ClaimPatch": { "verification_status"?: string | null; "analyst_note"?: string | null };
     "CommentRequest": { "body": string };
     "CompareRequest": { "period_a": components["schemas"]["Period"]; "period_b": components["schemas"]["Period"]; "scope"?: Record<string, unknown> };
     "CreateRequest": { "title": string; "event_ids"?: Array<number> };
@@ -11,12 +14,14 @@ export interface components {
     "HTTPValidationError": { "detail"?: Array<components["schemas"]["ValidationError"]> };
     "IndexRequest": { "force"?: boolean; "limit"?: number | null };
     "IndexResult": { "status"?: "ok" | "disabled" | "unavailable" | "partial"; "message"?: string | null; "scanned"?: number; "indexed"?: number; "skipped"?: number; "failed"?: number; "pruned"?: number; "embedding_model"?: string | null; "vector_store"?: string | null; "errors"?: Array<string>; "elapsed_ms"?: number };
+    "ItemCreate": { "item_type": string; "item_id": number; "note"?: string | null };
     "LoginRequest": { "email": string; "password": string };
     "MergeRequest": { "source_id": number };
     "NoteRequest": { "body": string };
     "PatchRequest": { "title"?: string | null; "summary"?: string | null; "status"?: string | null };
     "Period": { "start": string; "end": string };
     "RegistrationRequest": { "email": string; "password": string; "display_name": string };
+    "RelationshipVerificationRequest": { "verification_status": string };
     "SeedRequest": { "confirm"?: boolean };
     "SplitRequest": { "event_ids": Array<number>; "title"?: string | null };
     "ValidationError": { "loc": Array<string | number>; "msg": string; "type": string };
@@ -41,6 +46,14 @@ export interface ApiPaths {
   "POST /api/auth/logout": unknown;
   "GET /api/auth/me": unknown;
   "POST /api/auth/register": unknown;
+  "GET /api/cases": unknown;
+  "POST /api/cases": unknown;
+  "DELETE /api/cases/{case_id}": unknown;
+  "GET /api/cases/{case_id}": unknown;
+  "PATCH /api/cases/{case_id}": unknown;
+  "POST /api/cases/{case_id}/items": unknown;
+  "DELETE /api/cases/{case_id}/items/{item_row_id}": unknown;
+  "PATCH /api/claims/{claim_id}": unknown;
   "GET /api/convergence": unknown;
   "GET /api/countries": unknown;
   "GET /api/countries/{country_code}": unknown;
@@ -49,6 +62,8 @@ export interface ApiPaths {
   "GET /api/dashboard/overview": unknown;
   "GET /api/entities": unknown;
   "GET /api/entities/{entity_id}": unknown;
+  "GET /api/entities/{entity_id}/graph": unknown;
+  "PATCH /api/entity-relationships/{relationship_id}": unknown;
   "GET /api/evaluation/compare": unknown;
   "GET /api/evaluation/datasets": unknown;
   "GET /api/evaluation/runs": unknown;
@@ -61,6 +76,8 @@ export interface ApiPaths {
   "GET /api/events/latest": unknown;
   "POST /api/events/seed": unknown;
   "GET /api/events/{event_id}": unknown;
+  "GET /api/events/{event_id}/claims": unknown;
+  "POST /api/events/{event_id}/claims/extract": unknown;
   "POST /api/events/{event_id}/comments": unknown;
   "DELETE /api/events/{event_id}/comments/{comment_id}": unknown;
   "GET /api/events/{event_id}/image": unknown;

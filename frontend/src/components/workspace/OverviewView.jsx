@@ -219,6 +219,16 @@ export default function OverviewView({ onSelectEvent, onNavigate, refreshMs = 60
             </p>
           </Panel>
 
+          <Panel
+            title="Investigation cases"
+            eyebrow="ANALYST WORKSPACES"
+            actions={<button type="button" className="ws-button" onClick={() => onNavigate?.("cases")}>Open cases</button>}
+          >
+            <p className="ws-muted ws-small">
+              Your private cases collecting events, situations, entities and claims as live references.
+            </p>
+          </Panel>
+
           <Panel title="Coverage" eyebrow="HOW COMPLETE IS THIS PICTURE">
             <dl className="ws-facts">
               <div><dt>Events with coordinates</dt><dd>{formatNumber(data?.coverage?.events_with_coordinates)}</dd></div>

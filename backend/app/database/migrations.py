@@ -817,6 +817,56 @@ def _m015_situations(conn: sqlite3.Connection) -> None:
     add_index(conn, "idx_situation_history_situation", "situation_history(situation_id)")
 
 
+def _m016_analyst_intelligence(conn: sqlite3.Connection) -> None:
+    # Master plan Phases 3, 4 and 9. Additive only.
+    # Phase 3: relationships gain a verification state (confirmed /
+    # inferred / disputed — extraction alone only ever earns
+    # 'inferred') and temporal validity.
+    add_column(conn, "entity_relationships", "verification_status",
+               "TEXT NOT NULL DEFAULT 'inferred'")
+    add_column(conn, "entity_relationships", "valid_from", "TEXT")
+    add_column(conn, "entity_relationships", "valid_to", "TEXT")
+    # Phase 4: claims gain the analyst verification workflow. Claim
+    # confidence, source reliability and event confidence stay
+    # separate fields — a reputable publisher is not proof.
+    add_column(conn, "event_claims", "verification_status",
+               "TEXT NOT NULL DEFAULT 'unverified'")
+    add_column(conn, "event_claims", "verified_by", "INTEGER")
+    add_column(conn, "event_claims", "verified_at", "TEXT")
+    add_column(conn, "event_claims", "analyst_note", "TEXT")
+    add_column(conn, "event_claims", "passage", "TEXT")
+    add_column(conn, "event_claims", "extraction_confidence", "REAL")
+    # Phase 9: investigation cases. Owner-scoped (user_id NOT NULL);
+    # items reference events, situations, entities or claims by id
+    # without copying their content.
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS cases (
+            id INTEGER PRIMARY KEY,
+            user_id INTEGER NOT NULL,
+            title TEXT NOT NULL,
+            description TEXT,
+            status TEXT NOT NULL DEFAULT 'open',
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS case_items (
+            id INTEGER PRIMARY KEY,
+            case_id INTEGER NOT NULL,
+            item_type TEXT NOT NULL,
+            item_id INTEGER NOT NULL,
+            note TEXT,
+            added_by INTEGER,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            UNIQUE (case_id, item_type, item_id)
+        )
+    """)
+    add_index(conn, "idx_cases_user", "cases(user_id)")
+    add_index(conn, "idx_case_items_case", "case_items(case_id)")
+    add_index(conn, "idx_event_claims_event", "event_claims(event_id)")
+
+
 def _m013_evaluation_runs(conn: sqlite3.Connection) -> None:
     # Intelligence evaluation history (Phase 4). Additive only: two
     # new tables, no changes to existing schema or data. Article
@@ -875,6 +925,7 @@ MIGRATIONS: list[Migration] = [
     Migration(13, "evaluation_runs", _m013_evaluation_runs),
     Migration(14, "realtime_sequence", _m014_realtime_sequence),
     Migration(15, "situations", _m015_situations),
+    Migration(16, "analyst_intelligence", _m016_analyst_intelligence),
 ]
 
 LATEST_VERSION = max(m.version for m in MIGRATIONS)

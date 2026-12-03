@@ -34,6 +34,14 @@ vi.mock("../../services/api.jsx", () => ({
         resolveDetail = () => resolve(id === 1 ? entityA : entityB);
       }),
   ),
+  getEntityGraph: vi.fn(async (id) => ({
+    center: id === 1 ? entityA : entityB,
+    nodes: [entityA, entityB],
+    edges: [
+      { id: 5, source: 1, target: 2, relationship: "mentioned_with", confidence: 0.5, verification_status: "inferred", evidence: "Co-mention" },
+    ],
+  })),
+  updateRelationshipVerification: vi.fn(async () => ({})),
 }));
 
 const { default: EntitiesView } = await import("./EntitiesView.jsx");
