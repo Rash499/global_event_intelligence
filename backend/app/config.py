@@ -371,6 +371,12 @@ class Settings(BaseSettings):
                 raise ValueError(f"{name.upper()} must be a positive number")
         if self.provider_retry_backoff_seconds < 0:
             raise ValueError("PROVIDER_RETRY_BACKOFF_SECONDS cannot be negative")
+        # Documented contract (README): retention has a 30-day floor so
+        # a short HISTORICAL_RETENTION_DAYS cannot silently destroy the
+        # historical record (QA H4). Clamp rather than fail: the value
+        # is meaningful, just below the supported minimum.
+        if self.historical_retention_days < 30:
+            self.historical_retention_days = 30
         for name in ("ollama_url", "qdrant_url"):
             value = (getattr(self, name) or "").strip()
             if value:

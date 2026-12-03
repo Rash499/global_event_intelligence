@@ -14,6 +14,8 @@ import {
   severityColour,
 } from "../../services/format.jsx";
 import { Badge, Breakdown, Empty, ErrorState, Explain, Loading, Meter, Panel, SourceNote } from "./primitives.jsx";
+import ClaimsPanel from "./ClaimsPanel.jsx";
+import GraphExplorePanel from "./GraphExplorePanel.jsx";
 
 const SEVERITY_LABELS = {
   physical_magnitude: "Physical magnitude",
@@ -39,47 +41,10 @@ const CONFIDENCE_LABELS = {
   ambiguity_penalty: "Ambiguous reporting (penalty)",
 };
 
-/**
- * The backend stores `confidence_explanation` as a structured object
- * ({summary, corroboration_level, independent_publishers, limitations, …}),
- * not a string. Rendering it directly crashes React ("Objects are not valid
- * as a React child"), so render each field explicitly. A plain string (older
- * records) is still accepted.
- */
-export function ConfidenceExplanation({ explanation }) {
-  if (!explanation) return null;
-  if (typeof explanation === "string") {
-    return <p className="ws-body-text">{explanation}</p>;
-  }
-  const limitations = Array.isArray(explanation.limitations) ? explanation.limitations : [];
-  return (
-    <div className="ws-confidence-explanation">
-      {explanation.summary && <p className="ws-body-text">{explanation.summary}</p>}
-      {explanation.corroboration_description && (
-        <p className="ws-body-text">
-          Corroboration: {explanation.corroboration_description}
-          {explanation.independent_publishers != null &&
-            ` · ${explanation.independent_publishers} independent publisher${explanation.independent_publishers === 1 ? "" : "s"}`}
-          {explanation.syndicated_publishers != null &&
-            ` · ${explanation.syndicated_publishers} syndicated`}
-        </p>
-      )}
-      {explanation.state_reason && (
-        <p className="ws-body-text">Event state: {explanation.state_reason}</p>
-      )}
-      {limitations.length > 0 && (
-        <>
-          <p className="ws-body-text"><strong>Limitations</strong></p>
-          <ul className="ws-bullets">
-            {limitations.map((item, index) => (
-              <li key={index}>{typeof item === "string" ? item : JSON.stringify(item)}</li>
-            ))}
-          </ul>
-        </>
-      )}
-    </div>
-  );
-}
+// ConfidenceExplanation moved to ./ConfidenceExplanation.jsx so the
+// map intel panel no longer statically imports this whole view
+// (PERF-FU-01). Re-exported for existing importers.
+export { default as ConfidenceExplanation } from "./ConfidenceExplanation.jsx";
 
 /** Time precision is a real property of the data and is labelled, not hidden. */
 function timeBlock(event) {
@@ -362,6 +327,10 @@ export default function EventInvestigation({ eventId, initialEvent, onBack, onSe
             </ul>
           )}
         </Panel>
+
+        <ClaimsPanel eventId={event.id} />
+
+        <GraphExplorePanel itemType="event" itemId={event.id} onSelectEvent={onSelectEvent} />
       </div>
 
       {(event.provider_keys || event.data_sources) && (

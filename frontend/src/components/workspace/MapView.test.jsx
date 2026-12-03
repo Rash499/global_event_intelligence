@@ -363,6 +363,22 @@ describe("MapView", () => {
     expect(dots[0].latitude).toBeCloseTo(7.87);
     expect(dots[0].longitude).toBeCloseTo(80.77);
   });
+
+  it("legend swatches use the canonical severity palette markers paint", async () => {
+    const { SEVERITY_BANDS } = await import("../../services/format.jsx");
+    const { PALETTE } = await import("../../services/palette.jsx");
+    render(<MapView mode="events" />);
+    const legend = await screen.findByLabelText("Marker legend");
+    const dots = [...legend.querySelectorAll(".ws-legend-dot")].map(
+      (dot) => dot.style.backgroundColor,
+    );
+    const toRgb = (hex) => {
+      const n = parseInt(hex.slice(1), 16);
+      return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
+    };
+    // Five bands + the unassessed swatch, in canonical order.
+    expect(dots).toEqual([...SEVERITY_BANDS.map((band) => toRgb(band.colour)), toRgb(PALETTE.sevUnassessed)]);
+  });
 });
 
 describe("MapView Phase 5 real-time behaviour", () => {

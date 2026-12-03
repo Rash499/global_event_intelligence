@@ -52,10 +52,13 @@ describe("Workspace shell (header + rail)", () => {
     }
   });
 
-  it("routes overview to its dedicated handler and other sections through onNavigate", async () => {
-    const { user, onOverview, onNavigate } = setup();
-    await user.click(screen.getByRole("button", { name: /Overview/ }));
-    expect(onOverview).toHaveBeenCalledTimes(1);
+  it("routes rail sections through onNavigate", async () => {
+    // Overview is no longer a rail item (it is the map dock's Summary tab),
+    // so the rail's job is simply to hand every section id to onNavigate.
+    const { user, onNavigate } = setup();
+    expect(screen.queryByRole("button", { name: /Overview/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /Events/ }));
+    expect(onNavigate).toHaveBeenCalledWith("events");
     await user.click(screen.getByRole("button", { name: /Providers/ }));
     expect(onNavigate).toHaveBeenCalledWith("providers");
     await user.click(screen.getByRole("button", { name: /System/ }));
@@ -185,5 +188,26 @@ describe("Workspace shell (header + rail)", () => {
   it("has no axe violations", async () => {
     const { container } = setup();
     expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe("WorkspaceHeader provider health (QA fixes)", () => {
+  it("does not claim Feeds OK when zero providers are healthy (UIX-01)", () => {
+    render(
+      <WorkspaceHeader
+        user={null}
+        providerHealth={{ healthy: 0, degraded: 0, unavailable: 0, not_configured: 6 }}
+      />,
+    );
+    expect(screen.queryByText("Feeds OK")).not.toBeInTheDocument();
+    expect(screen.getByText("Feeds")).toBeInTheDocument();
+  });
+
+  it("brand and search buttons keep accessible names (UIX-02)", () => {
+    render(<WorkspaceHeader user={null} />);
+    // Names derive from the visible text (WCAG 2.5.3); the CSS keeps
+    // that text available to the name computation at mobile widths.
+    expect(screen.getByRole("button", { name: /Global Intelligence/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Search/ })).toBeInTheDocument();
   });
 });

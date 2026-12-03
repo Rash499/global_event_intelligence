@@ -20,7 +20,10 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import sqlite3
 import time
+import uuid
+from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
 from ..config import settings
@@ -48,8 +51,10 @@ from ..intelligence.geolocation import extract_location
 from ..intelligence.importance import calculate_importance_score
 from ..intelligence.source_catalog import credibility_score, source_metadata
 from ..intelligence.taxonomy import TAXONOMY_VERSION
-from .normalize import normalize_article, to_utc_iso, utc_now
+from .normalize import normalize_article, parse_timestamp, to_utc_iso, utc_now
+from .providers.base import DEGRADED, CollectionResult
 from .registry import PROVIDERS, record_run
+from .stages import StageTracker
 
 logger = logging.getLogger(__name__)
 
@@ -641,6 +646,57 @@ def _store_relationship(conn, source_id: int, target_id: int, relationship: str,
     )
 
 
+def _validate_observation(observation: dict) -> str | None:
+    """Classify a structured observation before persistence (Phase 2 §3).
+
+    Returns an error category, or ``None`` when the observation may be
+    persisted. Malformed observations are *rejected* with a category —
+    they are not unexpected processing failures.
+    """
+    if not isinstance(observation, dict) or not observation.get("title"):
+        return "invalid_payload"
+    if not (observation.get("provider_record_id") or observation.get("url")):
+        return "missing_identifier"
+    latitude, longitude = observation.get("latitude"), observation.get("longitude")
+    if latitude is not None or longitude is not None:
+        try:
+            lat_f, lon_f = float(latitude), float(longitude)
+        except (TypeError, ValueError):
+            return "invalid_coordinates"
+        if not (-90.0 <= lat_f <= 90.0 and -180.0 <= lon_f <= 180.0):
+            return "invalid_coordinates"
+    timestamp = observation.get("event_time") or observation.get("published_at")
+    if timestamp and parse_timestamp(timestamp) is None:
+        return "invalid_timestamp"
+    return None
+
+
+def _record_observation_failure(
+    result: CollectionResult,
+    observation: dict,
+    stage: str,
+    category: str,
+    message: str,
+    run_id: str,
+) -> None:
+    """Bounded, sanitised per-observation failure record (no payloads)."""
+    failures = result.details.setdefault("observation_failures", [])
+    if len(failures) >= 10:
+        return
+    failures.append(
+        {
+            "provider": result.provider,
+            "observation_id": observation.get("provider_record_id")
+            or observation.get("url"),
+            "stage": stage,
+            "category": category,
+            "error": message[:200],
+            "at": to_utc_iso(utc_now()),
+            "run_id": run_id,
+        }
+    )
+
+
 def _upsert_structured_observation(conn, observation: dict) -> tuple[int, bool]:
     """Create or update an event from a structured provider record."""
     provider = observation.get("provider")
@@ -762,7 +818,10 @@ async def _run_provider(key: str, trigger: str):
 
 
 async def collect_providers(keys: list[str] | None = None, trigger: str = "manual") -> list:
-    keys = keys or list(DEFAULT_CYCLE_PROVIDERS)
+    # ``None`` means the default cycle; an explicit empty list means
+    # "no providers" (e.g. every requested provider was skipped by the
+    # coordination layer) and must not fall back to the defaults.
+    keys = list(DEFAULT_CYCLE_PROVIDERS) if keys is None else keys
     results = await asyncio.gather(
         *(_run_provider(key, trigger) for key in keys), return_exceptions=True
     )
@@ -773,8 +832,71 @@ async def collect_providers(keys: list[str] | None = None, trigger: str = "manua
 # Main entry point
 # ----------------------------------------------------------------------
 async def ingest(providers: list[str] | None = None, trigger: str = "manual") -> dict:
+    """Run one ingestion cycle under shared provider coordination.
+
+    Manual (API) and scheduled runs both come through here, so a
+    provider can never be processed by two runs at once (Phase 2 §1).
+    Providers already running are reported as explicitly *skipped* —
+    never as successful empty collections. Locks are released in a
+    ``finally`` block, including on cancellation.
+    """
+    from .coordination import release_providers, try_acquire_providers
+
+    requested = list(providers) if providers else list(DEFAULT_CYCLE_PROVIDERS)
+    acquired, skipped_keys = await try_acquire_providers(requested)
+    run_id = uuid.uuid4().hex
+    skipped_results = []
+    for key in skipped_keys:
+        result = CollectionResult(
+            provider=key,
+            status="skipped",
+            skipped_reason="already_running",
+            processing_status="skipped",
+        ).finish("skipped")
+        result.details["run_id"] = run_id
+        skipped_results.append(result)
+    try:
+        return await _ingest_cycle(acquired, trigger, run_id, skipped_results)
+    finally:
+        release_providers(acquired)
+
+
+async def _ingest_cycle(
+    providers: list[str],
+    trigger: str,
+    run_id: str,
+    skipped_results: list[CollectionResult],
+) -> dict:
     started = utc_now()
+    tracker = StageTracker(run_id, trigger)
+    collect_started = time.perf_counter()
     results = await collect_providers(providers, trigger=trigger)
+    tracker.add(
+        "collection",
+        (time.perf_counter() - collect_started) * 1000,
+        received=sum(r.records_received for r in results),
+        processed=len(results),
+        accepted=sum(r.records_accepted for r in results),
+        failures=sum(1 for r in results if r.status == "unavailable"),
+    )
+    tracker.add(
+        "normalization",
+        sum(r.details.get("normalization_ms", 0.0) for r in results),
+        received=sum(r.records_received for r in results),
+        processed=sum(r.records_received for r in results),
+        accepted=sum(r.records_accepted for r in results),
+        rejected=sum(r.records_rejected for r in results),
+    )
+    # Validation shares the normalisation pass in provider adapters;
+    # its counts are real but its duration is not separately measured.
+    tracker.add(
+        "validation",
+        received=sum(r.records_received for r in results),
+        processed=sum(r.records_received for r in results),
+        accepted=sum(r.records_accepted for r in results),
+        rejected=sum(r.records_rejected for r in results),
+        status="measured_with_normalization",
+    )
 
     ai_budget = {"remaining": max(0, settings.ai_classification_max_per_cycle)}
     counters = {
@@ -795,19 +917,44 @@ async def ingest(providers: list[str] | None = None, trigger: str = "manual") ->
 
     article_records: list[dict] = []
     observation_records: list[dict] = []
+    # Per-provider processing attribution (Phase 2 §2). Every record
+    # keeps its originating provider key; event creation/update counts
+    # are derived from these maps at the end of the cycle, never from
+    # cycle-wide totals.
+    by_provider: dict[str, CollectionResult] = {r.provider: r for r in results}
+    created_events: dict[str, set[int]] = defaultdict(set)
+    updated_events: dict[str, set[int]] = defaultdict(set)
+    prov_processing_ms: dict[str, float] = defaultdict(float)
+
     for result in results:
         per_provider.append(result.as_dict())
         counters["provider_errors"].extend(result.errors)
         counters["articles_rejected"] += result.records_rejected
         provider = PROVIDERS.get(result.provider)
         if provider and provider.produces_structured_observations:
+            result.observations_received = len(result.articles)
             observation_records.extend(result.articles)
         else:
             article_records.extend(result.articles)
 
     max_articles = max(1, settings.ingestion_max_articles_per_cycle)
-    article_records = article_records[:max_articles]
+    if len(article_records) > max_articles:
+        kept = article_records[:max_articles]
+        kept_counts: dict[str, int] = defaultdict(int)
+        for record in kept:
+            kept_counts[record.get("provider")] += 1
+        seen_counts: dict[str, int] = defaultdict(int)
+        for record in article_records:
+            seen_counts[record.get("provider")] += 1
+        for key, total in seen_counts.items():
+            owner = by_provider.get(key)
+            if owner is not None:
+                owner.records_skipped += total - kept_counts.get(key, 0)
+        article_records = kept
     counters["articles_seen"] = len(article_records)
+
+    # Stage accumulators for the interleaved per-article loop.
+    dedup_ms = classification_ms = geolocation_ms = matching_ms = persistence_ms = 0.0
 
     processing_started = time.perf_counter()
     with write_connection() as conn:
@@ -842,18 +989,31 @@ async def ingest(providers: list[str] | None = None, trigger: str = "manual") ->
         before_views: dict[int, dict] = {}
 
         for article in article_records:
+            article_started = time.perf_counter()
+            owner = by_provider.get(article.get("provider"))
+            stage_mark = time.perf_counter()
             article_id, verdict = store_article(conn, article, existing_articles, article_index)
+            dedup_ms += (time.perf_counter() - stage_mark) * 1000
             if article_id is None:
                 counters["duplicates_removed"] += 1
+                if owner is not None:
+                    owner.articles_duplicate += 1
                 continue
             counters["articles_inserted"] += 1
+            if owner is not None:
+                owner.articles_created += 1
 
+            stage_mark = time.perf_counter()
             classification = await classify_for_ingestion(article, ai_budget)
+            classification_ms += (time.perf_counter() - stage_mark) * 1000
             if classification.get("method") == "ai_assisted":
                 counters["ai_analyzed"] += 1
 
+            stage_mark = time.perf_counter()
             payload = _event_payload(article, classification)
+            geolocation_ms += (time.perf_counter() - stage_mark) * 1000
 
+            stage_mark = time.perf_counter()
             match_candidates = event_index.candidate_ids(payload)
             best_event, best_score = None, 0.0
             for event in existing_events:
@@ -876,15 +1036,25 @@ async def ingest(providers: list[str] | None = None, trigger: str = "manual") ->
                         }
                     )
 
+            matching_ms += (time.perf_counter() - stage_mark) * 1000
+            stage_mark = time.perf_counter()
             if best_event:
                 event_id = best_event["id"]
                 _merge_article(conn, event_id, article_id)
                 counters["events_updated"] += 1
+                # Attribution policy (Phase 2 §2): an update is credited
+                # to a provider once per distinct event it contributed
+                # evidence to, unless that provider created the event
+                # itself in this same cycle.
+                if owner is not None and event_id not in created_events[owner.provider]:
+                    updated_events[owner.provider].add(event_id)
                 if change_kinds.get(event_id) != "created":
                     change_kinds[event_id] = "cluster_expanded"
             else:
                 event_id = _create_event_from_article(conn, article, payload)
                 _merge_article(conn, event_id, article_id)
+                if owner is not None:
+                    created_events[owner.provider].add(event_id)
                 change_kinds[event_id] = "created"
                 existing_events.append(
                     {
@@ -922,27 +1092,127 @@ async def ingest(providers: list[str] | None = None, trigger: str = "manual") ->
                         relationship["reason"], relationship["evidence"],
                     )
 
-        # Structured observations (USGS, WHO, CAP, FIRMS, ReliefWeb, ACLED)
+            persistence_ms += (time.perf_counter() - stage_mark) * 1000
+            if owner is not None:
+                prov_processing_ms[owner.provider] += (
+                    time.perf_counter() - article_started
+                ) * 1000
+
+        tracker.add(
+            "deduplication", dedup_ms,
+            received=counters["articles_seen"],
+            processed=counters["articles_seen"],
+            accepted=counters["articles_inserted"],
+            skipped=counters["duplicates_removed"],
+        )
+        tracker.add(
+            "classification", classification_ms,
+            processed=counters["articles_inserted"],
+            accepted=counters["articles_inserted"],
+        )
+        tracker.add(
+            "geolocation", geolocation_ms,
+            processed=counters["articles_inserted"],
+            accepted=counters["articles_inserted"],
+        )
+        tracker.add(
+            "event_matching", matching_ms,
+            processed=counters["articles_inserted"],
+            accepted=counters["articles_inserted"],
+        )
+        tracker.add(
+            "article_persistence", persistence_ms,
+            processed=counters["articles_inserted"],
+            accepted=counters["articles_inserted"],
+        )
+
+        # Structured observations (USGS, WHO, CAP, FIRMS, ReliefWeb, ACLED).
+        # Failure isolation (Phase 2 §3): every observation is validated
+        # and tracked individually; one malformed or failing record
+        # never terminates the batch, and failures are attributed to
+        # the provider with a category instead of only being logged.
+        observation_ms = 0.0
+        obs_accepted = obs_rejected = obs_failed = 0
+        obs_categories: dict[str, int] = defaultdict(int)
         for observation in observation_records:
+            obs_started = time.perf_counter()
+            owner = by_provider.get(observation.get("provider"))
+            category = _validate_observation(observation)
+            if category is not None:
+                obs_rejected += 1
+                obs_categories[category] += 1
+                if owner is not None:
+                    owner.observations_rejected += 1
+                    _record_observation_failure(
+                        owner, observation, "validation", category,
+                        f"Observation rejected: {category}", run_id,
+                    )
+                observation_ms += (time.perf_counter() - obs_started) * 1000
+                continue
             try:
                 event_id, created = _upsert_structured_observation(conn, observation)
-            except Exception:  # noqa: BLE001
+            except Exception as exc:  # noqa: BLE001 - isolation per observation
+                category = (
+                    "database_failure"
+                    if isinstance(exc, sqlite3.Error)
+                    else "unexpected_failure"
+                )
+                obs_failed += 1
+                obs_categories[category] += 1
+                if owner is not None:
+                    owner.observations_failed += 1
+                    _record_observation_failure(
+                        owner, observation, "persistence", category,
+                        f"{type(exc).__name__}: {exc}", run_id,
+                    )
+                observation_ms += (time.perf_counter() - obs_started) * 1000
                 logger.exception("[INGESTION] structured observation failed")
                 continue
+            obs_accepted += 1
             if created:
                 counters["structured_events_created"] += 1
                 counters["events_created"] += 1
                 change_kinds[event_id] = "created"
+                if owner is not None:
+                    owner.observations_created += 1
+                    created_events[owner.provider].add(event_id)
             else:
+                # Re-delivery of a known observation updates its event:
+                # deduplicated, not a failure.
                 counters["structured_events_updated"] += 1
                 counters["events_updated"] += 1
                 change_kinds.setdefault(event_id, "updated")
+                if owner is not None:
+                    owner.observations_updated += 1
+                    if event_id not in created_events[owner.provider]:
+                        updated_events[owner.provider].add(event_id)
             touched_event_ids[event_id] = None
+            observation_ms += (time.perf_counter() - obs_started) * 1000
+            if owner is not None:
+                prov_processing_ms[owner.provider] += (
+                    time.perf_counter() - obs_started
+                ) * 1000
+        tracker.add(
+            "structured_observation_persistence", observation_ms,
+            received=sum(r.observations_received for r in results),
+            processed=obs_accepted + obs_rejected + obs_failed,
+            accepted=obs_accepted,
+            rejected=obs_rejected,
+            failures=obs_failed,
+            error_categories=dict(obs_categories),
+        )
 
         # One statistics recompute per touched event, after every article
         # and observation is stored (see touched_event_ids above).
+        assessment_started = time.perf_counter()
         for touched_id in touched_event_ids:
             _recompute_event_statistics(conn, touched_id, before_views)
+        tracker.add(
+            "intelligence_assessment",
+            (time.perf_counter() - assessment_started) * 1000,
+            processed=len(touched_event_ids),
+            accepted=len(touched_event_ids),
+        )
 
         # Assign global real-time sequences inside this transaction,
         # after processing and persistence, so every published
@@ -951,15 +1221,13 @@ async def ingest(providers: list[str] | None = None, trigger: str = "manual") ->
 
         sequences = assign_sequences(conn, list(touched_event_ids))
 
-        # Attach per-provider event counters before the runs are persisted.
+        # Per-provider event attribution (Phase 2 §2): each provider is
+        # credited only with events its own records created, and with
+        # distinct pre-existing events its records updated. Cycle totals
+        # below are the sums of these attributions.
         for result in results:
-            provider = PROVIDERS.get(result.provider)
-            if provider and provider.produces_structured_observations:
-                result.events_created = counters["structured_events_created"]
-                result.events_updated = counters["structured_events_updated"]
-            else:
-                result.events_created = max(0, counters["events_created"] - counters["structured_events_created"])
-                result.events_updated = counters["events_updated"]
+            result.events_created = len(created_events.get(result.provider, ()))
+            result.events_updated = len(updated_events.get(result.provider, ()))
 
     processing_ms = round((time.perf_counter() - processing_started) * 1000, 2)
 
@@ -1002,13 +1270,72 @@ async def ingest(providers: list[str] | None = None, trigger: str = "manual") ->
         logger.exception("[ALERTS] evaluation failed")
     alerts_ms = round((time.perf_counter() - alerts_started) * 1000, 2)
 
+    rag_started = time.perf_counter()
     _schedule_rag_indexing()
+    tracker.add(
+        "realtime_publication", publication_ms,
+        processed=len(touched_event_ids), accepted=len(touched_event_ids),
+    )
+    tracker.add(
+        "alert_evaluation", alerts_ms,
+        processed=1, accepted=alerts_created,
+    )
+    tracker.add(
+        "rag_indexing", (time.perf_counter() - rag_started) * 1000,
+        processed=len(touched_event_ids),
+        status="scheduled" if settings.rag_enabled else "not_applicable",
+    )
 
-    # Stage timings are persisted on every run row so operators can see
-    # where a cycle spent its time. ``collect_ms`` is per-provider;
-    # processing/publication/alerts are cycle-shared (one write
-    # transaction, one publication pass, one alert sweep per cycle).
+    # Overall totals are sums of provider attributions (Phase 2 §2).
+    counters["events_created"] = sum(r.events_created for r in results)
+    counters["events_updated"] = sum(r.events_updated for r in results)
+    counters["structured_events_created"] = sum(
+        r.observations_created for r in results
+    )
+    counters["structured_events_updated"] = sum(
+        r.observations_updated for r in results
+    )
+    counters["articles_inserted"] = sum(r.articles_created for r in results)
+    counters["duplicates_removed"] = sum(r.articles_duplicate for r in results)
+    counters["providers_run"] = len(results)
+    counters["providers_skipped"] = len(skipped_results)
+
+    stage_snapshot = tracker.snapshot()
     for result in results:
+        # Processing outcome is distinguishable from collection outcome:
+        # a provider can collect successfully yet partially fail to
+        # process, which downgrades its recorded status to degraded.
+        succeeded = (
+            result.articles_created
+            + result.observations_created
+            + result.observations_updated
+        )
+        failures = result.observations_failed
+        if result.status in {"unavailable"}:
+            result.processing_status = "collection_failed"
+        elif result.status in {"not_configured", "disabled"}:
+            result.processing_status = "not_run"
+        elif failures and succeeded:
+            result.processing_status = "partial"
+        elif failures:
+            result.processing_status = "failed"
+        elif result.observations_rejected:
+            # Some records were rejected during processing: the batch
+            # only partially succeeded even though nothing raised.
+            result.processing_status = "partial"
+        elif result.records_received == 0:
+            result.processing_status = "empty"
+        else:
+            result.processing_status = "success"
+        if failures and result.status == "healthy":
+            result.status = DEGRADED
+        result.details["run_id"] = run_id
+        result.details["processing_status"] = result.processing_status
+        result.details["processing_ms"] = round(
+            prov_processing_ms.get(result.provider, 0.0), 2
+        )
+        result.details["stages"] = stage_snapshot
+        # Backward-compatible coarse timings (pre-Phase-2 consumers).
         result.details["stages_ms"] = {
             "collect_ms": result.duration_ms,
             "processing_ms": processing_ms,
@@ -1016,8 +1343,10 @@ async def ingest(providers: list[str] | None = None, trigger: str = "manual") ->
             "alerts_ms": alerts_ms,
         }
 
+    all_results = results + skipped_results
+
     # Exactly one run row per provider per cycle, written after counters are set.
-    for result in results:
+    for result in all_results:
         try:
             record_run(result, trigger=trigger)
         except Exception:  # noqa: BLE001 - health persistence must not break ingest
@@ -1032,11 +1361,15 @@ async def ingest(providers: list[str] | None = None, trigger: str = "manual") ->
     # Rebuilt now that event counters and stage timings are final:
     # the earlier snapshot predates the write transaction and would
     # report zero events for every provider.
-    per_provider = [result.as_dict() for result in results]
+    per_provider = [result.as_dict() for result in all_results]
 
     finished = utc_now()
     return {
         **counters,
+        "run_id": run_id,
+        "trigger": trigger,
+        "stages": stage_snapshot,
+        "providers_skipped": [r.provider for r in skipped_results],
         "alerts_created": alerts_created,
         "providers": per_provider,
         "started_at": to_utc_iso(started),

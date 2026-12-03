@@ -35,7 +35,7 @@ Frontend routing is reducer-based through `frontend/src/navigation/workspaceNav.
 - Biome 2.6 for source linting.
 
 ### Backend
-- Python 3.11+ and FastAPI 0.116 (uvicorn 0.35).
+- Python 3.11+ and FastAPI 0.135 (uvicorn 0.35).
 - SQLite with WAL and foreign-key enforcement through `backend/app/database/db.py`.
 - Pydantic/Pydantic Settings 2.10 for request and environment models.
 - HTTPX 0.28 and feedparser 6.0 for providers; standard-library HTTP/DNS handling for SSRF-controlled article fetching.
@@ -99,8 +99,8 @@ Every feature below exists in the current code. Route definitions in
 | Data ingestion management | Providers view, Collect action | `POST /api/ingestion/run` (any signed-in user) | `ingestion/service.py`, providers |
 | Reports and exports | Reports view | `POST/GET /api/reports`, `GET /api/reports/{id}/export` | `reports/` |
 | Weather intelligence | Weather view | `POST /api/weather/global`, `GET /api/weather/health` | `weather/` (Open-Meteo) |
-| AI assistant | Assistant view | `POST /api/ai/query`, `GET /api/ai/status`, `GET /api/ai/suggestions`, `POST /api/ai/index` (admin only) | `rag/` |
-| RAG and evidence retrieval | assistant citations | internal to `/api/ai/query` | `rag/` (index, hybrid retrieval, citation validation) |
+| AI indexing | Providers/Admin actions | `POST /api/ai/index` (admin only) | `rag/` |
+| RAG and evidence retrieval | internal intelligence support | internal only (no chat endpoints; the assistant was removed in Phase 5) | `rag/` (index, hybrid retrieval, citation validation) |
 | Authentication and user interactions | Auth views, header | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`; likes/comments under `/api/events/{id}/like`, `/comments` | `api/auth.py`, `api/interactions.py` |
 | System health and monitoring | status indicators | `GET /api/health`, `GET /api/system/status` | `api/health.py`, `api/intelligence.py` |
 
@@ -151,7 +151,12 @@ at its configured interval only when `SCHEDULER_ENABLED` is true.
 The pipeline runs synchronously inside a collection cycle
 (`backend/app/ingestion/service.py`), triggered manually
 (`POST /api/ingestion/run`, any signed-in user), by the in-process scheduler when
-enabled, or at seed time:
+enabled, or at seed time. Manual and scheduled runs share provider-level
+coordination (`ingestion/coordination.py`): the same provider never processes
+in two runs at once (busy providers are recorded as `skipped`, never as
+successful empty runs), unrelated providers run concurrently, and every cycle
+carries a `run_id` with per-provider attribution and stage-level timings
+(`ingestion/stages.py`) persisted on its collection-run rows:
 
 1. Fetch provider records (per-provider failure isolation, retries,
    circuit breaker; one failing provider never stops the others).
@@ -194,7 +199,8 @@ startup. Connections enable foreign keys and a busy timeout
 `get_connection`, writes `write_connection`. The default path is
 `backend/data/events.db` (`DATABASE_URL=sqlite:///./data/events.db`).
 
-Migrations (`MIGRATIONS`, currently versions 1-12) run one transaction per
+Migrations (`MIGRATIONS`, versions 1–17 at time of writing — the
+registry in `backend/app/database/migrations.py` is authoritative) run one transaction per
 migration: schema changes and the `schema_migrations` ledger insert commit
 or roll back together, and a failed migration stops startup with a clear
 error. Migration SQL scripts are executed statement-by-statement inside
@@ -357,7 +363,7 @@ changes.
 8. Never introduce mock data into production code. (Demo data is only ever seeded through the explicit, production-rejected `DEMO_DATA_ENABLED` path.)
 9. Never fabricate intelligence findings, sources, confidence or scores. Missing data renders as unassessed/not-scored/"—"; the backend's structured component fields (`severity_components`, `confidence_explanation`, …) arrive as JSON objects — render them field-by-field, never interpolate an object into JSX and never stringify-guess them.
 10. Never expose secrets, credentials, API keys or sensitive configuration — not in code, tests, docs or logs. Placeholders only (`.env.example`).
-11. Always follow authentication and authorization requirements (`require_user` arguments; `require_admin` for ingestion runs and RAG indexing; role is DB-provisioned, never self-assigned at registration).
+11. Always follow authentication and authorization requirements (`require_user` for ingestion runs — any signed-in user may collect; `require_admin` for RAG indexing; role is DB-provisioned, never self-assigned at registration).
 12. Validate inputs at the boundary (Pydantic/FastAPI routes; frontend form validation).
 13. Handle external provider failures gracefully (retries, circuit breaker, silent-zero detection already exist — reuse them; one provider failing must never stop others).
 14. Use database transactions correctly (writes via `write_connection`; migrations are one transaction each, applied statements one-by-one — never `executescript` inside a migration; never edit an applied migration; never reset/recreate a real database).

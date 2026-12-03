@@ -203,3 +203,38 @@ npm run tokens              # tokens.css
 ```
 
 `src/theme.js` is the only file to edit for a token change.
+
+---
+
+## 12. Faithful recreation vs. this design system
+
+Two different things now live in this repo, and they must not be confused.
+
+| | This design system | The faithful recreation |
+| --- | --- | --- |
+| Purpose | The product's intended design language | A copy of what the app renders today |
+| Source | `src/theme.js` | `FIGMA-SCREEN-INVENTORY.md`, read from React + CSS |
+| Files | `src/chrome.js`, `src/components.js`, `src/screens/{map,overview,investigation,login}.js` | `src/appShell.js`, `src/screens/{currentApp,appPages,components}.js` |
+| Pages | `01-design-system`, `02-geoint-states`, `07-responsive` | `02-current-desktop`, `02-states`, `03-current-responsive`, `04-current-components` |
+| Severity palette | `#FF5D73 …` (canonical) | Same values — the app's `palette.jsx` and `tokens.css` agree |
+| Geometry | Header 56, rail 64/216 | Header **52**, rail **68/218**, drawer 232, sheet 72dvh |
+
+### The one place they disagree
+
+`MapView.jsx:974` hardcodes its own severity hexes in the map legend
+(`#ff5d7a`, `#ff9f43`, `#ffd166`, `#36b8ff`, `#7d93a8`) instead of calling
+`severityColour()`. Every badge elsewhere in the app uses the canonical values,
+so the legend and the badge next to it are a few percent apart.
+
+The recreation draws the legend as the app draws it. That is correct for a
+faithful copy and wrong for the product. **The fix belongs in the application,
+not in Figma** — replace those six literals with `severityColour()` — and is
+recorded here rather than applied silently.
+
+### Token values are shared, not duplicated
+
+`src/theme.js` generates `tokens.css`, which the frontend imports first, and
+`services/palette.jsx` mirrors for Three.js. `palette.test.jsx` fails the build
+if they drift. The Figma paint styles are built from the same file. So a
+severity colour changed in `theme.js` propagates to the app and to Figma in one
+edit — the recreation inheriting those styles is not a coincidence.

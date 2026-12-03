@@ -1,6 +1,13 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 
-import { getAnomalies, getConvergence, getDashboardOverview } from "../../services/api.jsx";
+import {
+  geojsonUrl,
+  getAnomalies,
+  getConvergence,
+  getDashboardOverview,
+  getEarlyWarning,
+  searchEvidence,
+} from "../../services/api.jsx";
 import { formatRelativeTime } from "../../services/dateFormat.jsx";
 import { formatCount, formatNumber, severityColour } from "../../services/format.jsx";
 import useApiResource from "../../hooks/useApiResource";
@@ -13,6 +20,25 @@ export default function OverviewView({ onSelectEvent, onNavigate, refreshMs = 60
   const overview = useApiResource(() => getDashboardOverview(24), [], { pollMs: refreshMs });
   const anomalies = useApiResource(() => getAnomalies(), [], { pollMs: refreshMs * 2 });
   const convergence = useApiResource(() => getConvergence(), [], { pollMs: refreshMs * 2 });
+  const earlyWarning = useApiResource(() => getEarlyWarning(7), [], { pollMs: refreshMs * 2 });
+
+  const [evidenceQuery, setEvidenceQuery] = useState("");
+  const [evidence, setEvidence] = useState(null);
+  const [evidenceState, setEvidenceState] = useState("idle");
+
+  const runEvidenceSearch = async (event) => {
+    event.preventDefault();
+    const query = evidenceQuery.trim();
+    if (query.length < 3) return;
+    setEvidenceState("pending");
+    try {
+      setEvidence(await searchEvidence(query));
+      setEvidenceState("idle");
+    } catch {
+      setEvidence(null);
+      setEvidenceState("error");
+    }
+  };
 
   const data = overview.data;
   const totals = data?.totals || {};
@@ -208,6 +234,119 @@ export default function OverviewView({ onSelectEvent, onNavigate, refreshMs = 60
         </Panel>
 
         <div className="ws-stack">
+          <Panel
+            title="Situations"
+            eyebrow="DEVELOPING SITUATIONS"
+            actions={<button type="button" className="ws-button" onClick={() => onNavigate?.("situations")}>Open situations</button>}
+          >
+            <p className="ws-muted ws-small">
+              Related events — demonstrations, transport disruption, emergency announcements — grouped into
+              developing situations, linked rather than merged, each with an explainable status.
+            </p>
+          </Panel>
+
+          <Panel title="Early warning" eyebrow="TREND ACCELERATION — NOT A FORECAST">
+            {earlyWarning.status === "error" ? (
+              <p className="ws-muted ws-small">Early-warning trends are unavailable right now.</p>
+            ) : (earlyWarning.data?.findings ?? []).length === 0 ? (
+              <p className="ws-muted ws-small">
+                No country-category trend is accelerating enough to flag. This is not proof of calm —
+                monitoring coverage differs by region and language.</p>
+            ) : (
+              <>
+                <ul className="ws-stack" aria-label="Early-warning findings">
+                  {earlyWarning.data.findings.map((finding) => (
+                    <li key={finding.country_code}>
+                      <div className="ws-row-actions">
+                        <strong>{finding.country_code}</strong>
+                        <span className="ws-badge">{finding.risk_band}</span>
+                        <span className="ws-muted ws-small">max sev {formatNumber(finding.max_severity, 1)}</span>
+                      </div>
+                      <span className="ws-muted ws-small">
+                        {finding.events} events in {earlyWarning.data.window_days}d
+                        {finding.ratio != null
+                          ? ` vs ${finding.baseline_events_per_window}/window baseline (${finding.ratio}×)`
+                          : " — no baseline history"}
+                      </span>
+                      {(finding.reasons ?? []).map((reason) => (
+                        <span key={reason} className="ws-muted ws-small">{reason}</span>
+                      ))}
+                    </li>
+                  ))}
+                </ul>
+                <p className="ws-muted ws-small">{earlyWarning.data?.method}</p>
+              </>
+            )}
+          </Panel>
+
+          <Panel title="Evidence search" eyebrow="STORED EVIDENCE ONLY — NO GENERATED ANSWERS">
+            <form className="ws-toolbar" onSubmit={runEvidenceSearch}>
+              <label className="ws-field ws-field-grow">
+                <span>Search stored events</span>
+                <input
+                  type="text"
+                  value={evidenceQuery}
+                  onChange={(event) => setEvidenceQuery(event.target.value)}
+                  placeholder="e.g. earthquake Sendai"
+                />
+              </label>
+              <button
+                type="submit"
+                className="ws-button"
+                disabled={evidenceQuery.trim().length < 3 || evidenceState === "pending"}
+              >
+                {evidenceState === "pending" ? "Searching…" : "Search evidence"}
+              </button>
+            </form>
+            {evidenceState === "error" ? (
+              <p className="ws-muted ws-small">Evidence search needs a signed-in account and a reachable API.</p>
+            ) : evidence?.status === "abstained" ? (
+              <p className="ws-muted ws-small">{evidence.reason}</p>
+            ) : evidence ? (
+              <ul className="ws-compact-list">
+                {evidence.results.map((result) => (
+                  <li key={result.event_id}>
+                    <button
+                      type="button"
+                      className="ws-link"
+                      onClick={() => onSelectEvent?.({ id: result.event_id })}
+                    >
+                      {result.title}
+                    </button>
+                    <span className="ws-muted ws-small">
+                      {result.citations.length > 0
+                        ? `cited by ${[...new Set(result.citations.map((c) => c.publisher).filter(Boolean))].join(", ") || "stored articles"}`
+                        : "no stored article citations"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="ws-muted ws-small">
+                Retrieves matching stored events with their article citations — and says so when nothing matches.</p>
+            )}
+          </Panel>
+
+          <Panel title="GeoJSON export" eyebrow="PRECISION TRAVELS WITH THE DATA">
+            <div className="ws-row-actions">
+              <a className="ws-button" href={geojsonUrl("events", 7)} download>Events (7d)</a>
+              <a className="ws-button" href={geojsonUrl("situations", 7)} download>Situations</a>
+            </div>
+            <p className="ws-muted ws-small">
+              Every feature carries its location_precision; a situation polygon is the bounding
+              box of its member events, not an affected-area boundary.</p>
+          </Panel>
+
+          <Panel
+            title="Investigation cases"
+            eyebrow="ANALYST WORKSPACES"
+            actions={<button type="button" className="ws-button" onClick={() => onNavigate?.("cases")}>Open cases</button>}
+          >
+            <p className="ws-muted ws-small">
+              Your private cases collecting events, situations, entities and claims as live references.
+            </p>
+          </Panel>
+
           <Panel title="Coverage" eyebrow="HOW COMPLETE IS THIS PICTURE">
             <dl className="ws-facts">
               <div><dt>Events with coordinates</dt><dd>{formatNumber(data?.coverage?.events_with_coordinates)}</dd></div>

@@ -9,7 +9,10 @@ Verified against `README.md`, `frontend/package.json`,
   (matching the `engines` range in `frontend/package.json`).
 - Optional, for AI features: local Ollama (`http://localhost:11434`),
   Qdrant (`http://localhost:6333`).
-- No Docker/compose setup exists for this project.
+- Docker is optional: `backend/Dockerfile` builds the API image and
+  the root `docker-compose.yml` runs the backend plus a Vite
+  development frontend (development only — do not expose the Vite
+  dev server to untrusted networks).
 
 ## First run
 

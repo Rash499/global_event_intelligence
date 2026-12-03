@@ -1,8 +1,22 @@
 # GEI Design Import — Figma plugin
 
-Rebuilds the three screens in this folder as **native, editable Figma layers** —
-named frames, real text nodes (Inter / IBM Plex Mono), editable vectors. No
-raster images anywhere.
+Rebuilds the design as **native, editable Figma objects** — not pictures:
+
+- **22 pages**: Project Overview · Design System · Foundations · Focus & Motion · Current Application · GEOINT Severity · Viewports
+  Desktop (15 frames) · Current Application States · Current Application
+  Responsive · Current Application Components · Future Design Desktop /
+  Responsive / Components (deliberately empty) · GEOINT Workspace (9 legacy
+  states) · Responsive Designs · Interactive Prototypes · Implementation
+  Specs · four Archive pages
+- **24 paint styles** (`Surface/*`, `Line/*`, `Text/*`, `Accent/*`,
+  `Severity/*`, `State/*`)
+- **11 text styles** (`Display/*`, `Heading/*`, `Body/*`, `Metric/*`)
+- **10 component sets / 49 variants** (Button, Badge, Chip, Field, Tab, Nav,
+  Stat, State) — real `COMPONENT_SET`s you can instance and switch variants on
+- **62 prototype hotspots** with real `ON_CLICK → NAVIGATE` reactions,
+  including cross-page links into Event Investigation. Ten of them sit on the
+  faithful recreation, so the flows target the recreated screens.
+- **17,742 layers** — all editable, no raster
 
 `code.js` is **self-contained**: the generated screen data is compiled into it,
 so there is nothing to paste and no build step before importing.
@@ -13,6 +27,31 @@ Figma's REST API has no endpoint that creates nodes. It can read a file, post
 comments, manage webhooks — but drawing into a file is only possible from a
 plugin, a widget, or a human. So this is the shortest real path from "design in
 the repo" to "editable layers in the file".
+
+## Verifying before you import
+
+```
+cd docs/design
+node build.js                       # regenerates code.js from the screens
+node scripts/simulate-figma-plugin.mjs
+```
+
+`npm test` runs three checks:
+
+1. **`simulate-figma-plugin.mjs`** — executes `code.js` against a mock Figma API
+   and fails on a bad resize, an arc reaching `vectorPaths`, a NaN coordinate, a
+   non-string text node, unknown fonts, or fewer styles/components than expected.
+2. **`check-prototype-graph.mjs`** — resolves every hotspot against real frame
+   names; fails on a dead link or a duplicate frame name.
+3. **`check-layout.mjs`** — measures every text node with real font metrics
+   against the frame that clips it; fails on overflowing or clipped text.
+
+3. **page coverage** — asserts all 19 expected pages exist and that no two
+   pages share a title (a duplicate title makes one page unreachable).
+
+Last run: 22 pages, 24 paint styles, 11 text styles, 49 variants in 10 component sets,
+17,742 layers, 62 hotspots, 0 unresolved links, 2,185 text nodes checked,
+0 layout problems, 0 errors.
 
 ## Setup — once, about one minute
 
@@ -36,7 +75,7 @@ You get:
 | `02-overview Operations Overview` | 1512 × 982 | 373 |
 | `03-investigation Event Investigation` | 1512 × 982 | 369 |
 
-Total 1,133 editable layers — 474 text nodes, 81 vectors, the rest rectangles
+The first build (superseded, kept for history) produced 1,133 editable layers — 474 text nodes, 81 vectors, the rest rectangles
 and ellipses.
 
 ## Editing the design

@@ -9,7 +9,7 @@
     "build:svg": "node build.js",
     "fonts": "./scripts/prepare-fonts.sh",
     "tokens": "node emit-tokens.js",
-    "test": "node scripts/simulate-figma-plugin.mjs"
+    "test": "node scripts/check-contrast.mjs && node scripts/check-overflow.mjs && node scripts/simulate-figma-plugin.mjs && node scripts/check-prototype-graph.mjs && node scripts/check-layout.mjs"
   },
   "devDependencies": {
     "@resvg/resvg-js": "^2.6.2"

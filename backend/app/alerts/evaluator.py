@@ -129,10 +129,30 @@ def evaluate_all_rules(limit: int = 400, *, now: datetime | None = None) -> int:
         latest = conn.execute("SELECT triggered_at, severity FROM alerts ORDER BY triggered_at DESC LIMIT 1").fetchone()
         last_global_at = _parse_time(latest["triggered_at"]) if latest else None
         last_global_severity = latest["severity"] if latest else None
+        # Situation watchlists (Phase 10): precompute membership once.
+        situation_members: dict[int, set[int]] = {}
+        for row in conn.execute("SELECT situation_id, event_id FROM situation_events").fetchall():
+            situation_members.setdefault(row["situation_id"], set()).add(row["event_id"])
+
         for rule in rules:
+            # Quiet period: after this rule fires, it stays silent for
+            # quiet_hours so a developing story produces one alert,
+            # not a stream. The gate state is the rule's own history.
+            quiet_hours = rule.get("quiet_hours") or 0
+            if quiet_hours:
+                last_for_rule = conn.execute(
+                    "SELECT triggered_at FROM alerts WHERE rule_id = ? ORDER BY triggered_at DESC LIMIT 1",
+                    (rule["id"],),
+                ).fetchone()
+                if last_for_rule:
+                    last_at = _parse_time(last_for_rule["triggered_at"])
+                    if last_at and (now_dt - last_at) < timedelta(hours=quiet_hours):
+                        continue
             pref = conn.execute("SELECT sensitivity FROM user_alert_preferences WHERE user_id=?", (rule.get("user_id"),)).fetchone() if rule.get("user_id") else None
             sensitivity = pref["sensitivity"] if pref else "critical_and_high"
             for event in events:
+                if rule.get("situation_id") and event["id"] not in situation_members.get(rule["situation_id"], set()):
+                    continue
                 event["_entity_names"] = " ".join(entity_map.get(event["id"], []))
                 matched, reasons = _matches(rule, event)
                 if not matched:

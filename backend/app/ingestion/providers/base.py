@@ -79,8 +79,20 @@ class CollectionResult:
     records_rejected: int = 0
     records_duplicate: int = 0
     records_failed: int = 0
+    records_skipped: int = 0
     events_created: int = 0
     events_updated: int = 0
+    # Per-provider *processing* attribution (Phase 2 §2/§3), filled by
+    # the ingestion service from records actually carrying this
+    # provider's identity — never from cycle-wide totals.
+    articles_created: int = 0
+    articles_duplicate: int = 0
+    observations_received: int = 0
+    observations_created: int = 0
+    observations_updated: int = 0
+    observations_rejected: int = 0
+    observations_failed: int = 0
+    processing_status: str = "not_run"
     articles: list[dict] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
     details: dict = field(default_factory=dict)
@@ -114,8 +126,17 @@ class CollectionResult:
             "records_rejected": self.records_rejected,
             "records_duplicate": self.records_duplicate,
             "records_failed": self.records_failed,
+            "records_skipped": self.records_skipped,
             "events_created": self.events_created,
             "events_updated": self.events_updated,
+            "articles_created": self.articles_created,
+            "articles_duplicate": self.articles_duplicate,
+            "observations_received": self.observations_received,
+            "observations_created": self.observations_created,
+            "observations_updated": self.observations_updated,
+            "observations_rejected": self.observations_rejected,
+            "observations_failed": self.observations_failed,
+            "processing_status": self.processing_status,
             "errors": self.errors[:10],
             "details": self.details,
             "skipped_reason": self.skipped_reason,
@@ -191,6 +212,16 @@ class SourceProvider:
     async def fetch_raw(self) -> list[dict]:  # pragma: no cover - abstract
         raise NotImplementedError
 
+    def collect_timeout_seconds(self) -> float:
+        """Budget for one ``fetch_raw()`` call inside :meth:`collect`.
+
+        Providers whose fetch is a sequence of paced requests (GDELT)
+        override this with a budget derived from their own pacing
+        contract; the generic default must not silently shrink below
+        what such a sequence legitimately needs.
+        """
+        return max(5.0, float(self.config.ingestion_timeout_seconds) * 3)
+
     def normalise(self, record: dict) -> dict | None:
         from ..normalize import normalize_article
 
@@ -255,6 +286,7 @@ class SourceProvider:
 
         attempts = max(1, self.config.provider_max_retries)
         delay = max(0.0, self.config.provider_retry_backoff_seconds)
+        timeout = self.collect_timeout_seconds()
         start = time.perf_counter()
         raw_records: list[dict] = []
 
@@ -262,7 +294,7 @@ class SourceProvider:
             try:
                 raw_records = await asyncio.wait_for(
                     self.fetch_raw(),
-                    timeout=max(5.0, self.config.ingestion_timeout_seconds * 3),
+                    timeout=timeout,
                 )
                 if raw_records is None:
                     raw_records = []
@@ -270,7 +302,22 @@ class SourceProvider:
             except asyncio.CancelledError:
                 raise
             except Exception as exc:  # noqa: BLE001 - provider errors are data
-                message = f"{type(exc).__name__}: {exc}"
+                # Provider exceptions can embed credential-bearing
+                # URLs (e.g. FIRMS map key): redact before the message
+                # reaches logs, run records or health surfaces (SEC-02).
+                from ...security.redaction import redact_secrets
+
+                if isinstance(exc, asyncio.TimeoutError):
+                    # wait_for's TimeoutError carries no message; record
+                    # the budget so "last error" explains itself in the
+                    # health view instead of a bare "TimeoutError: ".
+                    message = (
+                        f"TimeoutError: fetch exceeded its {timeout:.0f}s "
+                        "collection budget"
+                    )
+                else:
+                    message = f"{type(exc).__name__}: {exc}"
+                message = redact_secrets(message)
                 logger.warning(
                     "[PROVIDER] %s fetch attempt %s/%s failed: %s",
                     self.key, attempt, attempts, message,
@@ -295,6 +342,7 @@ class SourceProvider:
         result.records_received = len(raw_records)
 
         accepted: list[dict] = []
+        normalise_started = time.perf_counter()
         for record in raw_records:
             try:
                 normalised = self.normalise(record)
@@ -319,6 +367,9 @@ class SourceProvider:
 
         result.articles = accepted
         result.records_accepted = len(accepted)
+        result.details["normalization_ms"] = round(
+            (time.perf_counter() - normalise_started) * 1000, 2
+        )
         result.duration_ms = duration
 
         if result.errors and accepted:

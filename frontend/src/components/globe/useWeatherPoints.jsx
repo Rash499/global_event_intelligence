@@ -31,13 +31,15 @@ export function useWeatherPoints({ globeRef, weather, enabled, onSelectWeather }
       .pointLabel(pointLabel)
       .onPointClick((item) => onSelectWeather(item));
 
+    // Same small-pulse scale as event rings (useEventRings): the old
+    // 1.5 + score * 0.035 reached 5 degrees — giant radar sweeps.
     globeRef.current
-      .ringsData(valid.filter((item) => item.score >= 61))
+      .ringsData(valid.filter((item) => item.score >= 61).slice(0, 15))
       .ringLat("latitude")
       .ringLng("longitude")
       .ringColor(pointColor)
-      .ringMaxRadius((item) => 1.5 + (item.score || 0) * 0.035)
-      .ringPropagationSpeed(1.2)
-      .ringRepeatPeriod(1600);
+      .ringMaxRadius((item) => 0.55 + Math.min(100, item.score || 0) * 0.003)
+      .ringPropagationSpeed(0.55)
+      .ringRepeatPeriod(500);
   }, [globeRef, weather, enabled, onSelectWeather]);
 }

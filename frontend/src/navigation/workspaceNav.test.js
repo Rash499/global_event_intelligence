@@ -21,8 +21,26 @@ describe("workspaceNav", () => {
     const ids = workspaceSections.map((section) => section.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids).toEqual(
-      expect.arrayContaining(["overview", "map", "events", "alerts", "countries", "providers", "reports", "system"])
+      expect.arrayContaining(["map", "events", "alerts", "countries", "providers", "reports", "system"])
     );
+  });
+
+  it("keeps the rail to a single-digit number of destinations", () => {
+    // 11 top-level items competed with the map. The consolidation target is
+    // 6-7 groups-worth of destinations; this asserts the ceiling so the rail
+    // cannot quietly grow back.
+    expect(workspaceSections.length).toBeLessThanOrEqual(10);
+    const groups = new Set(workspaceSections.map((section) => section.group));
+    expect(groups.size).toBeLessThanOrEqual(3);
+  });
+
+  it("does not expose overview as a rail destination, but keeps its route", () => {
+    // Overview is now the map dock's Summary tab. The route must survive
+    // because the History page's back action dispatches it.
+    expect(workspaceSections.map((section) => section.id)).not.toContain("overview");
+    const state = navReducer(initialNavState, { type: "overview" });
+    expect(state.page).toBe("overview");
+    expect(deriveScreen(state)).toBe("overview");
   });
 
   it("navigates to every section and marks it active", () => {
@@ -79,11 +97,16 @@ describe("workspaceNav", () => {
     expect(cleared.pendingFilters).toBeNull();
   });
 
-  it("handles the legacy dashboard page", () => {
+  it("retires the legacy dashboard page", () => {
+    // The dashboard was unreachable (nothing dispatched its action) and
+    // rendered an empty shell (events={[]}). It, its seven supporting files
+    // and its route are deleted. An unknown action must leave state alone
+    // rather than navigate somewhere that no longer renders.
     const state = reduce([{ type: "dashboard" }]);
-    expect(deriveScreen(state)).toBe("dashboard");
-    // Analytics has no top-level nav item any more; the overview entry stays active.
-    expect(deriveActiveView(state)).toBe("overview");
+    expect(deriveScreen(state)).not.toBe("dashboard");
+    expect(state.page).toBe(initialNavState.page);
+    // With state untouched, the active view is simply the opening screen.
+    expect(deriveActiveView(state)).toBe("map");
   });
 
   it("handles weather mode and detail", () => {

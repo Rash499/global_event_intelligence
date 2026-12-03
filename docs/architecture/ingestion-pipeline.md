@@ -108,6 +108,87 @@ Collection reliability details (provider base class):
   its time (`collect_ms` per provider; cycle-shared `processing_ms`,
   `publication_ms`, `alerts_ms`).
 
+## Shared provider coordination
+
+Manual (`POST /api/ingestion/run`) and scheduled runs share one
+coordination mechanism (`ingestion/coordination.py`): a process-local
+`asyncio.Lock` per provider key, acquired non-blockingly by
+`ingestion.service.ingest` and always released in a `finally` block
+(cancellation included). Consequences:
+
+- the same provider never collects/processes in two runs at once;
+- unrelated providers still run concurrently — there is no global
+  ingestion lock;
+- a busy provider is reported as an explicit **skipped** run
+  (`status="skipped"`, `skipped_reason="already_running"`), recorded
+  in `collection_runs` without touching provider failure/freshness
+  counters — a skip is never reported as a successful empty
+  collection;
+- the API preserves its historical contract: when *every* requested
+  provider is skipped, `POST /api/ingestion/run` still returns 409;
+  partial skips return 200 with `providers_skipped` populated;
+- `GET /api/ingestion/status` reports `providers_running` alongside
+  the legacy `running` flag.
+
+## Per-provider processing statistics
+
+Every record keeps its originating provider key through the pipeline,
+and provider metrics are attributed from those records — never from
+cycle totals (the pre-Phase-2 code assigned aggregate event counts to
+every provider in the cycle). Attribution policy:
+
+- an event is **created** by the provider whose record created it
+  (exactly one provider, counted once);
+- an event is **updated** for a provider once per distinct event the
+  provider contributed evidence to, unless that provider created the
+  event itself in the same cycle;
+- a re-delivered structured observation updates its event
+  (deduplicated — not a failure);
+- overall cycle totals are the sums of the provider attributions.
+
+Provider rows (API summary + `collection_runs`) carry records
+received/accepted/rejected/skipped/failed, articles created /
+duplicate, events created / updated, observations
+received/created/updated/rejected/failed, `processing_status`
+(`success` / `partial` / `failed` / `empty` / `collection_failed` /
+`not_run` / `skipped`) and `processing_ms`. No schema change was
+needed: existing `collection_runs` columns hold the headline counts
+and the remainder lives in the `details` JSON.
+
+## Structured observation failure handling
+
+Each observation is validated before persistence
+(`_validate_observation`): malformed records are *rejected* with a
+category (`invalid_payload`, `missing_identifier`,
+`invalid_coordinates`, `invalid_timestamp`) rather than raising.
+Persistence exceptions are categorised (`database_failure` for
+`sqlite3.Error`, otherwise `unexpected_failure`), recorded per
+observation (provider, observation id, stage, category, sanitised
+message, timestamp, run id — never full payloads, bounded to 10 per
+run in `details.observation_failures`), and never terminate the
+batch. A provider whose observations fail while its collection
+succeeded is downgraded to `degraded` with
+`processing_status=partial|failed`, so health never claims success
+for work that did not persist.
+
+## Stage-level observability
+
+Every cycle has a `run_id` (uuid) returned in the summary and stored
+on each run row. A reusable `StageTracker`
+(`ingestion/stages.py`, monotonic `perf_counter` durations) records
+the lifecycle stages — collection, normalization, validation
+(measured with normalization), deduplication, classification,
+geolocation, event matching, article persistence, structured
+observation persistence, intelligence assessment, realtime
+publication, alert evaluation, RAG indexing — each with duration,
+received/processed/accepted/rejected/skipped counts, failure count
+and error categories. A stage that raises records `status="failed"`
+with its duration before the exception propagates; stages that did
+not execute are absent rather than zero-filled. The snapshot is
+returned as `stages` in the ingestion summary and persisted inside
+each run's `details` JSON (no extra tables/writes; the legacy
+`details.stages_ms` summary is kept for compatibility).
+
 ## Persistence & errors
 
 Normalized records persist inside the cycle's transactions; provider

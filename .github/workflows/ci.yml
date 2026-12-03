@@ -106,6 +106,11 @@ jobs:
         # `npm ci` installs exactly the committed lockfile, so CI tests the
         # same dependency tree developers run locally.
         run: npm ci --no-audit --no-fund
+      - name: Dependency audit (production)
+        # QA remediation gate: fail on high/critical advisories in the
+        # shipped (non-dev) dependency tree. Dev-only tooling findings
+        # are tracked in docs/qa/SECURITY_REMEDIATION_REPORT.md.
+        run: npm audit --omit=dev --audit-level=high
       - name: Generate API types
         run: npm run types:api
       - name: Verify generated types are committed

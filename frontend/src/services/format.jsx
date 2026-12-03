@@ -1,5 +1,7 @@
 import { useMemo } from "react";
 
+import { PALETTE } from "./palette.jsx";
+
 /**
  * Presentation helpers shared across workspace views.
  *
@@ -40,11 +42,11 @@ export function formatPercent(value, digits = 0) {
 }
 
 export const SEVERITY_BANDS = [
-  { key: "critical", label: "Critical", min: 8.5, colour: "#ff5d7a" },
-  { key: "high", label: "High", min: 6.5, colour: "#ff9f43" },
-  { key: "moderate", label: "Moderate", min: 4.5, colour: "#ffd166" },
-  { key: "low", label: "Low", min: 2.5, colour: "#36b8ff" },
-  { key: "minimal", label: "Minimal", min: 0, colour: "#7d93a8" },
+  { key: "critical", label: "Critical", min: 8.5, colour: PALETTE.sevCritical },
+  { key: "high", label: "High", min: 6.5, colour: PALETTE.sevHigh },
+  { key: "moderate", label: "Moderate", min: 4.5, colour: PALETTE.sevModerate },
+  { key: "low", label: "Low", min: 2.5, colour: PALETTE.sevLow },
+  { key: "minimal", label: "Minimal", min: 0, colour: PALETTE.sevMinimal },
 ];
 
 /** Severity band for a 0-10 severity value. Null stays null: never "minimal". */
@@ -56,7 +58,7 @@ export function severityBand(severity) {
 }
 
 export function severityColour(severity) {
-  return severityBand(severity)?.colour || "#4b5f73";
+  return severityBand(severity)?.colour || PALETTE.sevUnassessed;
 }
 
 /** Confidence is a 0-1 evidence strength, not a severity. */
@@ -64,23 +66,23 @@ export function confidenceBand(confidence) {
   if (confidence === null || confidence === undefined) return null;
   const number = Number(confidence);
   if (!Number.isFinite(number)) return null;
-  if (number >= 0.8) return { key: "high", label: "High confidence", colour: "#57e0ae" };
-  if (number >= 0.6) return { key: "moderate", label: "Moderate confidence", colour: "#7bdcff" };
-  if (number >= 0.4) return { key: "low", label: "Low confidence", colour: "#ffd166" };
-  return { key: "very_low", label: "Very low confidence", colour: "#ff9f43" };
+  if (number >= 0.8) return { key: "high", label: "High confidence", colour: PALETTE.stateOk };
+  if (number >= 0.6) return { key: "moderate", label: "Moderate confidence", colour: PALETTE.stateInfo };
+  if (number >= 0.4) return { key: "low", label: "Low confidence", colour: PALETTE.stateWarn };
+  return { key: "very_low", label: "Very low confidence", colour: PALETTE.sevHigh };
 }
 
 const PRIORITY_LABELS = {
-  flash: { label: "Flash", colour: "#ff5d7a", rank: 5 },
-  immediate: { label: "Immediate", colour: "#ff8f6b", rank: 4 },
-  priority: { label: "Priority", colour: "#ffd166", rank: 3 },
-  routine: { label: "Routine", colour: "#7bdcff", rank: 2 },
-  background: { label: "Background", colour: "#7d93a8", rank: 1 },
+  flash: { label: "Flash", colour: PALETTE.sevCritical, rank: 5 },
+  immediate: { label: "Immediate", colour: PALETTE.sevHigh, rank: 4 },
+  priority: { label: "Priority", colour: PALETTE.sevModerate, rank: 3 },
+  routine: { label: "Routine", colour: PALETTE.stateInfo, rank: 2 },
+  background: { label: "Background", colour: PALETTE.sevMinimal, rank: 1 },
 };
 
 export function priorityMeta(label) {
   const key = String(label || "").toLowerCase();
-  return PRIORITY_LABELS[key] || { label: label || NOT_ASSESSED, colour: "#4b5f73", rank: 0 };
+  return PRIORITY_LABELS[key] || { label: label || NOT_ASSESSED, colour: PALETTE.sevUnassessed, rank: 0 };
 }
 
 export const LOCATION_PRECISION = {

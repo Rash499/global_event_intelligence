@@ -152,3 +152,68 @@ describe("EventsView", () => {
     expect(await screen.findByText("Breaking live event")).toBeInTheDocument();
   });
 });
+
+describe("EventsView filters, paging and saved views", () => {
+  it("sends sort and event-state filters and can clear them", async () => {
+    api.getEventsPage.mockResolvedValue(page([makeEvent({ id: 1, title: "Listed event" })]));
+    render(<EventsView onSelectEvent={vi.fn()} />);
+    await screen.findByText("Listed event");
+
+    fireEvent.change(screen.getByLabelText("State"), { target: { value: "developing" } });
+    await waitFor(() => {
+      expect(api.getEventsPage.mock.calls.at(-1)[0].event_state).toBe("developing");
+    });
+    fireEvent.change(screen.getByLabelText("Sort"), { target: { value: "severity" } });
+    await waitFor(() => {
+      expect(api.getEventsPage.mock.calls.at(-1)[0].sort).toBe("severity");
+    });
+    // Active-filter chips can be removed individually.
+    fireEvent.click(screen.getByLabelText(/Remove filter/));
+    await waitFor(() => {
+      expect(api.getEventsPage.mock.calls.at(-1)[0].event_state ?? "").toBe("");
+    });
+  });
+
+  it("appends the next page on Load more", async () => {
+    api.getEventsPage
+      .mockResolvedValueOnce({ items: [makeEvent({ id: 1, title: "Page one event" })], next_cursor: "c2", has_more: true })
+      .mockResolvedValue({ items: [makeEvent({ id: 2, title: "Page two event" })], next_cursor: null, has_more: false });
+    render(<EventsView onSelectEvent={vi.fn()} />);
+    await screen.findByText("Page one event");
+    fireEvent.click(screen.getByRole("button", { name: "Load more" }));
+    expect(await screen.findByText("Page two event")).toBeInTheDocument();
+    expect(screen.getByText("Page one event")).toBeInTheDocument();
+    expect(screen.getByText(/End of results/)).toBeInTheDocument();
+  });
+
+  it("saves, applies and deletes a saved view", async () => {
+    api.getEventsPage.mockResolvedValue(page([makeEvent({ id: 1, title: "Listed event" })]));
+    api.createSavedSearch.mockResolvedValue({ id: 5, name: "Flood watch", filters: {} });
+    api.getSavedSearches
+      .mockResolvedValueOnce({ items: [] })
+      .mockResolvedValue({ items: [{ id: 5, name: "Flood watch", filters: { category: "natural_disaster" } }] });
+    api.deleteSavedSearch.mockResolvedValue({});
+    render(<EventsView onSelectEvent={vi.fn()} />);
+    await screen.findByText("Listed event");
+
+    // The saved view captures the filters active at save time.
+    fireEvent.change(screen.getByLabelText("Category"), { target: { value: "natural_disaster" } });
+    await waitFor(() => {
+      expect(api.getEventsPage.mock.calls.at(-1)[0].category).toBe("natural_disaster");
+    });
+    fireEvent.change(screen.getByLabelText("Name this view"), { target: { value: "Flood watch" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.createSavedSearch).toHaveBeenCalled());
+    expect(await screen.findByRole("button", { name: "Flood watch" })).toBeInTheDocument();
+
+    api.getEventsPage.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "Flood watch" }));
+    await waitFor(() => {
+      expect(
+        api.getEventsPage.mock.calls.some((call) => call[0].category === "natural_disaster"),
+      ).toBe(true);
+    });
+    fireEvent.click(screen.getByLabelText("Delete Flood watch"));
+    await waitFor(() => expect(api.deleteSavedSearch).toHaveBeenCalledWith(5));
+  });
+});

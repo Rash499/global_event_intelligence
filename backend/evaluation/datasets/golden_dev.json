@@ -1,6 +1,6 @@
 {
   "dataset": "golden_dev",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "split": "development",
   "description": "Development golden dataset for intelligence evaluation. Labels are human-authored ground truth; never feed expected values into the pipeline. See CHANGELOG.md for version history.",
   "cases": [
@@ -13,10 +13,21 @@
       "publisher_domain": "examplewire.example",
       "published_at": "2026-11-20T06:12:00Z",
       "url": "https://example.invalid/dev-001",
-      "expected": {"category": "natural_disaster", "event_country_code": "JP", "latitude": 38.27, "longitude": 141.02, "location_expectation": "located", "importance": 9},
+      "expected": {
+        "category": "natural_disaster",
+        "event_country_code": "JP",
+        "latitude": 38.27,
+        "longitude": 141.02,
+        "location_expectation": "located",
+        "importance": 9
+      },
       "cluster_id": "cluster-sendai-quake",
       "duplicate_group": "dup-sendai-a",
-      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Clear single-event disaster report with explicit location."}
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "Clear single-event disaster report with explicit location."
+      }
     },
     {
       "id": "dev-002",
@@ -27,10 +38,21 @@
       "publisher_domain": "globalnews.example",
       "published_at": "2026-11-20T06:40:00Z",
       "url": "https://example.invalid/dev-002",
-      "expected": {"category": "natural_disaster", "event_country_code": "JP", "latitude": 38.27, "longitude": 141.02, "location_expectation": "located", "importance": 9},
+      "expected": {
+        "category": "natural_disaster",
+        "event_country_code": "JP",
+        "latitude": 38.27,
+        "longitude": 141.02,
+        "location_expectation": "located",
+        "importance": 9
+      },
       "cluster_id": "cluster-sendai-quake",
       "duplicate_group": "dup-sendai-a",
-      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Same Sendai earthquake as dev-001, rewritten headline."}
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "Same Sendai earthquake as dev-001, rewritten headline."
+      }
     },
     {
       "id": "dev-003",
@@ -41,9 +63,20 @@
       "publisher_domain": "regionalpost.example",
       "published_at": "2026-11-20T11:05:00Z",
       "url": "https://example.invalid/dev-003",
-      "expected": {"category": "natural_disaster", "event_country_code": "JP", "latitude": 38.27, "longitude": 141.02, "location_expectation": "located", "importance": 8},
+      "expected": {
+        "category": "natural_disaster",
+        "event_country_code": "JP",
+        "latitude": 38.27,
+        "longitude": 141.02,
+        "location_expectation": "located",
+        "importance": 8
+      },
       "cluster_id": "cluster-sendai-quake",
-      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Update to the same Sendai event, later the same day."}
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "Update to the same Sendai event, later the same day."
+      }
     },
     {
       "id": "dev-004",
@@ -54,9 +87,20 @@
       "publisher_domain": "examplewire.example",
       "published_at": "2026-11-21T02:15:00Z",
       "url": "https://example.invalid/dev-004",
-      "expected": {"category": "natural_disaster", "event_country_code": "VU", "latitude": -17.74, "longitude": 168.31, "location_expectation": "located", "importance": 7},
+      "expected": {
+        "category": "natural_disaster",
+        "event_country_code": "VU",
+        "latitude": -17.74,
+        "longitude": 168.31,
+        "location_expectation": "located",
+        "importance": 7
+      },
       "cluster_id": "cluster-vanuatu-quake",
-      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Different earthquake from dev-001 despite similar headline shape; must not be merged with the Japan event."}
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "Different earthquake from dev-001 despite similar headline shape; must not be merged with the Japan event."
+      }
     },
     {
       "id": "dev-005",
@@ -67,10 +111,21 @@
       "publisher_domain": "globalnews.example",
       "published_at": "2026-11-20T03:30:00Z",
       "url": "https://example.invalid/dev-005",
-      "expected": {"category": "armed_conflict", "event_country_code": "UA", "latitude": 49.99, "longitude": 36.23, "location_expectation": "located", "importance": 8},
+      "expected": {
+        "category": "armed_conflict",
+        "event_country_code": "UA",
+        "latitude": 49.99,
+        "longitude": 36.23,
+        "location_expectation": "located",
+        "importance": 8
+      },
       "cluster_id": "cluster-kharkiv-strike",
       "duplicate_group": "dup-kharkiv-a",
-      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Actor (Russia) differs from event location (Ukraine)."}
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "Actor (Russia) differs from event location (Ukraine)."
+      }
     },
     {
       "id": "dev-006",
@@ -81,10 +136,21 @@
       "publisher_domain": "regionalpost.example",
       "published_at": "2026-11-20T05:10:00Z",
       "url": "https://example.invalid/dev-006",
-      "expected": {"category": "armed_conflict", "event_country_code": "UA", "latitude": 49.99, "longitude": 36.23, "location_expectation": "located", "importance": 8},
+      "expected": {
+        "category": "armed_conflict",
+        "event_country_code": "UA",
+        "latitude": 49.99,
+        "longitude": 36.23,
+        "location_expectation": "located",
+        "importance": 8
+      },
       "cluster_id": "cluster-kharkiv-strike",
       "duplicate_group": "dup-kharkiv-a",
-      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Same Kharkiv strike as dev-005 from a second publisher."}
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "Same Kharkiv strike as dev-005 from a second publisher."
+      }
     },
     {
       "id": "dev-007",
@@ -95,9 +161,20 @@
       "publisher_domain": "examplewire.example",
       "published_at": "2026-11-22T01:00:00Z",
       "url": "https://example.invalid/dev-007",
-      "expected": {"category": "armed_conflict", "event_country_code": null, "latitude": null, "longitude": null, "location_expectation": "unresolved", "importance": 5},
+      "expected": {
+        "category": "armed_conflict",
+        "event_country_code": null,
+        "latitude": null,
+        "longitude": null,
+        "location_expectation": "unresolved",
+        "importance": 5
+      },
       "cluster_id": "cluster-border-shelling",
-      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Ambiguous border report; no reliable event country. System must not fabricate a location."}
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "Ambiguous border report; no reliable event country. System must not fabricate a location."
+      }
     },
     {
       "id": "dev-008",
@@ -108,9 +185,20 @@
       "publisher_domain": "globalnews.example",
       "published_at": "2026-11-19T09:00:00Z",
       "url": "https://example.invalid/dev-008",
-      "expected": {"category": "natural_disaster", "event_country_code": "KE", "latitude": -1.29, "longitude": 36.82, "location_expectation": "located", "importance": 7},
+      "expected": {
+        "category": "natural_disaster",
+        "event_country_code": "KE",
+        "latitude": -1.29,
+        "longitude": 36.82,
+        "location_expectation": "located",
+        "importance": 7
+      },
       "cluster_id": "cluster-nairobi-floods",
-      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Nairobi flooding, first incident."}
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "Nairobi flooding, first incident."
+      }
     },
     {
       "id": "dev-009",
@@ -121,9 +209,20 @@
       "publisher_domain": "regionalpost.example",
       "published_at": "2026-11-21T07:45:00Z",
       "url": "https://example.invalid/dev-009",
-      "expected": {"category": "natural_disaster", "event_country_code": "KE", "latitude": -0.09, "longitude": 34.77, "location_expectation": "located", "importance": 6},
+      "expected": {
+        "category": "natural_disaster",
+        "event_country_code": "KE",
+        "latitude": -0.09,
+        "longitude": 34.77,
+        "location_expectation": "located",
+        "importance": 6
+      },
       "cluster_id": "cluster-kisumu-floods",
-      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Separate flood incident in the same country two days later; must not be merged with dev-008."}
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "Separate flood incident in the same country two days later; must not be merged with dev-008."
+      }
     },
     {
       "id": "dev-010",
@@ -134,9 +233,20 @@
       "publisher_domain": "examplewire.example",
       "published_at": "2026-11-20T22:00:00Z",
       "url": "https://example.invalid/dev-010",
-      "expected": {"category": "political_development", "event_country_code": "BR", "latitude": -15.79, "longitude": -47.88, "location_expectation": "located", "importance": 6},
+      "expected": {
+        "category": "political_development",
+        "event_country_code": "BR",
+        "latitude": -15.79,
+        "longitude": -47.88,
+        "location_expectation": "located",
+        "importance": 6
+      },
       "cluster_id": "cluster-brazil-tax",
-      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Politics, not economy, despite tax subject matter."}
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "Politics, not economy, despite tax subject matter."
+      }
     },
     {
       "id": "dev-011",
@@ -147,9 +257,20 @@
       "publisher_domain": "globalnews.example",
       "published_at": "2026-11-20T18:30:00Z",
       "url": "https://example.invalid/dev-011",
-      "expected": {"category": "economic_financial", "event_country_code": "BR", "latitude": -23.55, "longitude": -46.63, "location_expectation": "located", "importance": 5},
+      "expected": {
+        "category": "economic_financial",
+        "event_country_code": "BR",
+        "latitude": -23.55,
+        "longitude": -46.63,
+        "location_expectation": "located",
+        "importance": 5
+      },
       "cluster_id": "cluster-brazil-rates",
-      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Economy counterpart to dev-010; classic politics/economy confusion pair, different events."}
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "Economy counterpart to dev-010; classic politics/economy confusion pair, different events."
+      }
     },
     {
       "id": "dev-012",
@@ -160,9 +281,20 @@
       "publisher_domain": "examplewire.example",
       "published_at": "2026-11-23T08:00:00Z",
       "url": "https://example.invalid/dev-012",
-      "expected": {"category": "economic_financial", "event_country_code": "JP", "latitude": 35.68, "longitude": 139.69, "location_expectation": "located", "importance": 4},
+      "expected": {
+        "category": "economic_financial",
+        "event_country_code": "JP",
+        "latitude": 35.68,
+        "longitude": 139.69,
+        "location_expectation": "located",
+        "importance": 4
+      },
       "cluster_id": "cluster-japan-lanka-investment",
-      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Announcement made in Tokyo (event location JP); Sri Lanka is the subject/beneficiary, not the event location. Difficult actor-vs-location case."}
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "Announcement made in Tokyo (event location JP); Sri Lanka is the subject/beneficiary, not the event location. Difficult actor-vs-location case."
+      }
     },
     {
       "id": "dev-013",
@@ -173,9 +305,20 @@
       "publisher_domain": "globalnews.example",
       "published_at": "2026-11-21T15:20:00Z",
       "url": "https://example.invalid/dev-013",
-      "expected": {"category": "transportation", "event_country_code": null, "latitude": null, "longitude": null, "location_expectation": "unresolved", "importance": 5},
+      "expected": {
+        "category": "transportation",
+        "event_country_code": null,
+        "latitude": null,
+        "longitude": null,
+        "location_expectation": "unresolved",
+        "importance": 5
+      },
       "cluster_id": "cluster-malacca-collision",
-      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "International waters; Singapore is a reference point, not the event country."}
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "International waters; Singapore is a reference point, not the event country."
+      }
     },
     {
       "id": "dev-014",
@@ -186,9 +329,20 @@
       "publisher_domain": "examplewire.example",
       "published_at": "2026-11-20T13:00:00Z",
       "url": "https://example.invalid/dev-014",
-      "expected": {"category": "international_relations", "event_country_code": "DE", "latitude": 52.52, "longitude": 13.4, "location_expectation": "located", "importance": 6},
+      "expected": {
+        "category": "international_relations",
+        "event_country_code": "DE",
+        "latitude": 52.52,
+        "longitude": 13.4,
+        "location_expectation": "located",
+        "importance": 6
+      },
       "cluster_id": "cluster-berlin-treaty",
-      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Diplomatic meeting in a specific city (Berlin, DE) involving two countries."}
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "Diplomatic meeting in a specific city (Berlin, DE) involving two countries."
+      }
     },
     {
       "id": "dev-015",
@@ -199,9 +353,20 @@
       "publisher_domain": "globalnews.example",
       "published_at": "2026-11-19T12:00:00Z",
       "url": "https://example.invalid/dev-015",
-      "expected": {"category": "public_health", "event_country_code": "SD", "latitude": 12.86, "longitude": 30.22, "location_expectation": "country_only", "importance": 6},
+      "expected": {
+        "category": "public_health",
+        "event_country_code": "SD",
+        "latitude": 12.86,
+        "longitude": 30.22,
+        "location_expectation": "country_only",
+        "importance": 6
+      },
       "cluster_id": "cluster-sudan-cholera",
-      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Country known, no precise place named; coordinates intentionally absent from ground truth."}
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "Country known, no precise place named; coordinates intentionally absent from ground truth."
+      }
     },
     {
       "id": "dev-016",
@@ -212,9 +377,20 @@
       "publisher_domain": "regionalpost.example",
       "published_at": "2026-11-20T09:40:00Z",
       "url": "https://example.invalid/dev-016",
-      "expected": {"category": "cyber_technology", "event_country_code": "GB", "latitude": 52.48, "longitude": -1.9, "location_expectation": "country_only", "importance": 6},
+      "expected": {
+        "category": "cyber_technology",
+        "event_country_code": "GB",
+        "latitude": 52.48,
+        "longitude": -1.9,
+        "location_expectation": "country_only",
+        "importance": 6
+      },
       "cluster_id": "cluster-england-ransomware",
-      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Technology/cyber, country-level geography only."}
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "Technology/cyber, country-level geography only."
+      }
     },
     {
       "id": "dev-017",
@@ -225,9 +401,20 @@
       "publisher_domain": "examplewire.example",
       "published_at": "2026-11-18T16:00:00Z",
       "url": "https://example.invalid/dev-017",
-      "expected": {"category": "natural_disaster", "event_country_code": "GR", "latitude": 37.98, "longitude": 23.73, "location_expectation": "located", "importance": 6},
+      "expected": {
+        "category": "natural_disaster",
+        "event_country_code": "GR",
+        "latitude": 37.98,
+        "longitude": 23.73,
+        "location_expectation": "located",
+        "importance": 6
+      },
       "cluster_id": "cluster-athens-wildfire",
-      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Environmental vs natural-disaster boundary case. Labelled natural_disaster on human grounds (evacuation-causing wildfire is a disaster event, cf. EM-DAT classification); documented as a boundary judgement, not fitted to system output."}
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "Environmental vs natural-disaster boundary case. Labelled natural_disaster on human grounds (evacuation-causing wildfire is a disaster event, cf. EM-DAT classification); documented as a boundary judgement, not fitted to system output."
+      }
     },
     {
       "id": "dev-018",
@@ -238,9 +425,20 @@
       "publisher_domain": "regionalpost.example",
       "published_at": "2026-11-21T04:30:00Z",
       "url": "https://example.invalid/dev-018",
-      "expected": {"category": "crime_public_safety", "event_country_code": "AU", "latitude": -33.87, "longitude": 151.21, "location_expectation": "located", "importance": 3},
+      "expected": {
+        "category": "crime_public_safety",
+        "event_country_code": "AU",
+        "latitude": -33.87,
+        "longitude": 151.21,
+        "location_expectation": "located",
+        "importance": 3
+      },
       "cluster_id": "cluster-sydney-stabbing",
-      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Low-importance local crime; must not be inflated."}
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "Low-importance local crime; must not be inflated."
+      }
     },
     {
       "id": "dev-019",
@@ -251,9 +449,20 @@
       "publisher_domain": "globalnews.example",
       "published_at": "2026-11-23T07:00:00Z",
       "url": "https://example.invalid/dev-019",
-      "expected": {"category": "economic_financial", "event_country_code": null, "latitude": null, "longitude": null, "location_expectation": "unresolved", "importance": 2},
+      "expected": {
+        "category": "economic_financial",
+        "event_country_code": null,
+        "latitude": null,
+        "longitude": null,
+        "location_expectation": "unresolved",
+        "importance": 2
+      },
       "cluster_id": "cluster-markets-steady",
-      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "No event location in the text; system must leave geography unresolved. Low importance routine market copy."}
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "No event location in the text; system must leave geography unresolved. Low importance routine market copy."
+      }
     },
     {
       "id": "dev-020",
@@ -264,9 +473,20 @@
       "publisher_domain": "examplewire.example",
       "published_at": "2026-11-20T14:15:00Z",
       "url": "https://example.invalid/dev-020",
-      "expected": {"category": "protest_unrest", "event_country_code": "KE", "latitude": -1.29, "longitude": 36.82, "location_expectation": "located", "importance": 5},
+      "expected": {
+        "category": "protest_unrest",
+        "event_country_code": "KE",
+        "latitude": -1.29,
+        "longitude": 36.82,
+        "location_expectation": "located",
+        "importance": 5
+      },
       "cluster_id": "cluster-nairobi-protests",
-      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Same city as dev-008 floods but a different event and category; must not be merged."}
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "Same city as dev-008 floods but a different event and category; must not be merged."
+      }
     },
     {
       "id": "dev-021",
@@ -277,9 +497,20 @@
       "publisher_domain": "globalnews.example",
       "published_at": "2026-11-22T10:00:00Z",
       "url": "https://example.invalid/dev-021",
-      "expected": {"category": "cyber_technology", "event_country_code": null, "latitude": null, "longitude": null, "location_expectation": "unresolved", "importance": 3},
+      "expected": {
+        "category": "cyber_technology",
+        "event_country_code": null,
+        "latitude": null,
+        "longitude": null,
+        "location_expectation": "unresolved",
+        "importance": 3
+      },
       "cluster_id": "cluster-satellite-launch",
-      "review": {"status": "unreviewed", "reviewed_by": null, "notes": "Science story; taxonomy has no science category, technology_development is the closest fit. Deliberately left unreviewed to exercise review-status reporting."}
+      "review": {
+        "status": "unreviewed",
+        "reviewed_by": null,
+        "notes": "Science story; taxonomy has no science category, technology_development is the closest fit. Deliberately left unreviewed to exercise review-status reporting."
+      }
     },
     {
       "id": "dev-022",
@@ -290,9 +521,20 @@
       "publisher_domain": "examplewire.example",
       "published_at": "2026-11-23T09:00:00Z",
       "url": "https://example.invalid/dev-022",
-      "expected": {"category": "protest_unrest", "event_country_code": null, "latitude": null, "longitude": null, "location_expectation": "unresolved", "importance": 2},
+      "expected": {
+        "category": "protest_unrest",
+        "event_country_code": null,
+        "latitude": null,
+        "longitude": null,
+        "location_expectation": "unresolved",
+        "importance": 2
+      },
       "cluster_id": "cluster-unrest-rumour",
-      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Unverified rumour with no named place; low importance, unresolved geography, confidence should stay low."}
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "Unverified rumour with no named place; low importance, unresolved geography, confidence should stay low."
+      }
     },
     {
       "id": "dev-023",
@@ -303,9 +545,20 @@
       "publisher_domain": "globalnews.example",
       "published_at": "2026-11-21T20:00:00Z",
       "url": "https://example.invalid/dev-023",
-      "expected": {"category": "natural_disaster", "event_country_code": "FJ", "latitude": -17.71, "longitude": 178.07, "location_expectation": "located", "importance": 8},
+      "expected": {
+        "category": "natural_disaster",
+        "event_country_code": "FJ",
+        "latitude": -17.71,
+        "longitude": 178.07,
+        "location_expectation": "located",
+        "importance": 8
+      },
       "cluster_id": "cluster-fiji-cyclone",
-      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Multi-country disaster; primary landfall country (Fiji) is the expected event country."}
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "Multi-country disaster; primary landfall country (Fiji) is the expected event country."
+      }
     },
     {
       "id": "dev-024",
@@ -316,25 +569,592 @@
       "publisher_domain": "regionalpost.example",
       "published_at": "2026-11-22T06:00:00Z",
       "url": "https://example.invalid/dev-024",
-      "expected": {"category": "other", "event_country_code": "NZ", "latitude": -41.29, "longitude": 174.78, "location_expectation": "located", "importance": 1},
+      "expected": {
+        "category": "other",
+        "event_country_code": "NZ",
+        "latitude": -41.29,
+        "longitude": 174.78,
+        "location_expectation": "located",
+        "importance": 1
+      },
       "cluster_id": "cluster-wellington-bakery",
-      "review": {"status": "reviewed", "reviewed_by": "dataset-author", "notes": "Minimal-importance local business item; calibration anchor at the bottom of the scale. Category 'other': a two-shop bakery opening fits none of economic_financial's subcategories (policy/market/trade/crisis). Geography failure (Wellington unresolved by the gazetteer) is genuine signal."}
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "Minimal-importance local business item; calibration anchor at the bottom of the scale. Category 'other': a two-shop bakery opening fits none of economic_financial's subcategories (policy/market/trade/crisis). Geography failure (Wellington unresolved by the gazetteer) is genuine signal."
+      }
+    },
+    {
+      "id": "dev-025",
+      "difficulty": "medium",
+      "tags": [
+        "syndication",
+        "same-event"
+      ],
+      "title": "River Sutlej bursts its banks and floods villages across Punjab, Pakistan",
+      "description": "The Sutlej river breached its embankment overnight, flooding dozens of villages across Punjab province in Pakistan. Rescue boats evacuated families as water entered homes and farmland.",
+      "publisher": "National Wire",
+      "publisher_domain": "nationalwire.example",
+      "published_at": "2026-11-24T04:10:00Z",
+      "url": "https://example.invalid/dev-025",
+      "expected": {
+        "category": "natural_disaster",
+        "event_country_code": "PK",
+        "latitude": 30.9,
+        "longitude": 73.2,
+        "location_expectation": "located",
+        "importance": 7
+      },
+      "cluster_id": "cluster-sutlej-flood",
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "Phase 1 difficult-case expansion (master plan 4.1); label from text alone."
+      },
+      "duplicate_group": "dup-sutlej"
+    },
+    {
+      "id": "dev-026",
+      "difficulty": "medium",
+      "tags": [
+        "syndication",
+        "same-event"
+      ],
+      "title": "Floodwaters inundate Punjab villages after Sutlej embankment breach",
+      "description": "Dozens of villages in Pakistan's Punjab province were inundated after the Sutlej river breached an embankment, officials said, with rescue boats evacuating stranded families.",
+      "publisher": "Herald News Service",
+      "publisher_domain": "heraldnews.example",
+      "published_at": "2026-11-24T06:45:00Z",
+      "url": "https://example.invalid/dev-026",
+      "expected": {
+        "category": "natural_disaster",
+        "event_country_code": "PK",
+        "latitude": 30.9,
+        "longitude": 73.2,
+        "location_expectation": "located",
+        "importance": 7
+      },
+      "cluster_id": "cluster-sutlej-flood",
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "Phase 1 difficult-case expansion (master plan 4.1); label from text alone."
+      },
+      "duplicate_group": "dup-sutlej"
+    },
+    {
+      "id": "dev-027",
+      "difficulty": "medium",
+      "tags": [
+        "similar-but-distinct"
+      ],
+      "title": "Magnitude 6.4 earthquake hits Mindanao in the southern Philippines",
+      "description": "A magnitude 6.4 earthquake struck near Mindanao in the southern Philippines on Tuesday, damaging buildings and sending residents into the streets. No tsunami warning was issued.",
+      "publisher": "Global News Service",
+      "publisher_domain": "globalnews.example",
+      "published_at": "2026-11-24T02:20:00Z",
+      "url": "https://example.invalid/dev-027",
+      "expected": {
+        "category": "natural_disaster",
+        "event_country_code": "PH",
+        "latitude": 7.0,
+        "longitude": 125.6,
+        "location_expectation": "located",
+        "importance": 7
+      },
+      "cluster_id": "cluster-mindanao-quake",
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "Phase 1 difficult-case expansion (master plan 4.1); label from text alone."
+      }
+    },
+    {
+      "id": "dev-028",
+      "difficulty": "medium",
+      "tags": [
+        "similar-but-distinct"
+      ],
+      "title": "Magnitude 6.1 earthquake strikes Sulawesi, Indonesia",
+      "description": "A magnitude 6.1 earthquake struck Sulawesi in Indonesia early on Wednesday, shaking homes and briefly cutting power. Local disaster officials reported minor damage.",
+      "publisher": "Regional Post",
+      "publisher_domain": "regionalpost.example",
+      "published_at": "2026-11-25T01:05:00Z",
+      "url": "https://example.invalid/dev-028",
+      "expected": {
+        "category": "natural_disaster",
+        "event_country_code": "ID",
+        "latitude": -0.9,
+        "longitude": 119.9,
+        "location_expectation": "located",
+        "importance": 7
+      },
+      "cluster_id": "cluster-sulawesi-quake",
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "Phase 1 difficult-case expansion (master plan 4.1); label from text alone."
+      }
+    },
+    {
+      "id": "dev-029",
+      "difficulty": "hard",
+      "tags": [
+        "cross-border"
+      ],
+      "title": "Wildfire crosses from northern Spain into southern France as evacuations expand",
+      "description": "A wildfire that began in northern Spain crossed the border into southern France overnight, forcing evacuations on both sides as firefighters from both countries battled the flames.",
+      "publisher": "Continental Press",
+      "publisher_domain": "continentalpress.example",
+      "published_at": "2026-11-24T18:30:00Z",
+      "url": "https://example.invalid/dev-029",
+      "expected": {
+        "category": "natural_disaster",
+        "event_country_code": "ES",
+        "latitude": 42.4,
+        "longitude": 3.0,
+        "location_expectation": "located",
+        "importance": 6
+      },
+      "cluster_id": "cluster-iberia-wildfire",
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "Phase 1 difficult-case expansion (master plan 4.1); label from text alone."
+      }
+    },
+    {
+      "id": "dev-030",
+      "difficulty": "hard",
+      "tags": [
+        "multilingual"
+      ],
+      "title": "Terremoto de magnitud 6.8 sacude la costa de Valparaíso, Chile",
+      "description": "Un terremoto de magnitud 6.8 sacudió la costa de Valparaíso, Chile, la noche del martes. Las autoridades informaron daños en edificios y cortes de energía en varias comunas costeras.",
+      "publisher": "Prensa Andina",
+      "publisher_domain": "prensaandina.example",
+      "published_at": "2026-11-24T23:15:00Z",
+      "url": "https://example.invalid/dev-030",
+      "expected": {
+        "category": "natural_disaster",
+        "event_country_code": "CL",
+        "latitude": -32.9,
+        "longitude": -71.5,
+        "location_expectation": "located",
+        "importance": 8
+      },
+      "cluster_id": "cluster-valparaiso-quake",
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "Phase 1 difficult-case expansion (master plan 4.1); label from text alone."
+      }
+    },
+    {
+      "id": "dev-031",
+      "difficulty": "hard",
+      "tags": [
+        "multilingual"
+      ],
+      "title": "Manifestations massives à Paris contre la réforme des retraites",
+      "description": "Des centaines de milliers de personnes ont manifesté à Paris contre la réforme des retraites, avec des affrontements signalés près de la gare de Lyon. Les syndicats promettent de nouvelles journées de grève.",
+      "publisher": "Journal de Paris",
+      "publisher_domain": "journaldeparis.example",
+      "published_at": "2026-11-25T15:40:00Z",
+      "url": "https://example.invalid/dev-031",
+      "expected": {
+        "category": "protest_unrest",
+        "event_country_code": "FR",
+        "latitude": 48.85,
+        "longitude": 2.35,
+        "location_expectation": "located",
+        "importance": 6
+      },
+      "cluster_id": "cluster-paris-pension-protests",
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "Phase 1 difficult-case expansion (master plan 4.1); label from text alone."
+      }
+    },
+    {
+      "id": "dev-032",
+      "difficulty": "medium",
+      "tags": [
+        "maritime",
+        "ambiguous-location"
+      ],
+      "title": "Pirates board cargo vessel in the Gulf of Guinea and take crew hostage",
+      "description": "Armed pirates boarded a cargo vessel in international waters in the Gulf of Guinea overnight and took several crew members hostage, maritime security agencies reported.",
+      "publisher": "Global News Service",
+      "publisher_domain": "globalnews.example",
+      "published_at": "2026-11-24T08:50:00Z",
+      "url": "https://example.invalid/dev-032",
+      "expected": {
+        "category": "crime_public_safety",
+        "event_country_code": null,
+        "latitude": null,
+        "longitude": null,
+        "location_expectation": "unresolved",
+        "importance": 6
+      },
+      "cluster_id": "cluster-gulf-guinea-piracy",
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "Phase 1 difficult-case expansion (master plan 4.1); label from text alone."
+      }
+    },
+    {
+      "id": "dev-033",
+      "difficulty": "hard",
+      "tags": [
+        "ambiguous-location"
+      ],
+      "title": "Flash flooding swamps Springfield after overnight storms, dozens rescued",
+      "description": "Flash flooding swamped neighbourhoods in Springfield after overnight storms dumped record rainfall. Fire crews rescued dozens of residents from stranded vehicles and flooded homes.",
+      "publisher": "Example Wire",
+      "publisher_domain": "examplewire.example",
+      "published_at": "2026-11-25T05:25:00Z",
+      "url": "https://example.invalid/dev-033",
+      "expected": {
+        "category": "natural_disaster",
+        "event_country_code": null,
+        "latitude": null,
+        "longitude": null,
+        "location_expectation": "unresolved",
+        "importance": 5
+      },
+      "cluster_id": "cluster-springfield-flood",
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "Phase 1 difficult-case expansion (master plan 4.1); label from text alone."
+      }
+    },
+    {
+      "id": "dev-034",
+      "difficulty": "medium",
+      "tags": [
+        "structured-observation",
+        "same-event"
+      ],
+      "title": "M 6.3 - 42km SSW of Kandrian, Papua New Guinea",
+      "description": "A magnitude 6.3 earthquake occurred 42 kilometres south-southwest of Kandrian, Papua New Guinea, at a depth of 35 kilometres. No tsunami threat was issued.",
+      "publisher": "Geoscience Monitor",
+      "publisher_domain": "geomonitor.example",
+      "published_at": "2026-11-24T11:02:00Z",
+      "url": "https://example.invalid/dev-034",
+      "expected": {
+        "category": "natural_disaster",
+        "event_country_code": "PG",
+        "latitude": -5.9,
+        "longitude": 149.5,
+        "location_expectation": "located",
+        "importance": 7
+      },
+      "cluster_id": "cluster-kandrian-quake",
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "Phase 1 difficult-case expansion (master plan 4.1); label from text alone."
+      },
+      "duplicate_group": "dup-kandrian"
+    },
+    {
+      "id": "dev-035",
+      "difficulty": "medium",
+      "tags": [
+        "same-event"
+      ],
+      "title": "Strong earthquake strikes off the Papua New Guinea coast, no tsunami threat",
+      "description": "A strong earthquake struck near Kandrian off the Papua New Guinea coast on Tuesday. Seismologists said the magnitude 6.3 tremor posed no tsunami threat to coastal communities.",
+      "publisher": "Pacific Daily",
+      "publisher_domain": "pacificdaily.example",
+      "published_at": "2026-11-24T12:20:00Z",
+      "url": "https://example.invalid/dev-035",
+      "expected": {
+        "category": "natural_disaster",
+        "event_country_code": "PG",
+        "latitude": -5.9,
+        "longitude": 149.5,
+        "location_expectation": "located",
+        "importance": 7
+      },
+      "cluster_id": "cluster-kandrian-quake",
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "Phase 1 difficult-case expansion (master plan 4.1); label from text alone."
+      },
+      "duplicate_group": "dup-kandrian"
+    },
+    {
+      "id": "dev-036",
+      "difficulty": "hard",
+      "tags": [
+        "conflicting-claims"
+      ],
+      "title": "Bridge collapse in Genoa kills at least 12, officials say",
+      "description": "At least 12 people were killed when a section of a motorway bridge collapsed in Genoa, Italy, during a storm, local officials said. Rescue teams searched the rubble for survivors.",
+      "publisher": "Continental Press",
+      "publisher_domain": "continentalpress.example",
+      "published_at": "2026-11-25T09:10:00Z",
+      "url": "https://example.invalid/dev-036",
+      "expected": {
+        "category": "transportation",
+        "event_country_code": "IT",
+        "latitude": 44.4,
+        "longitude": 8.9,
+        "location_expectation": "located",
+        "importance": 8
+      },
+      "cluster_id": "cluster-genoa-bridge",
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "Phase 1 difficult-case expansion (master plan 4.1); label from text alone."
+      }
+    },
+    {
+      "id": "dev-037",
+      "difficulty": "hard",
+      "tags": [
+        "conflicting-claims"
+      ],
+      "title": "No deaths confirmed in Genoa bridge collapse, transport minister says",
+      "description": "Italy's transport minister said no deaths had been confirmed after a motorway bridge section collapsed in Genoa, contradicting earlier local reports as rescue work continued.",
+      "publisher": "National Wire",
+      "publisher_domain": "nationalwire.example",
+      "published_at": "2026-11-25T10:05:00Z",
+      "url": "https://example.invalid/dev-037",
+      "expected": {
+        "category": "transportation",
+        "event_country_code": "IT",
+        "latitude": 44.4,
+        "longitude": 8.9,
+        "location_expectation": "located",
+        "importance": 8
+      },
+      "cluster_id": "cluster-genoa-bridge",
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "Phase 1 difficult-case expansion (master plan 4.1); label from text alone."
+      }
+    },
+    {
+      "id": "dev-038",
+      "difficulty": "hard",
+      "tags": [
+        "historical-reference"
+      ],
+      "title": "Five years after the flood, Passau marks anniversary and unveils new flood defences",
+      "description": "Residents of Passau, Germany, marked five years since the flood that inundated the old town, unveiling new flood defences and a memorial to the volunteers who sandbagged the riverbanks.",
+      "publisher": "Regional Post",
+      "publisher_domain": "regionalpost.example",
+      "published_at": "2026-11-26T10:00:00Z",
+      "url": "https://example.invalid/dev-038",
+      "expected": {
+        "category": "other",
+        "event_country_code": "DE",
+        "latitude": 48.57,
+        "longitude": 13.45,
+        "location_expectation": "located",
+        "importance": 3
+      },
+      "cluster_id": "cluster-passau-anniversary",
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "Phase 1 difficult-case expansion (master plan 4.1); label from text alone."
+      }
+    },
+    {
+      "id": "dev-039",
+      "difficulty": "medium",
+      "tags": [],
+      "title": "Ransomware attack forces Berlin hospital to divert emergency patients",
+      "description": "A ransomware attack on a major Berlin hospital forced it to divert emergency patients to other facilities across Germany while IT teams isolated affected systems.",
+      "publisher": "Continental Press",
+      "publisher_domain": "continentalpress.example",
+      "published_at": "2026-11-25T13:30:00Z",
+      "url": "https://example.invalid/dev-039",
+      "expected": {
+        "category": "cyber_technology",
+        "event_country_code": "DE",
+        "latitude": 52.52,
+        "longitude": 13.4,
+        "location_expectation": "located",
+        "importance": 7
+      },
+      "cluster_id": "cluster-berlin-hospital-ransomware",
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "Phase 1 difficult-case expansion (master plan 4.1); label from text alone."
+      }
+    },
+    {
+      "id": "dev-040",
+      "difficulty": "medium",
+      "tags": [],
+      "title": "Cholera outbreak spreads in eastern Sudan as aid groups warn of shortages",
+      "description": "A cholera outbreak is spreading in eastern Sudan, health workers said, as aid groups warned of shortages of clean water and medical supplies in crowded displacement camps.",
+      "publisher": "Relief Monitor",
+      "publisher_domain": "reliefmonitor.example",
+      "published_at": "2026-11-26T07:45:00Z",
+      "url": "https://example.invalid/dev-040",
+      "expected": {
+        "category": "public_health",
+        "event_country_code": "SD",
+        "latitude": 15.5,
+        "longitude": 32.5,
+        "location_expectation": "located",
+        "importance": 7
+      },
+      "cluster_id": "cluster-sudan-cholera",
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "Phase 1 difficult-case expansion (master plan 4.1); label from text alone."
+      }
+    },
+    {
+      "id": "dev-041",
+      "difficulty": "medium",
+      "tags": [],
+      "title": "Central banks signal coordinated interest-rate cuts as global growth slows",
+      "description": "Major central banks signalled coordinated interest-rate cuts as global growth slowed, unsettling currency markets and lifting government bond prices.",
+      "publisher": "Global News Service",
+      "publisher_domain": "globalnews.example",
+      "published_at": "2026-11-26T08:15:00Z",
+      "url": "https://example.invalid/dev-041",
+      "expected": {
+        "category": "economic_financial",
+        "event_country_code": null,
+        "latitude": null,
+        "longitude": null,
+        "location_expectation": "unresolved",
+        "importance": 5
+      },
+      "cluster_id": "cluster-central-bank-cuts",
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "Phase 1 difficult-case expansion (master plan 4.1); label from text alone."
+      }
+    },
+    {
+      "id": "dev-042",
+      "difficulty": "medium",
+      "tags": [],
+      "title": "Thousands march in Nairobi demanding action on the cost of living",
+      "description": "Thousands of demonstrators marched through Nairobi, Kenya, demanding government action on the rising cost of living. Police said the protest remained largely peaceful.",
+      "publisher": "Regional Post",
+      "publisher_domain": "regionalpost.example",
+      "published_at": "2026-11-26T12:35:00Z",
+      "url": "https://example.invalid/dev-042",
+      "expected": {
+        "category": "protest_unrest",
+        "event_country_code": "KE",
+        "latitude": -1.29,
+        "longitude": 36.82,
+        "location_expectation": "located",
+        "importance": 6
+      },
+      "cluster_id": "cluster-nairobi-cost-of-living",
+      "review": {
+        "status": "reviewed",
+        "reviewed_by": "dataset-author",
+        "notes": "Phase 1 difficult-case expansion (master plan 4.1); label from text alone."
+      }
     }
   ],
   "duplicate_pairs": [
-    {"id": "pair-001", "a_id": "dev-001", "b_id": "dev-002", "expected_duplicate": true, "note": "Same Sendai earthquake, rewritten headline, different publisher."},
-    {"id": "pair-002", "a_id": "dev-005", "b_id": "dev-006", "expected_duplicate": true, "note": "Same Kharkiv strike, different publisher and wording."},
-    {"id": "pair-003", "a_id": "dev-001", "b_id": "dev-004", "expected_duplicate": false, "note": "Similar earthquake headlines, different events in different countries. Must not merge."},
-    {"id": "pair-004", "a_id": "dev-008", "b_id": "dev-009", "expected_duplicate": false, "note": "Two distinct flood incidents in the same country. Must not merge."},
-    {"id": "pair-005", "a_id": "dev-008", "b_id": "dev-020", "expected_duplicate": false, "note": "Same city, different category and event. Must not merge."},
-    {"id": "pair-006", "a_id": "dev-002", "b_id": "dev-003", "expected_duplicate": true, "note": "Update report on the same Sendai event later the same day."}
+    {
+      "id": "pair-001",
+      "a_id": "dev-001",
+      "b_id": "dev-002",
+      "expected_duplicate": true,
+      "note": "Same Sendai earthquake, rewritten headline, different publisher."
+    },
+    {
+      "id": "pair-002",
+      "a_id": "dev-005",
+      "b_id": "dev-006",
+      "expected_duplicate": true,
+      "note": "Same Kharkiv strike, different publisher and wording."
+    },
+    {
+      "id": "pair-003",
+      "a_id": "dev-001",
+      "b_id": "dev-004",
+      "expected_duplicate": false,
+      "note": "Similar earthquake headlines, different events in different countries. Must not merge."
+    },
+    {
+      "id": "pair-004",
+      "a_id": "dev-008",
+      "b_id": "dev-009",
+      "expected_duplicate": false,
+      "note": "Two distinct flood incidents in the same country. Must not merge."
+    },
+    {
+      "id": "pair-005",
+      "a_id": "dev-008",
+      "b_id": "dev-020",
+      "expected_duplicate": false,
+      "note": "Same city, different category and event. Must not merge."
+    },
+    {
+      "id": "pair-006",
+      "a_id": "dev-002",
+      "b_id": "dev-003",
+      "expected_duplicate": true,
+      "note": "Update report on the same Sendai event later the same day."
+    },
+    {
+      "id": "pair-007",
+      "a_id": "dev-025",
+      "b_id": "dev-026",
+      "expected_duplicate": true,
+      "note": "Syndicated Sutlej flood report, rewritten headline, different publisher."
+    },
+    {
+      "id": "pair-008",
+      "a_id": "dev-027",
+      "b_id": "dev-028",
+      "expected_duplicate": false,
+      "note": "Similar earthquakes in different countries within a day: related type, distinct incidents."
+    },
+    {
+      "id": "pair-009",
+      "a_id": "dev-034",
+      "b_id": "dev-035",
+      "expected_duplicate": true,
+      "note": "Structured observatory bulletin and news report describing the same Kandrian earthquake."
+    },
+    {
+      "id": "pair-010",
+      "a_id": "dev-036",
+      "b_id": "dev-037",
+      "expected_duplicate": false,
+      "note": "Conflicting casualty claims about the same Genoa collapse: same event, but dedup pairs judge textual duplication; claims differ materially."
+    }
   ],
   "source_scenarios": [
     {
       "id": "src-single",
       "note": "One publisher reporting alone.",
       "articles": [
-        {"title": "Magnitude 7.2 earthquake strikes off the coast of Sendai, Japan", "publisher": "Example Wire", "publisher_domain": "examplewire.example", "url": "https://examplewire.example/a1", "published_at": "2026-11-20T06:12:00Z"}
+        {
+          "title": "Magnitude 7.2 earthquake strikes off the coast of Sendai, Japan",
+          "publisher": "Example Wire",
+          "publisher_domain": "examplewire.example",
+          "url": "https://examplewire.example/a1",
+          "published_at": "2026-11-20T06:12:00Z"
+        }
       ],
       "expected_independent_publishers": 1,
       "expected_syndicated_publishers": 0
@@ -343,9 +1163,27 @@
       "id": "src-independent",
       "note": "Three publishers independently reporting the same event.",
       "articles": [
-        {"title": "Magnitude 7.2 earthquake strikes off the coast of Sendai, Japan", "publisher": "Example Wire", "publisher_domain": "examplewire.example", "url": "https://examplewire.example/a1", "published_at": "2026-11-20T06:12:00Z"},
-        {"title": "Strong quake hits northern Japan; tsunami advisory issued", "publisher": "Global News Service", "publisher_domain": "globalnews.example", "url": "https://globalnews.example/b2", "published_at": "2026-11-20T06:40:00Z"},
-        {"title": "Japan quake: residents return home as tsunami advisory lifted", "publisher": "Regional Post", "publisher_domain": "regionalpost.example", "url": "https://regionalpost.example/c3", "published_at": "2026-11-20T11:05:00Z"}
+        {
+          "title": "Magnitude 7.2 earthquake strikes off the coast of Sendai, Japan",
+          "publisher": "Example Wire",
+          "publisher_domain": "examplewire.example",
+          "url": "https://examplewire.example/a1",
+          "published_at": "2026-11-20T06:12:00Z"
+        },
+        {
+          "title": "Strong quake hits northern Japan; tsunami advisory issued",
+          "publisher": "Global News Service",
+          "publisher_domain": "globalnews.example",
+          "url": "https://globalnews.example/b2",
+          "published_at": "2026-11-20T06:40:00Z"
+        },
+        {
+          "title": "Japan quake: residents return home as tsunami advisory lifted",
+          "publisher": "Regional Post",
+          "publisher_domain": "regionalpost.example",
+          "url": "https://regionalpost.example/c3",
+          "published_at": "2026-11-20T11:05:00Z"
+        }
       ],
       "expected_independent_publishers": 3,
       "expected_syndicated_publishers": 0
@@ -354,9 +1192,27 @@
       "id": "src-aggregated",
       "note": "One wire report surfaced through aggregators must count once, not three times. Per the platform's documented semantics (deduplication.assess_independence), aggregator pages are excluded entirely: they add neither independent nor syndicated counts.",
       "articles": [
-        {"title": "Magnitude 7.2 earthquake strikes off the coast of Sendai, Japan", "publisher": "Example Wire", "publisher_domain": "examplewire.example", "url": "https://examplewire.example/a1", "published_at": "2026-11-20T06:12:00Z"},
-        {"title": "Magnitude 7.2 earthquake strikes off the coast of Sendai, Japan", "publisher": "Google News", "publisher_domain": "news.google.com", "url": "https://news.google.com/rss/articles/x1", "published_at": "2026-11-20T06:20:00Z"},
-        {"title": "Magnitude 7.2 earthquake strikes off the coast of Sendai, Japan", "publisher": "Yahoo News", "publisher_domain": "yahoo.com", "url": "https://yahoo.com/news/x2", "published_at": "2026-11-20T06:25:00Z"}
+        {
+          "title": "Magnitude 7.2 earthquake strikes off the coast of Sendai, Japan",
+          "publisher": "Example Wire",
+          "publisher_domain": "examplewire.example",
+          "url": "https://examplewire.example/a1",
+          "published_at": "2026-11-20T06:12:00Z"
+        },
+        {
+          "title": "Magnitude 7.2 earthquake strikes off the coast of Sendai, Japan",
+          "publisher": "Google News",
+          "publisher_domain": "news.google.com",
+          "url": "https://news.google.com/rss/articles/x1",
+          "published_at": "2026-11-20T06:20:00Z"
+        },
+        {
+          "title": "Magnitude 7.2 earthquake strikes off the coast of Sendai, Japan",
+          "publisher": "Yahoo News",
+          "publisher_domain": "yahoo.com",
+          "url": "https://yahoo.com/news/x2",
+          "published_at": "2026-11-20T06:25:00Z"
+        }
       ],
       "expected_independent_publishers": 1,
       "expected_syndicated_publishers": 0
@@ -365,8 +1221,20 @@
       "id": "src-republished",
       "note": "A non-aggregator publisher republishing near-identical wire text counts as syndicated, not independent.",
       "articles": [
-        {"title": "Magnitude 7.2 earthquake strikes off the coast of Sendai, Japan", "publisher": "Example Wire", "publisher_domain": "examplewire.example", "url": "https://examplewire.example/a1", "published_at": "2026-11-20T06:12:00Z"},
-        {"title": "Magnitude 7.2 earthquake strikes off the coast of Sendai, Japan", "publisher": "Regional Post", "publisher_domain": "regionalpost.example", "url": "https://regionalpost.example/r9", "published_at": "2026-11-20T06:30:00Z"}
+        {
+          "title": "Magnitude 7.2 earthquake strikes off the coast of Sendai, Japan",
+          "publisher": "Example Wire",
+          "publisher_domain": "examplewire.example",
+          "url": "https://examplewire.example/a1",
+          "published_at": "2026-11-20T06:12:00Z"
+        },
+        {
+          "title": "Magnitude 7.2 earthquake strikes off the coast of Sendai, Japan",
+          "publisher": "Regional Post",
+          "publisher_domain": "regionalpost.example",
+          "url": "https://regionalpost.example/r9",
+          "published_at": "2026-11-20T06:30:00Z"
+        }
       ],
       "expected_independent_publishers": 1,
       "expected_syndicated_publishers": 1
@@ -375,8 +1243,20 @@
       "id": "src-same-publisher",
       "note": "Multiple articles from one publisher are not independent corroboration.",
       "articles": [
-        {"title": "Floods displace thousands in Nairobi", "publisher": "Example Wire", "publisher_domain": "examplewire.example", "url": "https://examplewire.example/f1", "published_at": "2026-11-19T09:00:00Z"},
-        {"title": "Nairobi floods: rescue teams evacuate low-lying neighbourhoods", "publisher": "Example Wire", "publisher_domain": "examplewire.example", "url": "https://examplewire.example/f2", "published_at": "2026-11-19T10:30:00Z"}
+        {
+          "title": "Floods displace thousands in Nairobi",
+          "publisher": "Example Wire",
+          "publisher_domain": "examplewire.example",
+          "url": "https://examplewire.example/f1",
+          "published_at": "2026-11-19T09:00:00Z"
+        },
+        {
+          "title": "Nairobi floods: rescue teams evacuate low-lying neighbourhoods",
+          "publisher": "Example Wire",
+          "publisher_domain": "examplewire.example",
+          "url": "https://examplewire.example/f2",
+          "published_at": "2026-11-19T10:30:00Z"
+        }
       ],
       "expected_independent_publishers": 1,
       "expected_syndicated_publishers": 0
