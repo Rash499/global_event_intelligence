@@ -88,7 +88,7 @@ def test_dev_dataset_evaluation_is_complete_and_deterministic():
     first = run_evaluation(dataset)
     second = run_evaluation(dataset)
 
-    assert first["counts"]["total"] == len(dataset["cases"]) == 24
+    assert first["counts"]["total"] == len(dataset["cases"]) == 42
     assert first["counts"]["errors"] == 0
     # Failed cases are recorded, never silently discarded.
     assert first["counts"]["failed"] == len(first["failures"]) > 0
@@ -127,6 +127,47 @@ def test_engine_never_receives_expected_labels():
     [result] = record["case_results"]
     assert result["predicted"]["category"] == "natural_disaster"
     assert result["status"] == "failed"  # honest failure against the absurd label
+
+
+def test_evaluation_reports_per_tag_outcomes():
+    """Difficult-case tags (Phase 1) must surface in metrics.by_tag:
+    one passing + one failing case under a tag gives pass_rate 0.5,
+    untagged cases appear nowhere."""
+    base = {
+        "difficulty": "easy", "publisher": "Example Wire",
+        "publisher_domain": "examplewire.example",
+        "published_at": "2026-11-20T06:12:00Z",
+        "url": "https://example.invalid/x",
+        "cluster_id": "x", "review": {"status": "reviewed"},
+    }
+    dataset = {
+        "dataset": "synthetic", "version": "0", "split": "development",
+        "cases": [
+            {**base, "id": "t-1", "tags": ["multilingual"],
+             "title": "Magnitude 7.2 earthquake strikes off the coast of Sendai, Japan",
+             "description": "A strong earthquake struck northern Japan.",
+             "expected": {"category": "natural_disaster", "event_country_code": "JP",
+                          "location_expectation": "located", "importance": 9}},
+            {**base, "id": "t-2", "tags": ["multilingual"],
+             "title": "Magnitude 7.2 earthquake strikes off the coast of Sendai, Japan",
+             "description": "A strong earthquake struck northern Japan.",
+             "expected": {"category": "economic_financial", "event_country_code": "BR",
+                          "location_expectation": "located", "importance": 1}},
+            {**base, "id": "t-3",
+             "title": "Local bakery wins regional bread award",
+             "description": "A bakery won an award.",
+             "expected": {"category": "other", "event_country_code": None,
+                          "location_expectation": "unresolved", "importance": 1}},
+        ],
+        "duplicate_pairs": [], "source_scenarios": [],
+    }
+    record = run_evaluation(dataset)
+    assert record["metrics"]["by_tag"] == {
+        "multilingual": {"cases": 2, "passed": 1, "pass_rate": 0.5}
+    }
+    assert [r["tags"] for r in record["case_results"]] == [
+        ["multilingual"], ["multilingual"], [],
+    ]
 
 
 def test_holdout_dataset_loads_and_runs():
@@ -221,7 +262,7 @@ def test_evaluation_api_run_persist_compare_export(client, conn):
     )
     assert created_response.status_code == 201
     created = created_response.json()
-    assert created["counts"]["total"] == 24
+    assert created["counts"]["total"] == 42
     assert created["held_out_warning"] is None
     run_id = created["run_id"]
 
@@ -231,7 +272,7 @@ def test_evaluation_api_run_persist_compare_export(client, conn):
 
     detail = client.get(f"/api/evaluation/runs/{run_id}")
     assert detail.status_code == 200
-    assert detail.json()["counts"]["total"] == 24
+    assert detail.json()["counts"]["total"] == 42
 
     failures = client.get(f"/api/evaluation/runs/{run_id}/failures")
     assert failures.status_code == 200
