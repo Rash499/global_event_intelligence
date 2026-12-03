@@ -34,7 +34,7 @@ export const COLOUR_STYLES = [
   ["Text/Inverse", T.colour.textInverse, "Text on a filled accent button"],
   ["Accent/Default", T.colour.accent, "Interactive chrome ONLY — never data"],
   ["Accent/Dim", T.colour.accentDim, "Pressed accent, accent on dark"],
-  ["Severity/Critical", T.colour.sevCritical, "Severity ≥ 8.5 — the data scale"],
+  ["Severity/Critical", T.colour.sevCritical, "Severity 8.5 and above — the data scale"],
   ["Severity/High", T.colour.sevHigh, "Severity 6.5–8.4"],
   ["Severity/Moderate", T.colour.sevModerate, "Severity 4.5–6.4"],
   ["Severity/Low", T.colour.sevLow, "Severity 2.5–4.4"],
@@ -311,4 +311,74 @@ export function designSystemPage() {
     textStyles: TEXT_STYLES,
     components: COMPONENTS,
   };
+}
+
+
+/* ------------------------------------------------------------------ */
+/* SVG projection                                                      */
+/*                                                                     */
+/* The board is authored in a compact spec (`type`, `w`, `size`) that  */
+/* the Figma importer reads directly. This converts it to the same     */
+/* svgkit node tree the other screens use, so the preview PNG and the  */
+/* Figma import are provably the same artwork.                         */
+/* ------------------------------------------------------------------ */
+
+export function designSystemScreen() {
+  const payload = designSystemPage();
+  const nodes = [];
+
+  const walk = (n) => {
+    if (!n || typeof n !== "object") return null;
+    if (n.type === "rect") {
+      const out = {
+        tag: n.rx ? "rect" : "rect",
+        x: n.x,
+        y: n.y,
+        width: n.w,
+        height: n.h,
+        fill: n.fill || "none",
+      };
+      if (n.rx) out.rx = n.rx;
+      if (n.stroke) {
+        out.stroke = n.stroke;
+        out["stroke-width"] = n.strokeWidth || 1;
+      }
+      if (n.opacity !== undefined) out.opacity = n.opacity;
+      return out;
+    }
+    if (n.type === "text") {
+      return {
+        tag: "text",
+        x: n.x,
+        y: n.y + (n.size || 12) * 0.8,
+        text: n.text,
+        "font-family": n.family || "Inter",
+        "font-size": n.size || 12,
+        "font-weight": n.weight || 400,
+        fill: n.fill || "#E9F3FC",
+        "letter-spacing": n.ls || undefined,
+        "text-anchor": n.anchor || undefined,
+      };
+    }
+    if (n.type === "circle") {
+      return { tag: "circle", cx: n.cx, cy: n.cy, r: n.r, fill: n.fill || "none", stroke: n.stroke, "stroke-width": n.strokeWidth };
+    }
+    if (n.type === "line") {
+      return { tag: "line", x1: n.x1, y1: n.y1, x2: n.x2, y2: n.y2, stroke: n.stroke, "stroke-width": n.strokeWidth || 1 };
+    }
+    if (n.type === "path") {
+      return { tag: "path", d: n.d, fill: n.fill || "none", stroke: n.stroke, "stroke-width": n.strokeWidth };
+    }
+    if (n.children) {
+      return { tag: "g", children: n.children.map(walk).filter(Boolean) };
+    }
+    return null;
+  };
+
+  for (const n of payload.nodes) {
+    const converted = walk(n);
+    if (converted) nodes.push(converted);
+  }
+
+  return { children: nodes, ...payload };
 }

@@ -52,8 +52,8 @@ export function overviewScreen() {
   const statsRow1 = [
     { label: "Active events", value: "2,418", hint: "not resolved or archived" },
     { label: "Events last 24h", value: "612", hint: "by occurrence time" },
-    { label: "Critical severity", value: "34", hint: "severity ≥ 8.5", tone: T.colour.sevCritical },
-    { label: "High confidence", value: "807", hint: "evidence score ≥ 0.75", tone: T.colour.stateOk },
+    { label: "Critical severity", value: "34", hint: "severity 8.5", tone: T.colour.sevCritical },
+    { label: "High confidence", value: "807", hint: "evidence score 0.75", tone: T.colour.stateOk },
   ];
   const statsRow2 = [
     { label: "Developing / escalating", value: "126", hint: "state changed in 48h", tone: T.colour.stateWarn },

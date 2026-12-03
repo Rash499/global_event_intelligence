@@ -10,13 +10,26 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { render } from "./src/svgkit.js";
+import { renderSvg } from "./src/svgkit.js";
 import { FONT_FILES } from "./src/theme.js";
 import { mapScreen, MAP_W, MAP_H } from "./src/screens/map.js";
 import { overviewScreen } from "./src/screens/overview.js";
 import { investigationScreen } from "./src/screens/investigation.js";
 import { loginScreenModern } from "./src/screens/login.js";
-import { designSystemPage } from "./src/designSystemPage.js";
+import { designSystemScreen } from "./src/designSystemPage.js";
+import { geointStatesPage, geointStatesBounds } from "./src/screens/geointStates.js";
+import { responsivePage, RESPONSIVE_BOUNDS } from "./src/screens/responsive.js";
+import { prototypesPage, PROTOTYPES_BOUNDS } from "./src/screens/prototypes.js";
+import { situationsScreen, casesScreen, assistantScreen, proposalsPage } from "./src/screens/proposals.js";
+import { foundationsPage, FOUNDATIONS_BOUNDS } from "./src/screens/foundations.js";
+import { specsPage, SPECS_BOUNDS } from "./src/screens/specs.js";
+import {
+  componentsPage, futurePlaceholderPage,
+} from "./src/screens/components.js";
+import {
+  projectOverviewPage, OVERVIEW_BOUNDS, statesPage,
+  desktopPage, responsivePage as appResponsivePage, prototypesPage as appPrototypesPage,
+} from "./src/screens/appPages.js";
 
 const ROOT = import.meta.dirname;
 const SVG_DIR = path.join(ROOT, "svg");
@@ -24,12 +37,31 @@ const PNG_DIR = path.join(ROOT, "preview");
 const JSON_DIR = path.join(ROOT, "json");
 const FONT_DIR = process.env.GEI_FONT_DIR || path.join(ROOT, ".fonts");
 
+const GEOINT = geointStatesBounds();
+
+/**
+ * Page order matches the brief's page list. Each entry becomes one Figma page.
+ */
 const SCREENS = [
-  { id: "00-design-system", name: "Design System", w: 1512, h: 2400, build: designSystemPage },
-  { id: "01-map", name: "GEOINT Workspace", w: MAP_W, h: MAP_H, build: mapScreen },
-  { id: "02-overview", name: "Operations Overview", w: MAP_W, h: MAP_H, build: overviewScreen },
-  { id: "03-investigation", name: "Event Investigation", w: MAP_W, h: MAP_H, build: investigationScreen },
-  { id: "04-login", name: "Login Modern", w: 1280, h: 860, build: loginScreenModern },
+  { id: "00-project-overview", name: "Project Overview", w: OVERVIEW_BOUNDS.w, h: OVERVIEW_BOUNDS.h, build: projectOverviewPage },
+  { id: "01-design-system", name: "Design System", w: 1512, h: 2400, build: designSystemScreen },
+  { id: "01b-foundations", name: "Foundations — Variables, Spacing, Themes", w: FOUNDATIONS_BOUNDS.w, h: FOUNDATIONS_BOUNDS.h, build: foundationsPage },
+  { id: "02-current-desktop", name: "Current Application Desktop", w: 4808, h: 5964, build: () => desktopPage().node },
+  { id: "02-states", name: "Current Application States", w: 3216, h: 1724, build: () => statesPage().node },
+  { id: "02-geoint-states", name: "Current Application — GEOINT States", w: GEOINT.w, h: GEOINT.h, build: geointStatesPage },
+  { id: "03-current-responsive", name: "Current Application Responsive", w: 2130, h: 2080, build: () => appResponsivePage().node },
+  { id: "04-current-components", name: "Current Application Components", w: 1496, h: 2180, build: () => componentsPage().node },
+  { id: "05-future-modules", name: "Future Design — Proposed Modules", w: 1640, h: 3496, build: proposalsPage },
+  { id: "05-future-desktop", name: "Future Design Desktop", w: 1520, h: 640, build: () => futurePlaceholderPage({ id: "05", title: "Future Design: Desktop" }).node },
+  { id: "06-future-responsive", name: "Future Design Responsive", w: 1520, h: 640, build: () => futurePlaceholderPage({ id: "06", title: "Future Design: Responsive" }).node },
+  { id: "07-future-components", name: "Future Design Components", w: 1520, h: 640, build: () => futurePlaceholderPage({ id: "07", title: "Future Design: Components" }).node },
+  { id: "07-responsive", name: "Responsive Designs", w: RESPONSIVE_BOUNDS.w, h: RESPONSIVE_BOUNDS.h, build: responsivePage },
+  { id: "08-prototypes", name: "Interactive Prototypes", w: PROTOTYPES_BOUNDS.w, h: PROTOTYPES_BOUNDS.h, build: prototypesPage },
+  { id: "09-specs", name: "Implementation Specs", w: SPECS_BOUNDS.w, h: SPECS_BOUNDS.h, build: specsPage },
+  { id: "09-archive-map", name: "Archive Workspace Reference", w: MAP_W, h: MAP_H, build: mapScreen },
+  { id: "09-archive-overview", name: "Archive Operations Overview", w: MAP_W, h: MAP_H, build: overviewScreen },
+  { id: "09-archive-investigation", name: "Archive Event Investigation", w: MAP_W, h: MAP_H, build: investigationScreen },
+  { id: "09-archive-login", name: "Archive Login", w: 1280, h: 860, build: loginScreenModern },
 ];
 
 const FALLBACK_FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
@@ -57,6 +89,8 @@ function fontFiles() {
   return files;
 }
 
+export { SCREENS };
+
 export function buildTree(screen) {
   const tree = screen.build();
   const doc = {
@@ -67,7 +101,7 @@ export function buildTree(screen) {
     viewBox: `0 0 ${screen.w} ${screen.h}`,
     children: tree.raw !== undefined ? [{ raw: tree.raw }] : tree.children,
   };
-  return `<?xml version="1.0" encoding="UTF-8"?>\n${render(doc)}\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n${renderSvg(doc)}\n`;
 }
 
 async function main() {
@@ -108,7 +142,7 @@ async function main() {
       viewBox: `0 0 ${screen.w} ${screen.h}`,
       children: nodes,
     };
-    const svg = `<?xml version="1.0" encoding="UTF-8"?>\n${render(doc)}\n`;
+    const svg = `<?xml version="1.0" encoding="UTF-8"?>\n${renderSvg(doc)}\n`;
 
     const base = `${screen.id}-${screen.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
     const svgPath = path.join(SVG_DIR, `${base}.svg`);

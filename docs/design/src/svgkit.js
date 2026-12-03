@@ -23,16 +23,77 @@ function attrs(map, skip = []) {
 }
 
 /** Serialise a node tree. */
+let sectionSeq = 0;
+export const sectionDefs = [];
+
+/** Wrap rendered markup so section clip paths are emitted in <defs>. */
+export function renderDocument(children) {
+  sectionSeq = 0;
+  sectionDefs.length = 0;
+  const body = render(children);
+  const defs = sectionDefs.join("");
+  return defs ? `<defs>${defs}</defs>${body}` : body;
+}
+
+/**
+ * Render a full SVG document. Sections emit clip paths, so the <defs> block
+ * has to sit inside the <svg> element — rendering the body first and wrapping
+ * afterwards is the only order that works.
+ */
+export function renderSvg(node) {
+  sectionSeq = 0;
+  sectionDefs.length = 0;
+  const body = render(node.children);
+  const { children, ...rest } = node;
+  const a = attrs(rest);
+  return `<svg ${a}>${sectionDefs.join("") ? `<defs>${sectionDefs.join("")}</defs>` : ""}${body}</svg>`;
+}
+
 export function render(node) {
   if (node === null || node === undefined || node === false) return "";
   if (Array.isArray(node)) return node.map(render).join("");
   if (node.raw !== undefined) return node.raw;
+  // Hotspots are prototype-only: they carry no visual weight.
+  if (node.tag === "hotspot") return "";
+  if (node.tag === "section") {
+    // Children carry SECTION-LOCAL coordinates; the group supplies the origin.
+    // The clip matches Figma's clipsContent so nothing bleeds into a neighbour.
+    const id = `sc${(sectionSeq += 1)}`;
+    const t = `translate(${node.x} ${node.y})`;
+    const cw = Number(node.width);
+    const ch = Number(node.height);
+    const canClip = node.clip !== false && Number.isFinite(cw) && Number.isFinite(ch) && cw > 0 && ch > 0;
+    let attr = "";
+    if (canClip) {
+      sectionDefs.push(`<clipPath id="${id}"><rect x="0" y="0" width="${cw}" height="${ch}"/></clipPath>`);
+      attr = ` clip-path="url(#${id})"`;
+    }
+    return `<g data-section="${esc(node.name)}" transform="${t}"${attr}>${render(node.children)}</g>`;
+  }
   const { tag, children, text, ...rest } = node;
   const inner = text !== undefined ? esc(text) : render(children);
   const a = attrs(rest);
   if (inner === "") return `<${tag} ${a}/>`;
   return `<${tag} ${a}>${inner}</${tag}>`;
 }
+
+/**
+ * Prototype hotspot. Invisible in the SVG render; the Figma importer turns it
+ * into a transparent frame with a real reaction, so the prototype works.
+ *   link  — target frame name ("2.2 Event selected")
+ *   to    — target page name, so cross-page flows work too
+ */
+export const hotspot = (name, x, y, w, h, link, to = null, extras = {}) => ({
+  tag: "hotspot",
+  name,
+  x,
+  y,
+  width: w,
+  height: h,
+  link,
+  to,
+  ...extras,
+});
 
 export const svg = (attrs, children) => ({ tag: "svg", ...attrs, children });
 
@@ -48,6 +109,23 @@ export const rect = (x, y, width, height, extras = {}) => ({
 });
 
 export const path = (d, extras = {}) => ({ tag: "path", d, ...extras });
+
+/**
+ * Named container. In SVG it is a transparent <g>; in the Figma importer it
+ * becomes a real nested FRAME with a name, so the design file stays
+ * navigable instead of collapsing into one flat layer list.
+ */
+export const section = (name, x, y, w, h, children, extras = {}) => ({
+  tag: "section",
+  name,
+  x,
+  y,
+  width: w,
+  height: h,
+  clip: true,
+  ...extras,
+  children,
+});
 
 export const circle = (cx, cy, r, extras = {}) => ({ tag: "circle", cx, cy, r, ...extras });
 
