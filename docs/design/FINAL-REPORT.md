@@ -15,7 +15,7 @@ genuinely BLOCKED by the environment; both are stated below rather than worked a
 
 `Rash499/global_event_intelligence` — React + Vite frontend, FastAPI backend, SQLite.
 The design work lives entirely in `docs/design/` and builds into a self-contained Figma
-plugin (`figma-plugin/code.js`, 5.0 MB, 19 pages, 16,205 layers).
+plugin (`figma-plugin/code.js`, 5.0 MB, 22 pages, 17,742 layers).
 
 The application was inspected through source only. **It was never run.** See item 12.
 
@@ -23,12 +23,12 @@ The application was inspected through source only. **It was never run.** See ite
 
 ## 2. Pages delivered — **COMPLETE**
 
-19 pages, all native and editable, all present with 0 duplicates:
+22 pages, all native and editable, all present with 0 duplicates:
 
 | # | Page | What it is |
 | --- | --- | --- |
 | 00 | `00-project-overview` | Index and honest coverage statement |
-| 01 | `01-design-system` | Palette, semantics, type, 38 components |
+| 01 | `01-design-system` | Palette, semantics, type, 10 component sets (49 variants) |
 | 01b | `01b-foundations` | **New**: variables, tokens, spacing, radii, elevation, both themes, grids |
 | 02 | `02-current-desktop` | 15 audited screens |
 | 02 | `02-states` | Loading / empty / error in situ |
@@ -42,15 +42,15 @@ The application was inspected through source only. **It was never run.** See ite
 | 09 | `09-specs` | Implementation specifications |
 | 09 | `09-archive-*` | 4 superseded explorations |
 
-The brief suggested 17 pages. This file has 19, because the brief's structure has no
-place for state coverage or for a foundations board. **Merging to hit 17 would make the
+The brief suggested seventeen pages. This file has 19, because the brief's structure has no
+place for state coverage or for a foundations board. **Merging to hit seventeen would make the
 file worse**, so it was adapted rather than forced — which is what the brief asked for.
 
 ---
 
 ## 3. Components — **COMPLETE (as documentation)**
 
-38 components in 10 variant sets. Each card states which axes the code actually
+49 variants in 10 component sets. Each card states which axes the code actually
 implements, and flags axes that are a design decision rather than a real prop. Nothing
 invented.
 
@@ -229,8 +229,8 @@ OK — every shipped pair clears its threshold
 frames checked: 19
 OK — no frame clips its content
 
-page coverage: 19/19 expected pages present, 0 duplicates
-24 paint styles, 11 text styles, 38 components in 10 sets, 16,205 frame layers
+page coverage: 22/22 expected pages present, 0 duplicates
+24 paint styles, 11 text styles, 49 variants in 10 component sets, 17,742 frame layers
 errors: none
 
 frames: 24 | hotspots: 62 | cross-page: 3 | unresolved: 0

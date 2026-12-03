@@ -1,4 +1,6 @@
 import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 
 /**
@@ -109,10 +111,15 @@ const FAIL = (msg) => {
  * Expected pages, in order. A page that the plugin fails to create must be a
  * loud failure, not a missing line in a log nobody diffs.
  */
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const STATS_PATH = path.join(HERE, "..", "design-stats.json");
+
 const EXPECTED_PAGES = [
   "00-project-overview Project Overview",
   "01-design-system Design System",
   "01b-foundations Foundations — Variables, Spacing, Themes",
+  "01c-focus-motion Focus & Motion — Accessibility States",
+  "02b-geoint-severity GEOINT Severity System",
   "02-current-desktop Current Application Desktop",
   "03-current-responsive Current Application Responsive",
   "02-states Current Application States",
@@ -126,6 +133,7 @@ const EXPECTED_PAGES = [
   "05-future-desktop Future Design Desktop",
   "06-future-responsive Future Design Responsive",
   "07-future-components Future Design Components",
+  "07b-viewports Viewport Matrix — Eight Sizes",
   "07-responsive Responsive Designs",
   "08-prototypes Interactive Prototypes",
   "09-specs Implementation Specs",
@@ -149,7 +157,9 @@ setTimeout(() => {
   console.log("rect/ellipse layers:", created.shapes);
   console.log("fonts loaded:", [...fontsLoaded].join(", "));
   console.log("paint styles:", created.paintStyles.length, "text styles:", created.textStyles.length);
-  console.log("components:", created.components, "variant sets:", created.variantSets);
+  // `createComponent` fires once per VARIANT, and combineAsVariants groups them.
+  // Printing both, named precisely, so "components" is never read as "sets".
+  console.log("component variants:", created.components, "in sets:", created.variantSets);
   const total = created.frames.reduce((a, f) => a + f.children.length, 0);
   console.log("layers attached to screen frames:", total);
   if (!created.pages.length) FAIL("no pages created");
@@ -167,5 +177,26 @@ setTimeout(() => {
   if (!created.variantSets) FAIL("no component sets");
   if (created.errors.length) FAIL(`${created.errors.length} errors:\n  ${created.errors.slice(0, 8).join("\n  ")}`);
   console.log("errors: none");
+
+  // Emit the authoritative statistics as JSON, so documentation can be checked
+  // against the build instead of being copied by hand. Hand-copied counts are
+  // exactly how 15,077 and 16,205 both ended up in the docs at once.
+  const stats = {
+    generatedAt: new Date().toISOString().slice(0, 10),
+    pages: created.pages.length,
+    pageNames: created.pages.map((p) => p.name),
+    paintStyles: created.paintStyles.length,
+    textStyles: created.textStyles.length,
+    componentVariants: created.components,
+    componentSets: created.variantSets,
+    layers: total,
+    textLayers: created.texts,
+    vectorLayers: created.vectors,
+    shapeLayers: created.shapes,
+  };
+  fs.mkdirSync(path.dirname(STATS_PATH), { recursive: true });
+  fs.writeFileSync(STATS_PATH, `${JSON.stringify(stats, null, 2)}\n`, "utf8");
+  console.log(`stats: ${STATS_PATH}`);
+
   console.log("\nOK");
 }, 1500);

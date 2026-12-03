@@ -14,7 +14,7 @@ creates nodes, so **no agent in this session can put anything into that file.**
 
 I did not write "verified in Figma" anywhere, because it would be false.
 
-What I did instead: audited the code, built 19 pages of native layers,
+What I did instead: audited the code, built 22 pages of native layers,
 built the importer, and proved the importer works by running it headlessly.
 Everything below is either source-verified or simulator-verified, and every
 claim says which.
@@ -73,8 +73,8 @@ app draws it, and flags the divergence rather than silently correcting it.
 | 13 | 09 Implementation Specs | 1 | 295 |
 | 14–17 | 09 Archive | 4 | superseded mockups |
 
-**Totals:** 24 paint styles · 11 text styles · 38 components in 10 variant sets ·
-**15,077 layers** · `code.js` 4.9 MB.
+**Totals:** 24 paint styles · 11 text styles · 49 variants in 10 component sets ·
+**17,742 layers** · `code.js` 5.0 MB.
 
 The 15 desktop frames are the 12 implemented screens plus the two partial ones
 (Overview labelled "orphan", fullscreen map) plus auth. Each carries a caption
@@ -84,7 +84,7 @@ with its source file and audit status.
 
 ## 3. Component library
 
-38 variants across 10 sets, all bound to the design-system styles by name, so
+49 variants across 10 sets, all bound to the design-system styles by name, so
 editing `Severity/Critical` updates every screen.
 
 Button (4) · Badge/Severity (6) · Badge/State (4) · Chip/Filter (3) ·
@@ -138,7 +138,7 @@ so on the frame.
 
 | Gate | Result |
 | --- | --- |
-| `simulate-figma-plugin.mjs` — runs `code.js` against a mock Figma API | **PASS.** 19 pages, **19/19 expected present, 0 duplicates**, 16,205 layers, 24 paint + 11 text styles, 38 components, **0 errors** |
+| `simulate-figma-plugin.mjs` — runs `code.js` against a mock Figma API | **PASS.** 22 pages, **22/22 expected present, 0 duplicates**, 17,742 layers, 24 paint + 11 text styles, 10 component sets (49 variants), **0 errors** |
 | `check-prototype-graph.mjs` | **PASS.** 24 frames, 62 hotspots, 3 cross-page links, **0 unresolved** |
 | `check-layout.mjs` — real font metrics vs clipping frame | **PASS.** **2,185 text nodes, 0 problems** |
 
@@ -202,7 +202,7 @@ branch. Say the word if you want it committed.
 
 ```bash
 cd docs/design
-node build.js        # already built — code.js is 5.0 MB, 19 pages
+node build.js        # already built — code.js is 5.0 MB, 22 pages
 npm test             # optional: all three gates should print OK
 ```
 

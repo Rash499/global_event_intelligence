@@ -1,3 +1,4 @@
+<!-- docs-check: historical — earlier 9-page build. Figures below are that record's, not current. -->
 # GEOINT Workspace — delivery report
 
 Date: 2026-11-30

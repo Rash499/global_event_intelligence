@@ -35,14 +35,24 @@ export const APP = {
   canvasH: 901,
 };
 
-/** The application's own severity palette (format.jsx severityColour). */
+/**
+ * Severity palette used by the recreation screens.
+ *
+ * CORRECTED: this previously mirrored a drifted copy of the palette
+ * (`#ff5d7a`, `#ff9f43`, …) and claimed to be "the application's own severity
+ * palette (format.jsx severityColour)". That was wrong. The running app's
+ * `severityColour()` resolves from the shared PALETTE and matches the tokens
+ * exactly; the drifted values live in MapView.jsx, the weather layer and
+ * country.css. The recreation should show the product as it behaves, not as its
+ * defects look. Now bound to the design-system tokens.
+ */
 export const SEV = {
-  critical: "#ff5d7a",
-  high: "#ff9f43",
-  moderate: "#ffd166",
-  low: "#36b8ff",
-  minimal: "#7d93a8",
-  unassessed: "#4b5f73",
+  critical: C.sevCritical,
+  high: C.sevHigh,
+  moderate: C.sevModerate,
+  low: C.sevLow,
+  minimal: C.sevMinimal,
+  unassessed: C.sevUnassessed,
 };
 
 export const SEV_LABEL = {
