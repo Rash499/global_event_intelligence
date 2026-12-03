@@ -1,3 +1,4 @@
+<!-- docs-check: historical — pre-build audit of the original four mockups. Figures below are that record's, not current. -->
 # Figma file review — findings before any redesign
 
 Date: 2026-11-30

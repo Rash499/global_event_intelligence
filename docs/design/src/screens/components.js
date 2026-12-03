@@ -108,10 +108,10 @@ export function componentsPage() {
   ]));
 
   add({ name: "Meter / Bar list", source: "Meter · Breakdown · barRow", note: "priority is violet, severity uses the severity scale" }, g({}, [
-    barRow(0, 0, 400, { label: "Critical", value: 6, pct: 0.03, colour: "#ff5d7a" }),
-    barRow(0, 24, 400, { label: "High", value: 41, pct: 0.19, colour: "#ff9f43" }),
-    barRow(0, 48, 400, { label: "Moderate", value: 87, pct: 0.40, colour: "#ffd166" }),
-    barRow(0, 72, 400, { label: "Low", value: 62, pct: 0.28, colour: "#36b8ff" }),
+    barRow(0, 0, 400, { label: "Critical", value: 6, pct: 0.03, colour: C.sevCritical }),
+    barRow(0, 24, 400, { label: "High", value: 41, pct: 0.19, colour: C.sevHigh }),
+    barRow(0, 48, 400, { label: "Moderate", value: 87, pct: 0.40, colour: C.sevModerate }),
+    barRow(0, 72, 400, { label: "Low", value: 62, pct: 0.28, colour: C.sevLow }),
     text("Counts are real quantities; the bar is proportional to them, with no smoothing.", 0, 104, { size: 8.5, fill: C.textTertiary }),
   ]));
 
@@ -180,11 +180,11 @@ export function componentsPage() {
   ]));
 
   add({ name: "Event row", source: "EventRow", note: "severity rail + three separate scores" }, g({}, [
-    rect(0, 0, 3, 60, { fill: "#ff5d7a" }),
+    rect(0, 0, 3, 60, { fill: C.sevCritical }),
     text("Border crossing closure at Rafah", 12, 16, { size: 11.5, weight: 500, fill: C.textPrimary }),
     text("conflict · Gaza Strip · 6h ago · 3 independent sources", 12, 32, { size: 9, fill: C.textTertiary }),
     text("SEVERITY", 12, 48, { size: 7, weight: 600, ls: 0.8, fill: C.textTertiary }),
-    text("8.7", 82, 48, { family: MONO, size: 10, weight: 600, fill: "#ff5d7a" }),
+    text("8.7", 82, 48, { family: MONO, size: 10, weight: 600, fill: C.sevCritical }),
     text("CONF", 130, 48, { size: 7, weight: 600, ls: 0.8, fill: C.textTertiary }),
     text("82%", 178, 48, { family: MONO, size: 10, weight: 600, fill: C.stateOk }),
     text("Never merged into one score.", 0, 76, { size: 8.5, fill: C.textTertiary }),
@@ -192,7 +192,7 @@ export function componentsPage() {
 
   add({ name: "Marker / cluster", source: "marker · clusterMarker", note: "colour = severity · size = importance · hollow = single source" }, g({}, [
     ...[["critical", 0], ["high", 60], ["moderate", 120], ["low", 180], ["minimal", 240], ["unassessed", 300]].map(([k, i]) => {
-      const colour = { critical: "#ff5d7a", high: "#ff9f43", moderate: "#ffd166", low: "#36b8ff", minimal: "#7d93a8", unassessed: "#4b5f73" }[k];
+      const colour = { critical: C.sevCritical, high: C.sevHigh, moderate: C.sevModerate, low: C.sevLow, minimal: C.sevMinimal, unassessed: C.sevUnassessed }[k];
       return g({ transform: `translate(${i + 12} 20)` }, [
         circle(0, 0, 9, { fill: colour, opacity: 0.18 }),
         circle(0, 0, 5, { fill: k === "unassessed" ? "none" : colour, stroke: k === "unassessed" ? colour : "none", "stroke-width": 2 }),
@@ -201,13 +201,13 @@ export function componentsPage() {
     text("hollow = one source", 0, 48, { size: 8.5, fill: C.textTertiary }),
     g({ transform: "translate(12 78)" }, [
       circle(0, 0, 13, { fill: "rgba(255,159,67,0.18)" }),
-      circle(0, 0, 10, { fill: "#0a1421", stroke: "#ff9f43", "stroke-width": 2 }),
-      text("7", 0, 3.5, { size: 9, weight: 700, fill: "#ff9f43", anchor: "middle" }),
+      circle(0, 0, 10, { fill: C.panel, stroke: C.sevHigh, "stroke-width": 2 }),
+      text("7", 0, 3.5, { size: 9, weight: 700, fill: C.sevHigh, anchor: "middle" }),
     ]),
     text("cluster with count", 34, 82, { size: 8.5, fill: C.textTertiary }),
     g({ transform: "translate(190 78)" }, [
-      circle(0, 0, 7, { fill: "#ff9f43" }),
-      circle(0, 0, 12, { fill: "none", stroke: "#ff9f43", "stroke-width": 1, opacity: 0.6 }),
+      circle(0, 0, 7, { fill: C.sevHigh }),
+      circle(0, 0, 12, { fill: "none", stroke: C.sevHigh, "stroke-width": 1, opacity: 0.6 }),
     ]),
     text("ring = importance ≥ 7", 210, 82, { size: 8.5, fill: C.textTertiary }),
   ]));

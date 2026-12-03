@@ -2,7 +2,7 @@
 
 Rebuilds the design as **native, editable Figma objects** — not pictures:
 
-- **19 pages**: Project Overview · Design System · Foundations · Current Application
+- **22 pages**: Project Overview · Design System · Foundations · Focus & Motion · Current Application · GEOINT Severity · Viewports
   Desktop (15 frames) · Current Application States · Current Application
   Responsive · Current Application Components · Future Design Desktop /
   Responsive / Components (deliberately empty) · GEOINT Workspace (9 legacy
@@ -11,12 +11,12 @@ Rebuilds the design as **native, editable Figma objects** — not pictures:
 - **24 paint styles** (`Surface/*`, `Line/*`, `Text/*`, `Accent/*`,
   `Severity/*`, `State/*`)
 - **11 text styles** (`Display/*`, `Heading/*`, `Body/*`, `Metric/*`)
-- **10 component sets / 38 variants** (Button, Badge, Chip, Field, Tab, Nav,
+- **10 component sets / 49 variants** (Button, Badge, Chip, Field, Tab, Nav,
   Stat, State) — real `COMPONENT_SET`s you can instance and switch variants on
 - **62 prototype hotspots** with real `ON_CLICK → NAVIGATE` reactions,
   including cross-page links into Event Investigation. Ten of them sit on the
   faithful recreation, so the flows target the recreated screens.
-- **15,077 layers** — all editable, no raster
+- **17,742 layers** — all editable, no raster
 
 `code.js` is **self-contained**: the generated screen data is compiled into it,
 so there is nothing to paste and no build step before importing.
@@ -49,8 +49,8 @@ node scripts/simulate-figma-plugin.mjs
 3. **page coverage** — asserts all 19 expected pages exist and that no two
    pages share a title (a duplicate title makes one page unreachable).
 
-Last run: 19 pages, 24 paint styles, 11 text styles, 38 components in 10 sets,
-15,077 layers, 62 hotspots, 0 unresolved links, 2,185 text nodes checked,
+Last run: 22 pages, 24 paint styles, 11 text styles, 49 variants in 10 component sets,
+17,742 layers, 62 hotspots, 0 unresolved links, 2,185 text nodes checked,
 0 layout problems, 0 errors.
 
 ## Setup — once, about one minute
@@ -75,7 +75,7 @@ You get:
 | `02-overview Operations Overview` | 1512 × 982 | 373 |
 | `03-investigation Event Investigation` | 1512 × 982 | 369 |
 
-Total 1,133 editable layers — 474 text nodes, 81 vectors, the rest rectangles
+The first build (superseded, kept for history) produced 1,133 editable layers — 474 text nodes, 81 vectors, the rest rectangles
 and ellipses.
 
 ## Editing the design

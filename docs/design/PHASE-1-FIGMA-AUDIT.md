@@ -29,7 +29,7 @@ as a finding.
 
 ## Dimension 1 — Page structure and organisation
 
-**CONFIRMED.** The Figma project holds **19 pages**, ordered so the numbering reads
+**CONFIRMED.** The Figma project holds **22 pages**, ordered so the numbering reads
 in the order a reviewer opens them. The `00`–`09` prefixes are deliberate: they
 sort the archive below the current-application material rather than above it.
 
@@ -57,7 +57,7 @@ are the earliest work and no longer match the current palette or type scale. Kee
 them is right; leaving them looking like current material is not. They should carry a
 visible "SUPERSEDED" band — see finding **A-06**.
 
-**Page-count reality:** the brief suggests 17 pages. This file has 19, because the
+**Page-count reality:** the brief suggests seventeen pages. This file has 19, because the
 brief's structure has no equivalent for the state-coverage pages that the fidelity
 work actually needed. Merging them would reduce the count and worsen the file.
 
@@ -93,7 +93,7 @@ boundary of a control.
 
 ## Dimension 3 — Component consistency
 
-**CONFIRMED.** 38 components in 10 variant sets, catalogued on `04-current-components`.
+**CONFIRMED.** 49 variants in 10 component sets, catalogued on `04-current-components`.
 Each card states which axes the code actually implements and flags axes that are a
 modelling decision rather than a real prop.
 
@@ -290,7 +290,7 @@ with no smoothing. Correct, and worth keeping.
 
 The product reads as an operations console: near-black canvas, hairline structure,
 severity as the only saturated colour on the map, mono for numbers. That is a real
-point of view and it is applied consistently across 19 pages.
+point of view and it is applied consistently across 22 pages.
 
 What is missing is a statement of it. `00-project-overview` says what the file contains;
 it does not say what the product is *for*. The strongest available line is already in

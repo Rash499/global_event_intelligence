@@ -22,6 +22,9 @@ import { responsivePage, RESPONSIVE_BOUNDS } from "./src/screens/responsive.js";
 import { prototypesPage, PROTOTYPES_BOUNDS } from "./src/screens/prototypes.js";
 import { situationsScreen, casesScreen, assistantScreen, proposalsPage } from "./src/screens/proposals.js";
 import { foundationsPage, FOUNDATIONS_BOUNDS } from "./src/screens/foundations.js";
+import { focusMotionPage } from "./src/screens/focusMotion.js";
+import { viewportsPage } from "./src/screens/viewports.js";
+import { geointSeverityPage } from "./src/screens/geointSeverity.js";
 import { specsPage, SPECS_BOUNDS } from "./src/screens/specs.js";
 import {
   componentsPage, futurePlaceholderPage,
@@ -46,6 +49,8 @@ const SCREENS = [
   { id: "00-project-overview", name: "Project Overview", w: OVERVIEW_BOUNDS.w, h: OVERVIEW_BOUNDS.h, build: projectOverviewPage },
   { id: "01-design-system", name: "Design System", w: 1512, h: 2400, build: designSystemScreen },
   { id: "01b-foundations", name: "Foundations — Variables, Spacing, Themes", w: FOUNDATIONS_BOUNDS.w, h: FOUNDATIONS_BOUNDS.h, build: foundationsPage },
+  { id: "01c-focus-motion", name: "Focus & Motion — Accessibility States", w: 1576, h: 1760, build: focusMotionPage },
+  { id: "02b-geoint-severity", name: "GEOINT Severity System", w: 1584, h: 1990, build: geointSeverityPage },
   { id: "02-current-desktop", name: "Current Application Desktop", w: 4808, h: 5964, build: () => desktopPage().node },
   { id: "02-states", name: "Current Application States", w: 3216, h: 1724, build: () => statesPage().node },
   { id: "02-geoint-states", name: "Current Application — GEOINT States", w: GEOINT.w, h: GEOINT.h, build: geointStatesPage },
@@ -55,6 +60,7 @@ const SCREENS = [
   { id: "05-future-desktop", name: "Future Design Desktop", w: 1520, h: 640, build: () => futurePlaceholderPage({ id: "05", title: "Future Design: Desktop" }).node },
   { id: "06-future-responsive", name: "Future Design Responsive", w: 1520, h: 640, build: () => futurePlaceholderPage({ id: "06", title: "Future Design: Responsive" }).node },
   { id: "07-future-components", name: "Future Design Components", w: 1520, h: 640, build: () => futurePlaceholderPage({ id: "07", title: "Future Design: Components" }).node },
+  { id: "07b-viewports", name: "Viewport Matrix — Eight Sizes", w: 2340, h: 3990, build: viewportsPage },
   { id: "07-responsive", name: "Responsive Designs", w: RESPONSIVE_BOUNDS.w, h: RESPONSIVE_BOUNDS.h, build: responsivePage },
   { id: "08-prototypes", name: "Interactive Prototypes", w: PROTOTYPES_BOUNDS.w, h: PROTOTYPES_BOUNDS.h, build: prototypesPage },
   { id: "09-specs", name: "Implementation Specs", w: SPECS_BOUNDS.w, h: SPECS_BOUNDS.h, build: specsPage },

@@ -78,6 +78,7 @@ export const COMPONENTS = [
     variants: [
       { name: "State=Default", bg: T.colour.accent, label: "Investigate", colour: T.colour.textInverse },
       { name: "State=Hover", bg: "#6FD8FF", label: "Investigate", colour: T.colour.textInverse },
+      { name: "State=Active", bg: T.colour.accentDim, label: "Investigate", colour: T.colour.textInverse },
       { name: "State=Focus", bg: T.colour.accent, label: "Investigate", colour: T.colour.textInverse, focus: true },
       { name: "State=Disabled", bg: T.colour.raised, label: "Investigate", colour: T.colour.textTertiary },
       { name: "State=Loading", bg: T.colour.accentDim, label: "Loading…", colour: T.colour.textPrimary },
@@ -90,6 +91,9 @@ export const COMPONENTS = [
     variants: [
       { name: "State=Default", bg: "transparent", border: T.colour.lineStrong, label: "Add to report", colour: T.colour.textSecondary },
       { name: "State=Hover", bg: T.colour.raised, border: T.colour.lineStrong, label: "Add to report", colour: T.colour.textPrimary },
+      { name: "State=Active", bg: T.colour.overlay, border: T.colour.accent, label: "Add to report", colour: T.colour.textPrimary },
+      { name: "State=Focus", bg: "transparent", border: T.colour.lineStrong, label: "Add to report", colour: T.colour.textPrimary, focus: true },
+      { name: "State=Loading", bg: "transparent", border: T.colour.lineStrong, label: "Adding…", colour: T.colour.textTertiary },
       { name: "State=Disabled", bg: "transparent", border: T.colour.line, label: "Add to report", colour: T.colour.textTertiary },
     ],
   },
@@ -129,6 +133,8 @@ export const COMPONENTS = [
       { name: "State=Default", bg: "transparent", border: T.colour.line, label: "Severity  2.5+", colour: T.colour.textSecondary },
       { name: "State=Active", bg: T.colour.accentSoft, border: T.colour.accent, label: "Severity  2.5+", colour: T.colour.textPrimary },
       { name: "State=Hover", bg: T.colour.raised, border: T.colour.lineStrong, label: "Severity  2.5+", colour: T.colour.textPrimary },
+      { name: "State=Focus", bg: "transparent", border: T.colour.line, label: "Severity  2.5+", colour: T.colour.textPrimary, focus: true },
+      { name: "State=Disabled", bg: "transparent", border: T.colour.line, label: "Severity  2.5+", colour: T.colour.textTertiary },
     ],
   },
   {
@@ -139,6 +145,7 @@ export const COMPONENTS = [
       { name: "State=Default", bg: T.colour.canvas, border: T.colour.line, label: "you@example.com", colour: T.colour.textTertiary },
       { name: "State=Focus", bg: T.colour.canvas, border: T.colour.accent, label: "analyst@gei", colour: T.colour.textPrimary, focus: true },
       { name: "State=Error", bg: T.colour.canvas, border: T.colour.stateDanger, label: "not an address", colour: T.colour.textPrimary },
+      { name: "State=Success", bg: T.colour.canvas, border: T.colour.stateOk, label: "analyst@gei", colour: T.colour.textPrimary },
       { name: "State=Disabled", bg: T.colour.panel, border: T.colour.line, label: "Unavailable", colour: T.colour.textTertiary },
     ],
   },
@@ -148,8 +155,10 @@ export const COMPONENTS = [
     height: 28,
     variants: [
       { name: "State=Default", bg: "transparent", label: "Events", colour: T.colour.textTertiary },
+      { name: "State=Hover", bg: T.colour.raised, label: "Events", colour: T.colour.textSecondary },
       { name: "State=Active", bg: T.colour.accentSoft, label: "Events", colour: T.colour.textPrimary },
       { name: "State=Focus", bg: "transparent", label: "Events", colour: T.colour.textPrimary, focus: true },
+      { name: "State=Disabled", bg: "transparent", label: "Events", colour: T.colour.textTertiary },
     ],
   },
   {
@@ -157,9 +166,11 @@ export const COMPONENTS = [
     width: 200,
     height: 36,
     variants: [
-      { name: "State=Default", bg: "transparent", label: "Countries", colour: "#8296A8" },
+      { name: "State=Default", bg: "transparent", label: "Countries", colour: T.colour.textSecondary },
       { name: "State=Hover", bg: T.colour.raised, label: "Countries", colour: T.colour.textPrimary },
       { name: "State=Active", bg: T.colour.accentSoft, label: "Countries", colour: T.colour.textPrimary, accentIcon: true },
+      { name: "State=Focus", bg: "transparent", label: "Countries", colour: T.colour.textPrimary, focus: true },
+      { name: "State=Disabled", bg: "transparent", label: "Countries", colour: T.colour.textTertiary },
     ],
   },
   {
