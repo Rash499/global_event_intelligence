@@ -1,0 +1,28 @@
+Target: dc11ca43ae71dfcf13aee8d9f291759ec974b9ce
+Database: disposable temporary SQLite files; no production or user data
+
+Migration / integrity / backup / restore probe
+- Latest migration: 17
+- Fresh database migrations applied: 1 through 17
+- First-run pending migrations: 0
+- Second migration run: 0 migrations applied (idempotent)
+- verify_migrations: current=latest=17; up_to_date=true
+- SQLite journal mode: wal
+- Fresh schema PRAGMA foreign_key_check: 0 violations
+- Backup helper: created a backup
+- Restore exercise: backed up a synthetic "backup probe" row, mutated the live row, restored using Python SQLite backup API; recovered title was "backup probe"
+- Restored PRAGMA integrity_check: ok
+- Restored PRAGMA foreign_key_check: 0 violations
+
+Concurrent SQLite smoke
+- One synthetic writer committed 500 event rows in one transaction.
+- Five independent readers each issued 50 count queries (250 total) while the writer ran.
+- Final count: 500; reader queries: 250; writer/reader errors: none; WAL enabled.
+- This is a small local concurrency check, not a multi-process or sustained-load test.
+
+Application lifecycle smoke
+- Two TestClient startup/shutdown cycles against a fresh temporary database.
+- Both cycles: /api/health=200 with status=ok; /api/system/status=200; migrations current=latest=17.
+- Scheduler was disabled in this lifecycle probe. Scheduler child-task draining was exercised by backend regression tests with a blocking synthetic provider.
+
+Not performed: migration upgrade of a copy of a real historical database, destructive migration, production backup retention test, or production recovery/RPO/RTO drill.

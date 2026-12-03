@@ -1,0 +1,125 @@
+........................................................................ [ 56%]
+...............F........................................                 [100%]
+=================================== FAILURES ===================================
+__________ test_manual_and_scheduled_cannot_overlap_either_direction ___________
+
+db_path = PosixPath('/tmp/pytest-of-user/pytest-10/test_manual_and_scheduled_cann0/test-events.db')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f8f2871a890>
+
+    def test_manual_and_scheduled_cannot_overlap_either_direction(db_path, monkeypatch):
+        from app.ingestion import service
+        from app.ingestion.registry import PROVIDERS
+        from app.scheduler import runner
+
+        async def scenario():
+            provider = BlockingProvider(
+                "rss", [_article(QUAKE, "https://x.example/ms-quake")]
+            )
+            provider.entered = asyncio.Event()
+            provider.release = asyncio.Event()
+            monkeypatch.setitem(PROVIDERS, "rss", provider)
+
+            # Manual first, scheduled second.
+            manual = asyncio.create_task(service.ingest(providers=["rss"]))
+            await asyncio.wait_for(provider.entered.wait(), timeout=5)
+            await runner._run_job("rss")
+            assert "rss" not in runner._last_run  # skipped jobs do not claim a run
+            provider.release.set()
+            await manual
+
+            # Scheduled first, manual second.
+            provider.entered = asyncio.Event()
+            provider.release = asyncio.Event()
+            scheduled = asyncio.create_task(runner._run_job("rss"))
+            await asyncio.wait_for(provider.entered.wait(), timeout=5)
+            manual_result = await service.ingest(providers=["rss"])
+            assert manual_result["providers_skipped"] == ["rss"]
+            provider.release.set()
+            await scheduled
+
+>       asyncio.run(scenario())
+
+tests/test_pipeline_phase2.py:175:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+/usr/lib/python3.11/asyncio/runners.py:190: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/lib/python3.11/asyncio/runners.py:118: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/lib/python3.11/asyncio/base_events.py:653: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+    async def scenario():
+        provider = BlockingProvider(
+            "rss", [_article(QUAKE, "https://x.example/ms-quake")]
+        )
+        provider.entered = asyncio.Event()
+        provider.release = asyncio.Event()
+        monkeypatch.setitem(PROVIDERS, "rss", provider)
+
+        # Manual first, scheduled second.
+        manual = asyncio.create_task(service.ingest(providers=["rss"]))
+        await asyncio.wait_for(provider.entered.wait(), timeout=5)
+        await runner._run_job("rss")
+>       assert "rss" not in runner._last_run  # skipped jobs do not claim a run
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: assert 'rss' not in {'rss': '2026-12-03T15:16:22.823800+00:00'}
+E        +  where {'rss': '2026-12-03T15:16:22.823800+00:00'} = <module 'app.scheduler.runner' from '/tmp/gei-qa-master-dc11ca4/backend/app/scheduler/runner.py'>._last_run
+
+tests/test_pipeline_phase2.py:161: AssertionError
+---------------------------- Captured stdout setup -----------------------------
+2026-12-03T15:16:22Z INFO    app.database.migrations: Applying migration 001_bootstrap_schema
+2026-12-03T15:16:22Z INFO    app.database.migrations: Applying migration 002_article_provenance
+2026-12-03T15:16:22Z INFO    app.database.migrations: Applying migration 003_event_intelligence_fields
+2026-12-03T15:16:22Z INFO    app.database.migrations: Applying migration 004_provider_registry
+2026-12-03T15:16:22Z INFO    app.database.migrations: Applying migration 005_intelligence_graph
+2026-12-03T15:16:22Z INFO    app.database.migrations: Applying migration 006_relationship_foreign_keys
+2026-12-03T15:16:22Z INFO    app.database.migrations: Applying migration 007_source_credibility
+2026-12-03T15:16:22Z INFO    app.database.migrations: Applying migration 008_importance_and_alert_preferences
+2026-12-03T15:16:22Z INFO    app.database.migrations: Applying migration 009_region_baselines
+2026-12-03T15:16:22Z INFO    app.database.migrations: Applying migration 010_digest_snapshots
+2026-12-03T15:16:22Z INFO    app.database.migrations: Applying migration 011_anomaly_z_score
+2026-12-03T15:16:22Z INFO    app.database.migrations: Applying migration 012_user_roles
+2026-12-03T15:16:22Z INFO    app.database.migrations: Applying migration 013_evaluation_runs
+2026-12-03T15:16:22Z INFO    app.database.migrations: Applying migration 014_realtime_sequence
+2026-12-03T15:16:22Z INFO    app.database.migrations: Applying migration 015_situations
+2026-12-03T15:16:22Z INFO    app.database.migrations: Applying migration 016_analyst_intelligence
+2026-12-03T15:16:22Z INFO    app.database.migrations: Applying migration 017_alert_watchlists
+------------------------------ Captured log setup ------------------------------
+INFO     app.database.migrations:migrations.py:997 Applying migration 001_bootstrap_schema
+INFO     app.database.migrations:migrations.py:997 Applying migration 002_article_provenance
+INFO     app.database.migrations:migrations.py:997 Applying migration 003_event_intelligence_fields
+INFO     app.database.migrations:migrations.py:997 Applying migration 004_provider_registry
+INFO     app.database.migrations:migrations.py:997 Applying migration 005_intelligence_graph
+INFO     app.database.migrations:migrations.py:997 Applying migration 006_relationship_foreign_keys
+INFO     app.database.migrations:migrations.py:997 Applying migration 007_source_credibility
+INFO     app.database.migrations:migrations.py:997 Applying migration 008_importance_and_alert_preferences
+INFO     app.database.migrations:migrations.py:997 Applying migration 009_region_baselines
+INFO     app.database.migrations:migrations.py:997 Applying migration 010_digest_snapshots
+INFO     app.database.migrations:migrations.py:997 Applying migration 011_anomaly_z_score
+INFO     app.database.migrations:migrations.py:997 Applying migration 012_user_roles
+INFO     app.database.migrations:migrations.py:997 Applying migration 013_evaluation_runs
+INFO     app.database.migrations:migrations.py:997 Applying migration 014_realtime_sequence
+INFO     app.database.migrations:migrations.py:997 Applying migration 015_situations
+INFO     app.database.migrations:migrations.py:997 Applying migration 016_analyst_intelligence
+INFO     app.database.migrations:migrations.py:997 Applying migration 017_alert_watchlists
+----------------------------- Captured stdout call -----------------------------
+2026-12-03T15:16:23Z INFO    app.scheduler.runner: [SCHEDULER] collecting rss
+2026-12-03T15:16:23Z INFO    app.ingestion.coordination: [INGESTION] providers already running, skipped: ['rss']
+2026-12-03T15:16:23Z INFO    app.scheduler.runner: [SCHEDULER] rss already running elsewhere; skipped
+------------------------------ Captured log call -------------------------------
+INFO     app.scheduler.runner:runner.py:111 [SCHEDULER] collecting rss
+INFO     app.ingestion.coordination:coordination.py:72 [INGESTION] providers already running, skipped: ['rss']
+INFO     app.scheduler.runner:runner.py:128 [SCHEDULER] rss already running elsewhere; skipped
+=============================== warnings summary ===============================
+tests/test_api.py::test_events_endpoint_returns_paginated_envelope
+  /tmp/gei-qa-master-dc11ca4/.venv-qa/lib/python3.11/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_pipeline_phase2.py::test_manual_and_scheduled_cannot_overlap_either_direction
+1 failed, 127 passed, 1 warning in 27.06s

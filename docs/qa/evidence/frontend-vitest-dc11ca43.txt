@@ -1,0 +1,122 @@
+
+ RUN  v3.2.7 /tmp/gei-qa-master-dc11ca4/frontend
+      Coverage enabled with v8
+
+ ✓ src/components/workspace/MapView.test.jsx (19 tests) 5112ms
+   ✓ MapView > shows all collected events by default, and shades country-level events  391ms
+   ✓ MapView > falls back to all events when the user picks Major and none exist  596ms
+   ✓ MapView > offers registry layers and sends the selection as a categories filter  496ms
+   ✓ MapView > has no playback timeline under the map, only window presets  437ms
+   ✓ MapView > selecting an event in the list opens its intelligence panel on the map  364ms
+   ✓ MapView > selecting a country in the panel context opens the country state  318ms
+   ✓ MapView Phase 5 real-time behaviour > historical mode queries a stored window and holds live updates  332ms
+ ✓ src/components/workspace/CountriesView.test.jsx (11 tests) 2162ms
+   ✓ CountriesView (PR-3) > shows trend, movement, active signals and the 7-day lane timeline  356ms
+   ✓ CountriesView selection flow (blank-page regression) > clicking a country opens its details instead of blanking the page  301ms
+   ✓ CountriesView selection flow (blank-page regression) > refreshes country intelligence when a live event lands  870ms
+ ✓ src/components/workspace/map/MapIntelPanel.test.jsx (14 tests) 890ms
+   ✓ MapIntelPanel > global state shows metrics from the actual filtered set  353ms
+ ✓ src/components/workspace/EventsView.test.jsx (10 tests) 1362ms
+ ✓ src/components/shell/WorkspaceShell.test.jsx (18 tests) 2547ms
+   ✓ Workspace shell (header + rail) > renders every workspace section once in the rail  444ms
+   ✓ Workspace shell (header + rail) > routes rail sections through onNavigate  304ms
+ ✓ src/components/workspace/workspace.test.jsx (13 tests) 982ms
+   ✓ CommandPalette > searches stored reporting and opens a result  355ms
+ ✓ src/components/workspace/OverviewView.test.jsx (3 tests) 1629ms
+   ✓ OverviewView convergence panel > lists converging countries with group chips and clickable evidence  564ms
+   ✓ OverviewView convergence panel > evidence search returns cited events and abstains honestly  777ms
+ ✓ src/realtime/client.test.js (9 tests) 15ms
+ ✓ src/navigation/workspaceNav.test.js (15 tests) 9ms
+ ✓ src/components/workspace/SituationsView.test.jsx (5 tests) 1493ms
+   ✓ SituationsView > lists situations and opens a detail with timeline, actors and link reasons  394ms
+   ✓ SituationsView > records an analyst note through the API  589ms
+ ✓ src/components/workspace/CasesClaims.test.jsx (6 tests) 1202ms
+   ✓ CasesView > lists cases and opens one with its evidence items  442ms
+   ✓ CasesView > creates a case, then closes, extends, prunes and deletes it  502ms
+ ✓ src/components/workspace/map/MapDock.test.jsx (11 tests) 472ms
+ ✓ src/components/workspace/EntitiesView.test.jsx (4 tests) 852ms
+   ✓ EntitiesView entity selection > shows loading instead of crashing while the clicked entity loads  407ms
+ ✓ src/navigation/workspaceNav.test.jsx (18 tests) 7ms
+ ✓ src/assets.test.jsx (8 tests) 9ms
+ ✓ src/services/format.test.jsx (11 tests) 21ms
+ ✓ src/components/workspace/EvaluationView.test.jsx (4 tests) 491ms
+ ✓ src/components/workspace/ProvidersView.test.jsx (4 tests) 635ms
+   ✓ ProvidersView > opens run history and reports a manual collection result  364ms
+ ✓ src/components/auth/AuthLanding.test.jsx (12 tests) 420ms
+ ✓ src/services/palette.test.jsx (7 tests) 6ms
+ ✓ src/components/workspace/AlertsView.test.jsx (6 tests) 588ms
+ ✓ src/components/workspace/SystemView.test.jsx (3 tests) 208ms
+ ✓ src/components/ui/ui.test.jsx (9 tests) 268ms
+ ✓ src/components/shell/LiveStatus.test.jsx (4 tests) 399ms
+ ✓ src/components/workspace/GraphExplorePanel.test.jsx (3 tests) 358ms
+ ✓ src/components/globe/mapClustering.test.jsx (5 tests) 6ms
+ ✓ src/components/globe/FlatMap.test.jsx (2 tests) 263ms
+ ✓ src/components/globe/mapLayers.test.jsx (4 tests) 7ms
+ ✓ src/services/api.test.jsx (4 tests) 17ms
+ ✓ src/components/shell/LiveEventToasts.test.jsx (3 tests) 222ms
+ ✓ src/hooks/hooks.test.jsx (7 tests) 41ms
+ ✓ src/components/globe/useEventRings.test.jsx (3 tests) 6ms
+ ✓ src/components/workspace/ReportsView.test.jsx (2 tests) 492ms
+   ✓ ReportsView > generates a report and offers server-rendered exports  404ms
+ ✓ src/components/globe/mapPoints.test.jsx (6 tests) 4ms
+ ✓ src/components/globe/flatMapProjection.test.jsx (4 tests) 7ms
+ ✓ src/components/globe/globeColors.test.jsx (5 tests) 6ms
+ ✓ src/components/globe/mapDataPerformance.test.jsx (3 tests) 28ms
+ ✓ src/components/auth/AuthContext.test.jsx (2 tests) 61ms
+ ✓ src/components/globe/globeTexture.test.jsx (3 tests) 6ms
+ ✓ src/components/ui/ViewErrorBoundary.test.jsx (2 tests) 193ms
+ ✓ src/components/AlertToast.test.jsx (5 tests) 248ms
+
+ Test Files  41 passed (41)
+      Tests  287 passed (287)
+   Start at  15:02:31
+   Duration  79.76s (transform 1.44s, setup 5.51s, collect 3.19s, tests 23.75s, environment 31.84s, prepare 3.89s)
+
+ % Coverage report from v8
+-------------------|---------|----------|---------|---------|-------------------
+File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s
+-------------------|---------|----------|---------|---------|-------------------
+All files          |   85.31 |       76 |   71.47 |   85.31 |
+ components        |     100 |      100 |     100 |     100 |
+  AlertToast.jsx   |     100 |      100 |     100 |     100 |
+ components/ui     |     100 |    94.44 |     100 |     100 |
+  ...tedNumber.jsx |     100 |      100 |     100 |     100 |
+  HeroBackdrop.jsx |     100 |      100 |     100 |     100 |
+  ...ransition.jsx |     100 |      100 |     100 |     100 |
+  Skeleton.jsx     |     100 |      100 |     100 |     100 |
+  ...rBoundary.jsx |     100 |     87.5 |     100 |     100 | 35
+ ...ents/workspace |    83.4 |       72 |   66.52 |    83.4 |
+  AlertsView.jsx   |   60.94 |    77.55 |   27.77 |   60.94 | ...49,285,293-319
+  CasesView.jsx    |   97.29 |    73.58 |   91.66 |   97.29 | ...00,125,163,178
+  ClaimsPanel.jsx  |   98.83 |       72 |     100 |   98.83 | 63
+  ...ndPalette.jsx |    91.4 |    86.11 |   84.61 |    91.4 | ...57,184-185,222
+  ...planation.jsx |     100 |    63.63 |     100 |     100 | 13,17,25,38
+  ...triesView.jsx |   98.02 |    69.72 |   85.71 |   98.02 | ...84,234,369,374
+  EntitiesView.jsx |   98.41 |    69.51 |    87.5 |   98.41 | 65,98,183
+  ...ationView.jsx |   84.17 |    66.66 |   55.55 |   84.17 | ...23,255,303-328
+  ...stigation.jsx |   10.52 |      100 |       0 |   10.52 | 50-344
+  EventRow.jsx     |     100 |    80.76 |     100 |     100 | 34,40,69-70
+  EventsView.jsx   |   94.91 |     72.8 |      70 |   94.91 | ...86-187,385-391
+  ...lorePanel.jsx |     100 |    83.33 |     100 |     100 | 31
+  MapView.jsx      |   86.49 |    79.62 |   30.61 |   86.49 | ...1073,1105-1108
+  OverviewView.jsx |   78.27 |    66.66 |   64.28 |   78.27 | ...76-387,397-403
+  PageFrame.jsx    |       0 |      100 |     100 |       0 | 12-19
+  ...idersView.jsx |   94.85 |    57.14 |     100 |   94.85 | ...77,129,133,178
+  ReportsView.jsx  |   79.75 |    54.28 |   63.63 |   79.75 | ...45-151,159,163
+  ...tionsView.jsx |   93.37 |    60.24 |   83.33 |   93.37 | ...31-334,343-346
+  SystemView.jsx   |   89.92 |    60.41 |     100 |   89.92 | 121,149-160
+  primitives.jsx   |   89.24 |    89.55 |   86.66 |   89.24 | 85-102,118
+ .../workspace/map |   88.54 |    84.94 |   77.77 |   88.54 |
+  MapDock.jsx      |   98.27 |    81.57 |     100 |   98.27 | 43,148
+  ...ntelPanel.jsx |   84.49 |    85.64 |    62.5 |   84.49 | ...57,682-690,774
+  MapToolbar.jsx   |     100 |    83.33 |     100 |     100 | 126,138
+ hooks             |   95.07 |    86.27 |     100 |   95.07 |
+  ...piResource.js |     100 |       95 |     100 |     100 | 36
+  useCountUp.js    |   92.68 |    83.33 |     100 |   92.68 | 44-46
+  ...ucedMotion.js |    82.6 |    71.42 |     100 |    82.6 | 6-7,15-16
+  useScrolled.js   |     100 |    83.33 |     100 |     100 | 5
+ navigation        |   99.31 |    90.69 |     100 |   99.31 |
+  workspaceNav.js  |   99.31 |    90.69 |     100 |   99.31 | 107
+ services          |   92.12 |    93.82 |    92.3 |   92.12 |
+  format.jsx       |   92.12 |    93.82 |    92.3 |   92.12 | 134-143
+-------------------|---------|----------|---------|---------|-------------------

@@ -1,0 +1,5 @@
+
+> global-event-intelligence-frontend@0.1.0 types:api
+> node scripts/generate-api-types.mjs
+
+Generated frontend/src/services/generatedApi.ts from 95 OpenAPI paths

@@ -1,0 +1,13 @@
+endpoint,synthetic_scale,median_ms,p95_ms_5_samples_max,decoded_response_bytes
+GET /api/map/events,10000 events,172.57,178.47,1059115
+GET /api/events page,10000 events,18.77,20.43,95832
+GET /api/search,10000 events,8.91,9.38,9644
+GET /api/intelligence/history,10000 events,43.98,45.73,14046
+GET /api/intelligence/countries/history,10000 events,21.81,22.26,714
+GET /api/countries/JP/risk (cold cache),10000 events,40.88,78.38,12682
+GET /api/situations,10000 events + 100 situations,6.79,7.78,22523
+GET /api/alerts,10000 events + 10000 alerts,34.68,34.99,26602
+GET /api/providers,10000 events + 10000 alerts + 100 situations,6.36,6.91,12558
+GET /api/evaluation/datasets,10000 events + 1 evaluation run,3.28,3.63,327
+GET /api/evaluation/runs,10000 events + 1 evaluation run,5.10,5.25,8000
+GET /api/evaluation/runs/{id},10000 events + 1 evaluation run,9.34,9.56,38431

@@ -1,0 +1,133 @@
+........................................................................ [ 17%]
+........................................................................ [ 34%]
+........................................................................ [ 51%]
+........................................................................ [ 69%]
+........................................................................ [ 86%]
+........................................................                 [100%]
+=============================== warnings summary ===============================
+../.venv-qa/lib/python3.11/site-packages/fastapi/testclient.py:1
+  /tmp/gei-qa-master-dc11ca4/.venv-qa/lib/python3.11/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.11.2-final-0 ________________
+
+Name                                    Stmts   Miss  Cover
+-----------------------------------------------------------
+app/__init__.py                             0      0   100%
+app/ai/__init__.py                          0      0   100%
+app/ai/ollama.py                           31     31     0%
+app/ai/prompts.py                           1      1     0%
+app/ai/schemas.py                          15     15     0%
+app/alerts/__init__.py                      0      0   100%
+app/alerts/evaluator.py                   154     31    80%
+app/api/__init__.py                         0      0   100%
+app/api/ai.py                              39      0   100%
+app/api/auth.py                           100     12    88%
+app/api/cases.py                          109     17    84%
+app/api/claims.py                          44      3    93%
+app/api/countries.py                       25     16    36%
+app/api/evaluation.py                      59      4    93%
+app/api/events.py                         234     65    72%
+app/api/health.py                           5      0   100%
+app/api/historical.py                      89     45    49%
+app/api/ingestion.py                       24      3    88%
+app/api/intelligence.py                   640     60    91%
+app/api/interactions.py                   106     82    23%
+app/api/platform.py                        75      8    89%
+app/api/realtime.py                        84     14    83%
+app/api/routes.py                          34      0   100%
+app/api/situations.py                     121     18    85%
+app/api/statistics.py                      38     11    71%
+app/config.py                             237      3    99%
+app/database/__init__.py                    0      0   100%
+app/database/db.py                        100     14    86%
+app/database/migrations.py                193      4    98%
+app/database/queries.py                    25      2    92%
+app/evaluation/__init__.py                  0      0   100%
+app/evaluation/engine.py                  207     19    91%
+app/evaluation/metrics.py                 136      2    99%
+app/evaluation/store.py                    37      0   100%
+app/ingestion/__init__.py                   0      0   100%
+app/ingestion/coordination.py              34      0   100%
+app/ingestion/gdelt.py                     13     13     0%
+app/ingestion/google_news.py               22     22     0%
+app/ingestion/http.py                      16      8    50%
+app/ingestion/normalize.py                146     22    85%
+app/ingestion/providers/__init__.py         0      0   100%
+app/ingestion/providers/base.py           243     19    92%
+app/ingestion/providers/context.py        241     56    77%
+app/ingestion/providers/news.py           215    114    47%
+app/ingestion/providers/structured.py     447    191    57%
+app/ingestion/registry.py                 141      8    94%
+app/ingestion/rss.py                       30     30     0%
+app/ingestion/service.py                  566     61    89%
+app/ingestion/stages.py                    47      1    98%
+app/intelligence/__init__.py                7      0   100%
+app/intelligence/anomaly.py               206     23    89%
+app/intelligence/assessment.py            100     32    68%
+app/intelligence/claims.py                 57      3    95%
+app/intelligence/classification.py        128     15    88%
+app/intelligence/clustering.py            193     18    91%
+app/intelligence/confidence.py             85      3    96%
+app/intelligence/convergence.py            38      1    97%
+app/intelligence/country_risk.py           96      8    92%
+app/intelligence/deduplication.py         158     21    87%
+app/intelligence/digest_cache.py           31      2    94%
+app/intelligence/entities.py               69      7    90%
+app/intelligence/geolocation.py            73      8    89%
+app/intelligence/historical.py            154     48    69%
+app/intelligence/importance.py             71      8    89%
+app/intelligence/insights.py               91     13    86%
+app/intelligence/language.py               20      3    85%
+app/intelligence/normalize_time.py         40     20    50%
+app/intelligence/priority.py               41      4    90%
+app/intelligence/severity.py               59      9    85%
+app/intelligence/situations.py            289     41    86%
+app/intelligence/source_catalog.py         43      1    98%
+app/intelligence/taxonomy.py               19      1    95%
+app/intelligence/urls.py                   87     14    84%
+app/intelligence/verification.py            9      1    89%
+app/logging_config.py                      27      7    74%
+app/main.py                               165     31    81%
+app/processing/__init__.py                  0      0   100%
+app/processing/analyzer.py                 33     33     0%
+app/rag/__init__.py                         0      0   100%
+app/rag/countries.py                        3      0   100%
+app/rag/documents.py                      160     20    88%
+app/rag/embeddings.py                     120     52    57%
+app/rag/indexer.py                        234     78    67%
+app/rag/llm.py                             80     45    44%
+app/rag/models.py                         211      3    99%
+app/rag/prompts.py                        107     39    64%
+app/rag/query.py                          268     55    79%
+app/rag/retriever.py                      227     28    88%
+app/rag/schema.py                           4      0   100%
+app/rag/service.py                        266     65    76%
+app/rag/timestamps.py                      48     12    75%
+app/rag/vector_store.py                   396    166    58%
+app/realtime/__init__.py                    2      0   100%
+app/realtime/hub.py                        56      6    89%
+app/realtime/publisher.py                 100     18    82%
+app/realtime/queries.py                    68      9    87%
+app/reports/__init__.py                     0      0   100%
+app/reports/builder.py                    105     18    83%
+app/reports/export.py                      33      1    97%
+app/scheduler/__init__.py                   0      0   100%
+app/scheduler/runner.py                    92     43    53%
+app/security/__init__.py                    0      0   100%
+app/security/ratelimit.py                  40      1    98%
+app/security/redaction.py                  24      1    96%
+app/security/ssrf.py                      207     50    76%
+app/weather/__init__.py                     0      0   100%
+app/weather/client.py                      18     12    33%
+app/weather/models.py                       8      0   100%
+app/weather/routes.py                      12      3    75%
+app/weather/scoring.py                     67     54    19%
+app/weather/service.py                     50     41    18%
+-----------------------------------------------------------
+TOTAL                                   10518   2220    79%
+Coverage XML written to file coverage.xml
+Required test coverage of 70% reached. Total coverage: 78.89%
+416 passed, 1 warning in 62.32s (0:01:02)
