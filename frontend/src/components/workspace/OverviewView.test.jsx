@@ -113,6 +113,7 @@ vi.mock("../../services/api.jsx", () => ({
 }));
 
 const { default: OverviewView } = await import("./OverviewView.jsx");
+const api = await import("../../services/api.jsx");
 
 describe("OverviewView convergence panel", () => {
   it("lists converging countries with group chips and clickable evidence", async () => {
@@ -164,5 +165,16 @@ describe("OverviewView convergence panel", () => {
     await user.type(screen.getByLabelText("Search stored events"), "volcano Reykjavik");
     await user.click(screen.getByRole("button", { name: "Search evidence" }));
     expect(await screen.findByText(/will not answer from outside its evidence base/)).toBeInTheDocument();
+  });
+
+  it("explains when evidence search is unavailable (signed out or API down)", async () => {
+    const user = userEvent.setup();
+    api.searchEvidence.mockRejectedValueOnce(new Error("401"));
+    render(<OverviewView onSelectEvent={vi.fn()} onNavigate={vi.fn()} />);
+    await user.type(await screen.findByLabelText("Search stored events"), "harbour blockade");
+    await user.click(screen.getByRole("button", { name: "Search evidence" }));
+    expect(
+      await screen.findByText("Evidence search needs a signed-in account and a reachable API."),
+    ).toBeInTheDocument();
   });
 });

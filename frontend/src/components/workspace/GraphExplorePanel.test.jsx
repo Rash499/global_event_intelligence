@@ -21,6 +21,7 @@ vi.mock("../../services/api.jsx", () => ({
 }));
 
 const { default: GraphExplorePanel } = await import("./GraphExplorePanel.jsx");
+const api = await import("../../services/api.jsx");
 
 describe("GraphExplorePanel", () => {
   it("lists connected items by type and opens connected events", async () => {
@@ -34,5 +35,26 @@ describe("GraphExplorePanel", () => {
 
     await user.click(screen.getByRole("button", { name: "Ferry services suspended" }));
     expect(onSelectEvent).toHaveBeenCalledWith({ id: 12 });
+  });
+
+  it("says so when nothing is connected yet", async () => {
+    api.getGraphExplore.mockResolvedValueOnce({
+      center: { type: "event", id: 99, label: "Isolated report" },
+      nodes: [{ type: "event", id: 99, label: "Isolated report" }],
+      edges: [],
+    });
+    render(<GraphExplorePanel itemType="event" itemId={99} onSelectEvent={vi.fn()} />);
+    expect(
+      await screen.findByText("Nothing is connected to this item yet in the stored graph."),
+    ).toBeInTheDocument();
+  });
+
+  it("offers a retry when the graph cannot load", async () => {
+    const user = userEvent.setup();
+    api.getGraphExplore.mockRejectedValueOnce(new Error("network"));
+    render(<GraphExplorePanel itemType="event" itemId={11} onSelectEvent={vi.fn()} />);
+    expect(await screen.findByText("Graph could not be loaded")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Dock Workers Union")).toBeInTheDocument();
   });
 });

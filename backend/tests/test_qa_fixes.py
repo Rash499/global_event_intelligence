@@ -142,6 +142,28 @@ def test_provider_error_persistence_is_redacted(db_path, monkeypatch):
     assert "SYNTHETIC-KEY-123" not in (provider_error or "")
 
 
+def test_synthetic_secret_never_reaches_health_api(client, db_path, monkeypatch):
+    """QA spec marker: the exact synthetic credential must not appear
+    in persisted errors, provider state, or the provider-health API."""
+    from app.config import settings
+    from app.ingestion.providers.base import CollectionResult
+    from app.ingestion.registry import ensure_provider_rows, record_run
+
+    marker = "QA_SYNTHETIC_SECRET_DO_NOT_LEAK_12345"
+    monkeypatch.setattr(settings, "firms_map_key", marker)
+    ensure_provider_rows()
+    record_run(
+        CollectionResult(
+            provider="firms", status="unavailable",
+            errors=[f"HTTP 401 for https://firms.example/api/{marker}/VIIRS ?api_key={marker}"],
+        ).finish("unavailable"),
+        trigger="manual",
+    )
+    response = client.get("/api/providers")
+    assert response.status_code == 200
+    assert marker not in response.text
+
+
 # ----------------------------------------------------------------------
 # H4 — retention floor; H5 — hardening headers
 # ----------------------------------------------------------------------
