@@ -366,6 +366,56 @@ export const getEntity = async (entityId) => {
   return response.data;
 };
 
+// Situation intelligence (Phase 2): distinct events linked into a
+// developing situation — never merged. Mutations require sign-in.
+export const getSituations = async (params = {}) => {
+  const response = await api.get("/situations", { params });
+  return response.data;
+};
+
+export const getSituation = async (situationId) => {
+  const response = await api.get(`/situations/${situationId}`);
+  return response.data;
+};
+
+export const discoverSituations = async (days = 14) => {
+  const response = await api.post("/situations/discover", { days });
+  return response.data;
+};
+
+export const updateSituation = async (situationId, patch) => {
+  const response = await api.patch(`/situations/${situationId}`, patch);
+  return response.data;
+};
+
+export const situationEventAction = async (situationId, eventId, action) => {
+  const response = await api.post(`/situations/${situationId}/events`, {
+    event_id: eventId,
+    action,
+  });
+  return response.data;
+};
+
+export const mergeSituation = async (situationId, sourceId) => {
+  const response = await api.post(`/situations/${situationId}/merge`, {
+    source_id: sourceId,
+  });
+  return response.data;
+};
+
+export const splitSituation = async (situationId, eventIds, title) => {
+  const response = await api.post(`/situations/${situationId}/split`, {
+    event_ids: eventIds,
+    title,
+  });
+  return response.data;
+};
+
+export const addSituationNote = async (situationId, body) => {
+  const response = await api.post(`/situations/${situationId}/notes`, { body });
+  return response.data;
+};
+
 export const getAlerts = async (status) => {
   const response = await api.get("/alerts", { params: status ? { status } : {} });
   return response.data;

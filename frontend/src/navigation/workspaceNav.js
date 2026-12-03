@@ -26,6 +26,7 @@ export const workspaceSections = [
   { id: "overview", label: "Overview", group: "Monitor" },
   { id: "events", label: "Events", group: "Monitor" },
   { id: "alerts", label: "Alerts", group: "Monitor" },
+  { id: "situations", label: "Situations", group: "Investigate" },
   { id: "countries", label: "Countries", group: "Analyse" },
   { id: "entities", label: "Entities", group: "Analyse" },
   { id: "historical", label: "Historical Intelligence", group: "Analyse" },
