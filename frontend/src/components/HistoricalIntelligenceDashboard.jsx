@@ -381,10 +381,10 @@ export default function HistoricalIntelligenceDashboard({ onBack, onOpenEvent })
             </select>
             <button
               type="button"
-              aria-label={`Sort direction: ${direction === "desc" ? "descending" : "ascending"}`}
+              title="Toggle sort direction"
               onClick={() => { setDirection(direction === "desc" ? "asc" : "desc"); setPage(1); }}
             >
-              {direction === "desc" ? "↓ Desc" : "↑ Asc"}
+              {direction === "desc" ? "Descending ↓" : "Ascending ↑"}
             </button>
           </div>
 
