@@ -315,12 +315,14 @@ def _explorer_where(f: dict, exclude: str | None = None):
             " OR e.country LIKE ? ESCAPE '\\' OR e.location_text LIKE ? ESCAPE '\\'"
             " OR EXISTS (SELECT 1 FROM event_articles sx JOIN articles sa"
             "             ON sa.id = sx.article_id"
-            "             WHERE sx.event_id = e.id AND sa.title LIKE ? ESCAPE '\\')"
+            "             WHERE sx.event_id = e.id"
+            "               AND (sa.title LIKE ? ESCAPE '\\'"
+            "                    OR sa.description LIKE ? ESCAPE '\\'))"
             " OR EXISTS (SELECT 1 FROM event_entity_mentions sm JOIN entities se"
             "             ON se.id = sm.entity_id"
             "             WHERE sm.event_id = e.id AND se.name LIKE ? ESCAPE '\\'))"
         )
-        params.extend([pattern] * 6)
+        params.extend([pattern] * 7)
     if exclude != "geo":
         codes = list(f.get("countries") or [])
         for region in f.get("regions") or []:

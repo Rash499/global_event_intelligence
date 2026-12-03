@@ -194,12 +194,25 @@ export default function HistoricalIntelligenceDashboard({ onBack, onOpenEvent })
       setCustomError("Start date cannot be in the future.");
       return;
     }
-    // End date is inclusive: query up to the next midnight (exclusive),
-    // clamped to now so a range never extends into the future.
-    const end = new Date(Math.min(endDay.getTime() + 86400000, now.getTime()));
+    const todayUtcMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+    if (endDay.getTime() > todayUtcMs) {
+      setCustomError("End date cannot be in the future.");
+      return;
+    }
+    // The user's end date is inclusive; the API end stays an exclusive
+    // next-midnight timestamp. `displayEnd` keeps the inclusive date
+    // for display so the scope line never shows the following day.
+    // The selected range is applied exactly as entered — never
+    // silently clamped or modified.
+    const end = new Date(endDay.getTime() + 86400000);
     setCustomError("");
     setPreset("custom");
-    setRange({ start: start.toISOString(), end: end.toISOString(), label: `${dayLabel(start)} – ${dayLabel(endDay)}` });
+    setRange({
+      start: start.toISOString(),
+      end: end.toISOString(),
+      label: `${dayLabel(start)} – ${dayLabel(endDay)}`,
+      displayEnd: `${customEnd}T00:00:00Z`,
+    });
     setPage(1);
   };
 
@@ -511,7 +524,7 @@ export default function HistoricalIntelligenceDashboard({ onBack, onOpenEvent })
 
         <div className="hx-scope-line">
           <span role="status">
-            {range.label} · {dayLabel(range.start)} – {dayLabel(range.end)} (UTC)
+            {range.label} · {dayLabel(range.start)} – {dayLabel(range.displayEnd || range.end)} (UTC)
             {data && <> · {data.total} matching events</>}
           </span>
           {data?.data_quality?.events_without_occurrence_time > 0 && (
