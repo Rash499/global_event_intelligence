@@ -36,7 +36,6 @@ export const workspaceSections = [
   { id: "map", label: "Global Map", group: "Monitor" },
   { id: "events", label: "Events", group: "Monitor" },
   { id: "alerts", label: "Alerts", group: "Monitor" },
-  { id: "situations", label: "Situations", group: "Investigate" },
   { id: "countries", label: "Countries", group: "Analyse" },
   { id: "entities", label: "Entities", group: "Analyse" },
   { id: "historical", label: "Historical Intelligence", group: "Analyse" },
@@ -73,9 +72,13 @@ const cleared = {
 
 const SECTION_PAGES = new Set([
   // `overview` is not a rail section (it is the map dock's Summary tab) but it
-  // is still a renderable page, so it must stay navigable.
+  // is still a renderable page, so it must stay navigable. `situations`
+  // (Phase 2 Situation Intelligence) is likewise routable without a rail
+  // destination — the rail is deliberately capped (see the guard test);
+  // its entry point is the Overview panel.
   ...workspaceSections.map((section) => section.id),
   "overview",
+  "situations",
 ]);
 
 export function navReducer(state, action) {

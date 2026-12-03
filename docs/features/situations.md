@@ -50,7 +50,7 @@ coverage, geographic extent incl. bbox, notes, history) ·
 
 ## Frontend
 
-**Situations** view (Investigate group): discovery, status filter,
+**Situations** view (routable page; entry point is the Overview “Situations” panel — the navigation rail is deliberately capped at 10 destinations / 3 groups on master, so Phase 2 adds no rail item): discovery, status filter,
 timeline, related events with link reasons, related actors, source
 coverage, geographic extent, audited analyst actions and notes.
 Member events open in Event Investigation; "View events on map"

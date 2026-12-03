@@ -208,6 +208,17 @@ export default function OverviewView({ onSelectEvent, onNavigate, refreshMs = 60
         </Panel>
 
         <div className="ws-stack">
+          <Panel
+            title="Situations"
+            eyebrow="DEVELOPING SITUATIONS"
+            actions={<button type="button" className="ws-button" onClick={() => onNavigate?.("situations")}>Open situations</button>}
+          >
+            <p className="ws-muted ws-small">
+              Related events — demonstrations, transport disruption, emergency announcements — grouped into
+              developing situations, linked rather than merged, each with an explainable status.
+            </p>
+          </Panel>
+
           <Panel title="Coverage" eyebrow="HOW COMPLETE IS THIS PICTURE">
             <dl className="ws-facts">
               <div><dt>Events with coordinates</dt><dd>{formatNumber(data?.coverage?.events_with_coordinates)}</dd></div>
