@@ -201,6 +201,9 @@ names from the existing country→continent mapping), `categories`,
 confidence, reporting_volume, recently_updated), `direction`, `page`,
 `page_size`. One shared predicate builder drives items, total,
 statistics, daily trend and facets — synchronization by construction.
+Pagination is `LIMIT ? OFFSET ?` with a separate `COUNT(*)` total and
+a stable `ORDER BY (sort expr, id)` (not keyset/cursor pagination;
+the `/api/events` live queue is the cursor-paginated one).
 Historical filtering uses occurrence time
 (`COALESCE(occurred_at, event_time)`); ingestion time is never a
 fallback, and the response reports `events_without_occurrence_time`.

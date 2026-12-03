@@ -181,3 +181,27 @@ def test_empty_result_is_a_valid_response(client, conn):
     assert body["total"] == 0 and body["items"] == []
     assert body["statistics"]["summary"]["events"] == 0
     assert body["statistics"]["summary"]["average_confidence"] is None
+
+
+def test_search_matches_article_descriptions_without_duplicates(client, conn):
+    event_id = raw_event(conn, "Rail services suspended", "2026-12-01T09:00:00Z",
+                         importance=7)
+    # Two articles whose descriptions both match: the event must still
+    # appear exactly once (EXISTS, not JOIN).
+    for index, url in enumerate(("https://a.example/1", "https://b.example/2")):
+        article = conn.execute(
+            "INSERT INTO articles (title, url, source, published_at, description)"
+            " VALUES (?, ?, 'Wire', '2026-12-01T10:00:00Z', ?)",
+            (f"Update {index}", url, "Crews inspect the submerged rail yard overnight."),
+        )
+        conn.execute("INSERT INTO event_articles (event_id, article_id) VALUES (?, ?)",
+                     (event_id, article.lastrowid))
+
+    body = explore(client, search="submerged rail").json()
+    assert body["total"] == 1
+    assert [item["id"] for item in body["items"]] == [event_id]
+    # Case-insensitive and combined with the other filters.
+    assert explore(client, search="SUBMERGED RAIL", min_importance=5).json()["total"] == 1
+    assert explore(client, search="submerged rail", min_importance=9).json()["total"] == 0
+    assert explore(client, search="submerged rail",
+                   categories="natural_disaster").json()["total"] == 0

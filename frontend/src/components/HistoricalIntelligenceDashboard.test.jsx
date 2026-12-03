@@ -170,3 +170,73 @@ describe("HistoricalIntelligenceDashboard", () => {
     expect(await screen.findByRole("button", { name: "Harbour protest grows" })).toBeInTheDocument();
   });
 });
+
+describe("HistoricalIntelligenceDashboard custom range display and validation", () => {
+  const utcDay = (offsetDays) =>
+    new Date(Date.now() + offsetDays * 86400000).toISOString().slice(0, 10);
+
+  const openCustom = async (user) => {
+    render(<HistoricalIntelligenceDashboard onBack={() => {}} onOpenEvent={() => {}} />);
+    await screen.findByRole("button", { name: "Harbour protest grows" });
+    await user.click(screen.getByRole("button", { name: "Custom" }));
+    return {
+      startInput: screen.getByLabelText("Start date"),
+      endInput: screen.getByLabelText("End date"),
+    };
+  };
+
+  it("displays the selected inclusive end date, not the exclusive API end", async () => {
+    const user = userEvent.setup();
+    const { startInput, endInput } = await openCustom(user);
+    fireEvent.change(startInput, { target: { value: "2026-11-10" } });
+    fireEvent.change(endInput, { target: { value: "2026-11-20" } });
+    await user.click(screen.getByRole("button", { name: "Apply range" }));
+
+    await waitFor(() => expect(lastParams().start).toBe("2026-11-10T00:00:00.000Z"));
+    // API end remains the exclusive next midnight...
+    expect(lastParams().end).toBe("2026-11-21T00:00:00.000Z");
+    // ...but nothing on screen shows the following day.
+    expect(screen.getAllByText(/20 Nov 2026/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/21 Nov 2026/)).not.toBeInTheDocument();
+  });
+
+  it("rejects a future start date without querying", async () => {
+    const user = userEvent.setup();
+    const { startInput, endInput } = await openCustom(user);
+    const calls = api.getHistoricalExplore.mock.calls.length;
+    fireEvent.change(startInput, { target: { value: utcDay(1) } });
+    fireEvent.change(endInput, { target: { value: utcDay(2) } });
+    await user.click(screen.getByRole("button", { name: "Apply range" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Start date cannot be in the future/);
+    expect(api.getHistoricalExplore.mock.calls.length).toBe(calls);
+  });
+
+  it("rejects a future end date without querying or clamping", async () => {
+    const user = userEvent.setup();
+    const { startInput, endInput } = await openCustom(user);
+    const calls = api.getHistoricalExplore.mock.calls.length;
+    fireEvent.change(startInput, { target: { value: utcDay(-2) } });
+    fireEvent.change(endInput, { target: { value: utcDay(1) } });
+    await user.click(screen.getByRole("button", { name: "Apply range" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/End date cannot be in the future/);
+    expect(api.getHistoricalExplore.mock.calls.length).toBe(calls);
+  });
+
+  it("accepts a range ending today and a one-day range as entered", async () => {
+    const user = userEvent.setup();
+    const { startInput, endInput } = await openCustom(user);
+    fireEvent.change(startInput, { target: { value: utcDay(-2) } });
+    fireEvent.change(endInput, { target: { value: utcDay(0) } });
+    await user.click(screen.getByRole("button", { name: "Apply range" }));
+    await waitFor(() =>
+      expect(lastParams().start).toBe(`${utcDay(-2)}T00:00:00.000Z`),
+    );
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    fireEvent.change(startInput, { target: { value: "2026-11-15" } });
+    fireEvent.change(endInput, { target: { value: "2026-11-15" } });
+    await user.click(screen.getByRole("button", { name: "Apply range" }));
+    await waitFor(() => expect(lastParams().start).toBe("2026-11-15T00:00:00.000Z"));
+    expect(lastParams().end).toBe("2026-11-16T00:00:00.000Z");
+  });
+});
