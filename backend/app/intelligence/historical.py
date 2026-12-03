@@ -207,9 +207,17 @@ def ensure_relationships(conn, event_id):
     return relationships[:20]
 
 
+# Canonical event-occurrence expression (Historical Explorer, brief
+# §4.3/§14): occurrence time first, legacy event_time second, and never
+# the ingestion timestamp. Events whose occurrence time is unknown are
+# excluded from historical windows rather than silently re-dated to
+# when the platform happened to collect them.
+OCCURRENCE = "COALESCE(e.occurred_at, e.event_time)"
+
+
 def historical_stats(conn, start, end, country=None, region_codes=None, category=None):
-    conditions = ["julianday(COALESCE(e.event_time, e.created_at)) >= julianday(?)",
-                  "julianday(COALESCE(e.event_time, e.created_at)) < julianday(?)"]
+    conditions = [f"julianday({OCCURRENCE}) >= julianday(?)",
+                  f"julianday({OCCURRENCE}) < julianday(?)"]
     params = [start, end]
     if country:
         conditions.append("e.country_code = ?")
@@ -223,8 +231,9 @@ def historical_stats(conn, start, end, country=None, region_codes=None, category
     where = " AND ".join(conditions)
     summary = conn.execute(
         f"""SELECT COUNT(*) events, COALESCE(SUM(e.article_count),0) articles,
-                   COALESCE(AVG(e.importance),0) average_importance,
-                   COALESCE(AVG(e.confidence),0) average_confidence,
+                   AVG(e.importance) average_importance,
+                   AVG(e.confidence) average_confidence,
+                   COUNT(e.confidence) confidence_scored,
                    COUNT(DISTINCT e.country_code) countries,
                    COUNT(CASE WHEN e.importance >= 8 THEN 1 END) major_events
             FROM events e WHERE {where}""", params).fetchone()
@@ -258,6 +267,207 @@ def _merge_deltas(a, b, key):
     right = {x[key]: x["count"] for x in b}
     return [{"key": k, "before": left.get(k, 0), "after": right.get(k, 0), "change": right.get(k, 0)-left.get(k, 0)}
             for k in sorted(set(left)|set(right), key=lambda x: -(right.get(x, 0)))]
+
+
+# ----------------------------------------------------------------------
+# Historical Event Explorer (brief Phase 1)
+# ----------------------------------------------------------------------
+
+from ..rag.countries import COUNTRY_CONTINENTS
+
+REGION_CODES: dict[str, list[str]] = {}
+for _code, _continent in COUNTRY_CONTINENTS.items():
+    REGION_CODES.setdefault(_continent, []).append(_code)
+REGIONS = sorted(REGION_CODES)
+
+# Whitelisted sort keys — client input never reaches SQL unvalidated.
+EXPLORER_SORTS = {
+    "event_date": OCCURRENCE,
+    "importance": "e.importance",
+    "confidence": "e.confidence",
+    # Reporting volume = stored linked-article count, the same figure
+    # the rest of the platform reports.
+    "reporting_volume": "COALESCE(e.article_count, 0)",
+    "recently_updated": "COALESCE(e.updated_at, e.created_at)",
+}
+
+
+def _like_pattern(term: str) -> str:
+    escaped = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
+
+
+def _explorer_where(f: dict, exclude: str | None = None):
+    """Build the shared WHERE for items, totals, stats, trend, facets.
+
+    Every explorer widget uses these exact predicates so a KPI can never
+    disagree with the result list (brief §9). ``exclude`` drops one
+    filter group so a facet list is not narrowed by its own selection.
+    """
+    conditions = [f"julianday({OCCURRENCE}) >= julianday(?)",
+                  f"julianday({OCCURRENCE}) < julianday(?)"]
+    params: list = [f["start"], f["end"]]
+
+    if f.get("search"):
+        pattern = _like_pattern(f["search"])
+        conditions.append(
+            "(e.title LIKE ? ESCAPE '\\' OR e.summary LIKE ? ESCAPE '\\'"
+            " OR e.country LIKE ? ESCAPE '\\' OR e.location_text LIKE ? ESCAPE '\\'"
+            " OR EXISTS (SELECT 1 FROM event_articles sx JOIN articles sa"
+            "             ON sa.id = sx.article_id"
+            "             WHERE sx.event_id = e.id AND sa.title LIKE ? ESCAPE '\\')"
+            " OR EXISTS (SELECT 1 FROM event_entity_mentions sm JOIN entities se"
+            "             ON se.id = sm.entity_id"
+            "             WHERE sm.event_id = e.id AND se.name LIKE ? ESCAPE '\\'))"
+        )
+        params.extend([pattern] * 6)
+    if exclude != "geo":
+        codes = list(f.get("countries") or [])
+        for region in f.get("regions") or []:
+            codes.extend(REGION_CODES.get(region, []))
+        codes = sorted(set(codes))
+        if codes:
+            conditions.append("e.country_code IN (%s)" % ",".join("?" * len(codes)))
+            params.extend(codes)
+    if exclude != "categories" and f.get("categories"):
+        cats = list(f["categories"])
+        conditions.append("e.category IN (%s)" % ",".join("?" * len(cats)))
+        params.extend(cats)
+    if exclude != "actors" and f.get("actors"):
+        actors = list(f["actors"])
+        conditions.append(
+            "EXISTS (SELECT 1 FROM event_entity_mentions am"
+            " WHERE am.event_id = e.id AND am.entity_id IN (%s))"
+            % ",".join("?" * len(actors))
+        )
+        params.extend(actors)
+    if exclude != "sources" and f.get("sources"):
+        sources = list(f["sources"])
+        conditions.append(
+            "EXISTS (SELECT 1 FROM event_articles xa JOIN articles xa2"
+            " ON xa2.id = xa.article_id"
+            " WHERE xa.event_id = e.id AND xa2.source IN (%s))"
+            % ",".join("?" * len(sources))
+        )
+        params.extend(sources)
+    if f.get("min_importance") is not None:
+        conditions.append("e.importance >= ?")
+        params.append(f["min_importance"])
+    if f.get("min_confidence") is not None:
+        # Missing confidence is not zero: unscored events are excluded
+        # from a confidence floor, and the UI says so.
+        conditions.append("e.confidence IS NOT NULL AND e.confidence >= ?")
+        params.append(f["min_confidence"])
+    return " AND ".join(conditions), params
+
+
+def _facet(conn, f, exclude, sql_template):
+    where, params = _explorer_where(f, exclude=exclude)
+    rows = conn.execute(sql_template.format(where=where), params).fetchall()
+    return [dict(r) for r in rows]
+
+
+def explore_history(conn, f: dict) -> dict:
+    sort_key = f.get("sort") or "event_date"
+    direction = "ASC" if (f.get("direction") or "desc").lower() == "asc" else "DESC"
+    sort_expr = EXPLORER_SORTS[sort_key]
+    where, params = _explorer_where(f)
+
+    total = conn.execute(
+        f"SELECT COUNT(*) total FROM events e WHERE {where}", params
+    ).fetchone()["total"]
+
+    page = max(1, int(f.get("page") or 1))
+    page_size = min(100, max(1, int(f.get("page_size") or 25)))
+    offset = (page - 1) * page_size
+    rows = conn.execute(
+        f"""SELECT e.id, e.title, e.summary, e.category, e.subcategory,
+                   e.country, e.country_code, e.location_text,
+                   {OCCURRENCE} occurred_at, e.occurred_at_precision,
+                   e.importance, e.severity, e.confidence,
+                   COALESCE(e.article_count, 0) reporting_volume,
+                   e.updated_at, e.created_at
+            FROM events e WHERE {where}
+            ORDER BY ({sort_expr} IS NULL) ASC, {sort_expr} {direction}, e.id {direction}
+            LIMIT ? OFFSET ?""",
+        [*params, page_size, offset],
+    ).fetchall()
+    items = [dict(r) for r in rows]
+
+    # Article-source attribution for the page, one batched query.
+    if items:
+        ids = [item["id"] for item in items]
+        source_rows = conn.execute(
+            """SELECT ea.event_id, a.source, COUNT(*) n
+               FROM event_articles ea JOIN articles a ON a.id = ea.article_id
+               WHERE ea.event_id IN (%s) AND a.source IS NOT NULL AND a.source != ''
+               GROUP BY ea.event_id, a.source ORDER BY n DESC""" % ",".join("?" * len(ids)),
+            ids,
+        ).fetchall()
+        by_event: dict[int, list[str]] = {}
+        for row in source_rows:
+            bucket = by_event.setdefault(row["event_id"], [])
+            if len(bucket) < 5:
+                bucket.append(row["source"])
+        for item in items:
+            item["sources"] = by_event.get(item["id"], [])
+
+    summary = conn.execute(
+        f"""SELECT COUNT(*) events, COALESCE(SUM(COALESCE(e.article_count,0)),0) articles,
+                   AVG(e.importance) average_importance,
+                   AVG(e.confidence) average_confidence,
+                   COUNT(e.confidence) confidence_scored,
+                   COUNT(DISTINCT e.country_code) countries,
+                   COUNT(CASE WHEN e.importance >= 8 THEN 1 END) major_events
+            FROM events e WHERE {where}""", params).fetchone()
+    summary = dict(summary)
+    total_events = summary["events"] or 0
+    summary["confidence_coverage"] = (
+        round(summary["confidence_scored"] / total_events, 3) if total_events else 0.0
+    )
+
+    trend = conn.execute(
+        f"""SELECT substr({OCCURRENCE}, 1, 10) day, COUNT(*) events,
+                   COALESCE(SUM(COALESCE(e.article_count,0)),0) articles
+            FROM events e WHERE {where} GROUP BY day ORDER BY day""", params).fetchall()
+
+    facets = {
+        "countries": _facet(conn, f, "geo",
+            "SELECT e.country_code code, e.country name, COUNT(*) count FROM events e"
+            " WHERE {where} AND e.country_code IS NOT NULL"
+            " GROUP BY e.country_code, e.country ORDER BY count DESC, name LIMIT 250"),
+        "categories": _facet(conn, f, "categories",
+            "SELECT e.category category, COUNT(*) count FROM events e"
+            " WHERE {where} AND e.category IS NOT NULL"
+            " GROUP BY e.category ORDER BY count DESC LIMIT 100"),
+        "sources": _facet(conn, f, "sources",
+            "SELECT a.source source, COUNT(DISTINCT ea.event_id) count"
+            " FROM event_articles ea JOIN articles a ON a.id = ea.article_id"
+            " JOIN events e ON e.id = ea.event_id"
+            " WHERE {where} AND a.source IS NOT NULL AND a.source != ''"
+            " GROUP BY a.source ORDER BY count DESC LIMIT 50"),
+        "actors": _facet(conn, f, "actors",
+            "SELECT ent.id id, ent.name name, COUNT(DISTINCT m.event_id) count"
+            " FROM event_entity_mentions m JOIN entities ent ON ent.id = m.entity_id"
+            " JOIN events e ON e.id = m.event_id"
+            " WHERE {where} GROUP BY ent.id, ent.name ORDER BY count DESC, name LIMIT 100"),
+        "regions": REGIONS,
+    }
+
+    without_time = conn.execute(
+        "SELECT COUNT(*) n FROM events WHERE occurred_at IS NULL AND event_time IS NULL"
+    ).fetchone()["n"]
+
+    return {
+        "start": f["start"], "end": f["end"],
+        "total": total, "page": page, "page_size": page_size,
+        "total_pages": (total + page_size - 1) // page_size if total else 0,
+        "items": items,
+        "statistics": {"summary": summary},
+        "trend": [dict(r) for r in trend],
+        "facets": facets,
+        "data_quality": {"events_without_occurrence_time": without_time},
+    }
 
 
 def event_momentum(conn, event_id):
