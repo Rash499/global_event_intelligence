@@ -366,6 +366,149 @@ export const getEntity = async (entityId) => {
   return response.data;
 };
 
+// Situation intelligence (Phase 2): distinct events linked into a
+// developing situation — never merged. Mutations require sign-in.
+export const getSituations = async (params = {}) => {
+  const response = await api.get("/situations", { params });
+  return response.data;
+};
+
+export const getSituation = async (situationId) => {
+  const response = await api.get(`/situations/${situationId}`);
+  return response.data;
+};
+
+export const discoverSituations = async (days = 14) => {
+  const response = await api.post("/situations/discover", { days });
+  return response.data;
+};
+
+export const updateSituation = async (situationId, patch) => {
+  const response = await api.patch(`/situations/${situationId}`, patch);
+  return response.data;
+};
+
+export const situationEventAction = async (situationId, eventId, action) => {
+  const response = await api.post(`/situations/${situationId}/events`, {
+    event_id: eventId,
+    action,
+  });
+  return response.data;
+};
+
+export const mergeSituation = async (situationId, sourceId) => {
+  const response = await api.post(`/situations/${situationId}/merge`, {
+    source_id: sourceId,
+  });
+  return response.data;
+};
+
+export const splitSituation = async (situationId, eventIds, title) => {
+  const response = await api.post(`/situations/${situationId}/split`, {
+    event_ids: eventIds,
+    title,
+  });
+  return response.data;
+};
+
+export const addSituationNote = async (situationId, body) => {
+  const response = await api.post(`/situations/${situationId}/notes`, { body });
+  return response.data;
+};
+
+// Actor & relationship intelligence (Phase 3).
+export const getEntityGraph = async (entityId) => {
+  const response = await api.get(`/entities/${entityId}/graph`);
+  return response.data;
+};
+
+export const updateRelationshipVerification = async (relationshipId, verificationStatus) => {
+  const response = await api.patch(`/entity-relationships/${relationshipId}`, {
+    verification_status: verificationStatus,
+  });
+  return response.data;
+};
+
+// Claim verification (Phase 4).
+export const getEventClaims = async (eventId) => {
+  const response = await api.get(`/events/${eventId}/claims`);
+  return response.data;
+};
+
+export const extractEventClaims = async (eventId) => {
+  const response = await api.post(`/events/${eventId}/claims/extract`);
+  return response.data;
+};
+
+export const patchClaim = async (claimId, patch) => {
+  const response = await api.patch(`/claims/${claimId}`, patch);
+  return response.data;
+};
+
+// Graph exploration (Phase 11) over existing tables, and grounded
+// evidence retrieval (Phase 12 — retrieval only, never generation).
+export const getGraphExplore = async (itemType, itemId, depth = 1) => {
+  const response = await api.get("/graph/explore", {
+    params: { item_type: itemType, item_id: itemId, depth },
+  });
+  return response.data;
+};
+
+export const searchEvidence = async (query) => {
+  const response = await api.post("/ai/evidence", { query });
+  return response.data;
+};
+
+// GeoJSON export (Phase 5) is a plain download, not an axios call.
+export const geojsonUrl = (kind, days = 7) =>
+  `${API_BASE_URL}/api/geoint/${kind}.geojson?days=${days}`;
+
+// Early warning (Phase 7) and impact (Phase 6) — computed from
+// stored reporting, always labelled with method and uncertainty.
+export const getEarlyWarning = async (days = 7) => {
+  const response = await api.get("/early-warning", { params: { days } });
+  return response.data;
+};
+
+export const getCountryImpact = async (countryCode, days = 30) => {
+  const response = await api.get(`/impact/countries/${countryCode}`, { params: { days } });
+  return response.data;
+};
+
+// Investigation cases (Phase 9, owner-scoped).
+export const getCases = async () => {
+  const response = await api.get("/cases");
+  return response.data;
+};
+
+export const getCase = async (caseId) => {
+  const response = await api.get(`/cases/${caseId}`);
+  return response.data;
+};
+
+export const createCase = async (payload) => {
+  const response = await api.post("/cases", payload);
+  return response.data;
+};
+
+export const updateCase = async (caseId, patch) => {
+  const response = await api.patch(`/cases/${caseId}`, patch);
+  return response.data;
+};
+
+export const deleteCase = async (caseId) => {
+  await api.delete(`/cases/${caseId}`);
+};
+
+export const addCaseItem = async (caseId, payload) => {
+  const response = await api.post(`/cases/${caseId}/items`, payload);
+  return response.data;
+};
+
+export const removeCaseItem = async (caseId, itemRowId) => {
+  await api.delete(`/cases/${caseId}/items/${itemRowId}`);
+};
+
 export const getAlerts = async (status) => {
   const response = await api.get("/alerts", { params: status ? { status } : {} });
   return response.data;

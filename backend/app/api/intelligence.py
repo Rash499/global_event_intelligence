@@ -31,7 +31,7 @@ from ..intelligence.taxonomy import (
 )
 from ..intelligence.geolocation import COUNTRY_BY_CODE, coordinate_for_country
 from ..intelligence.country_risk import calculate_country_risk
-from .auth import get_optional_user
+from .auth import get_optional_user, require_user
 
 router = APIRouter(prefix="/api", tags=["intelligence"])
 
@@ -1051,7 +1051,8 @@ def entity_detail(entity_id: int):
             dict(row)
             for row in conn.execute(
                 """
-                SELECT r.relationship, r.confidence, r.evidence,
+                SELECT r.id AS relationship_id, r.relationship, r.confidence, r.evidence,
+                       r.verification_status,
                        en.id AS entity_id, en.name, en.entity_type
                 FROM entity_relationships r
                 JOIN entities en ON en.id = CASE
@@ -1065,6 +1066,94 @@ def entity_detail(entity_id: int):
     finally:
         conn.close()
     return {**dict(entity), "aliases": aliases, "events": events, "relationships": relationships}
+
+
+RELATIONSHIP_VERIFICATION_STATES = ("confirmed", "inferred", "disputed")
+
+
+class RelationshipVerificationRequest(BaseModel):
+    verification_status: str
+
+
+@router.get("/entities/{entity_id}/graph")
+def entity_graph(entity_id: int):
+    """One-hop relationship graph for the entity explorer (Phase 3).
+
+    Nodes are the entity and its direct neighbours; edges carry the
+    relationship type, extractor confidence, evidence text and the
+    analyst verification state. Relationships are never invented:
+    every edge comes from `entity_relationships`."""
+    conn = get_connection()
+    try:
+        center = conn.execute(
+            "SELECT * FROM entities WHERE id = ?", (entity_id,)
+        ).fetchone()
+        if not center:
+            raise HTTPException(status_code=404, detail="Entity not found")
+        edges = [
+            dict(row)
+            for row in conn.execute(
+                """
+                SELECT r.id, r.source_entity_id AS source, r.target_entity_id AS target,
+                       r.relationship, r.confidence, r.evidence,
+                       r.verification_status, r.valid_from, r.valid_to
+                FROM entity_relationships r
+                WHERE r.source_entity_id = ? OR r.target_entity_id = ?
+                """,
+                (entity_id, entity_id),
+            ).fetchall()
+        ]
+        neighbour_ids = sorted(
+            {e["source"] for e in edges} | {e["target"] for e in edges}
+        )
+        nodes = []
+        if neighbour_ids:
+            placeholders = ",".join("?" * len(neighbour_ids))
+            nodes = [
+                {
+                    "id": row["id"], "name": row["name"],
+                    "entity_type": row["entity_type"],
+                    "mention_count": row["mention_count"],
+                }
+                for row in conn.execute(
+                    f"SELECT id, name, entity_type, mention_count FROM entities WHERE id IN ({placeholders})",
+                    neighbour_ids,
+                ).fetchall()
+            ]
+    finally:
+        conn.close()
+    return {"center": dict(center), "nodes": nodes, "edges": edges}
+
+
+@router.patch("/entity-relationships/{relationship_id}")
+def set_relationship_verification(
+    relationship_id: int,
+    payload: RelationshipVerificationRequest,
+    user=Depends(require_user),
+):
+    if payload.verification_status not in RELATIONSHIP_VERIFICATION_STATES:
+        raise HTTPException(
+            status_code=422,
+            detail=f"verification_status must be one of {RELATIONSHIP_VERIFICATION_STATES}",
+        )
+    conn = get_connection()
+    try:
+        row = conn.execute(
+            "SELECT * FROM entity_relationships WHERE id = ?", (relationship_id,)
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Relationship not found")
+        conn.execute(
+            "UPDATE entity_relationships SET verification_status = ? WHERE id = ?",
+            (payload.verification_status, relationship_id),
+        )
+        conn.commit()
+        updated = conn.execute(
+            "SELECT * FROM entity_relationships WHERE id = ?", (relationship_id,)
+        ).fetchone()
+        return dict(updated)
+    finally:
+        conn.close()
 
 
 # ----------------------------------------------------------------------
@@ -1082,6 +1171,10 @@ class AlertRuleRequest(BaseModel):
     event_state: str | None = None
     entity: str | None = None
     keywords: str | None = None
+    # Phase 10 watchlists: silence after firing, and/or watch every
+    # event that joins a situation.
+    quiet_hours: int = Field(default=0, ge=0, le=720)
+    situation_id: int | None = None
 
 
 @router.get("/alerts/preferences")
@@ -1219,6 +1312,40 @@ def update_alert_status(
     return {"id": alert_id, "status": status}
 
 
+@router.post("/alerts/{alert_id}/assign", status_code=200)
+def assign_alert(
+    alert_id: int,
+    payload: dict = Body(...),
+    user=Depends(require_user),
+):
+    """Assign/unassign an alert to the signed-in analyst (Phase 10).
+    Same visibility rule as status transitions: the rule owner's
+    alerts are invisible to everyone else (404)."""
+    conn = get_connection()
+    try:
+        owner_row = conn.execute(
+            """
+            SELECT r.user_id AS owner FROM alerts a
+            LEFT JOIN alert_rules r ON r.id = a.rule_id
+            WHERE a.id = ?
+            """,
+            (alert_id,),
+        ).fetchone()
+    finally:
+        conn.close()
+    if owner_row is None or (
+        owner_row["owner"] is not None and owner_row["owner"] != user["id"]
+    ):
+        raise HTTPException(status_code=404, detail="Alert not found")
+    assigned_to = user["id"] if payload.get("assigned", True) else None
+    with write_connection() as conn:
+        conn.execute(
+            "UPDATE alerts SET assigned_to = ? WHERE id = ?",
+            (assigned_to, alert_id),
+        )
+    return {"id": alert_id, "assigned_to": assigned_to}
+
+
 @router.get("/alert-rules")
 def alert_rules(user=Depends(get_optional_user)):
     # Ownership (QA SEC-01): shared rules (user_id NULL, created
@@ -1243,8 +1370,9 @@ def create_alert_rule(payload: AlertRuleRequest, user=Depends(get_optional_user)
             """
             INSERT INTO alert_rules (
                 user_id, name, enabled, country_code, category, subcategory,
-                min_severity, min_confidence, min_magnitude, event_state, entity, keywords
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                min_severity, min_confidence, min_magnitude, event_state, entity, keywords,
+                quiet_hours, situation_id
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 user["id"] if user else None,
@@ -1259,6 +1387,8 @@ def create_alert_rule(payload: AlertRuleRequest, user=Depends(get_optional_user)
                 payload.event_state,
                 payload.entity,
                 payload.keywords,
+                payload.quiet_hours,
+                payload.situation_id,
             ),
         ).lastrowid
     return {"id": rule_id, **payload.model_dump()}

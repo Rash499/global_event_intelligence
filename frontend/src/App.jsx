@@ -22,6 +22,8 @@ const EventInvestigation = lazy(() => import("./components/workspace/EventInvest
 const EventsView = lazy(() => import("./components/workspace/EventsView"));
 const CountriesView = lazy(() => import("./components/workspace/CountriesView"));
 const EntitiesView = lazy(() => import("./components/workspace/EntitiesView"));
+const SituationsView = lazy(() => import("./components/workspace/SituationsView"));
+const CasesView = lazy(() => import("./components/workspace/CasesView"));
 const AlertsView = lazy(() => import("./components/workspace/AlertsView"));
 const ProvidersView = lazy(() => import("./components/workspace/ProvidersView"));
 const ReportsView = lazy(() => import("./components/workspace/ReportsView"));
@@ -334,6 +336,18 @@ function IntelligenceWorkspace({ user, onLogout }) {
           <PageFrame>
             <EntitiesView initialSelection={nav.pendingFilters} onSelectEvent={openEvent} />
           </PageFrame>
+        );
+      case "situations":
+        return (
+          <main className="app app-page">
+            <SituationsView onSelectEvent={openEvent} onNavigate={navigate} />
+          </main>
+        );
+      case "cases":
+        return (
+          <main className="app app-page">
+            <CasesView onSelectEvent={openEvent} />
+          </main>
         );
       case "alerts":
         return (

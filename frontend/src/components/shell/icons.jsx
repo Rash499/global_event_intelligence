@@ -273,6 +273,7 @@ export const SECTION_ICONS = {
   overview: "overview",
   events: "events",
   alerts: "alerts",
+  situations: "cluster",
   countries: "countries",
   entities: "entities",
   historical: "historical",

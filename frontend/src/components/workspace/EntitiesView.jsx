@@ -1,6 +1,11 @@
 import { useState } from "react";
 
-import { getEntities, getEntity } from "../../services/api.jsx";
+import {
+  getEntities,
+  getEntity,
+  getEntityGraph,
+  updateRelationshipVerification,
+} from "../../services/api.jsx";
 import { formatDateTime } from "../../services/dateFormat.jsx";
 import { formatCount, formatNumber, severityColour } from "../../services/format.jsx";
 import useApiResource from "../../hooks/useApiResource";
@@ -22,6 +27,7 @@ export default function EntitiesView({ initialSelection, onSelectEvent }) {
 
   const list = useApiResource(() => getEntities({ entity_type: type || undefined, q: query || undefined, limit: 100 }), [type, query]);
   const detail = useApiResource(() => getEntity(selected), [selected], { enabled: Boolean(selected) });
+  const graph = useApiResource(() => getEntityGraph(selected), [selected], { enabled: Boolean(selected) });
 
   return (
     <div className="ws-view ws-entities">
@@ -127,12 +133,40 @@ export default function EntitiesView({ initialSelection, onSelectEvent }) {
                           {relation.name}
                         </button>
                         <Badge>{relation.relationship}</Badge>
+                        <Badge>{relation.verification_status || "inferred"}</Badge>
                         <span className="ws-muted">match {formatNumber((relation.confidence || 0) * 100, 0)}%</span>
+                        {relation.relationship_id && (
+                          <select
+                            aria-label={`Verification for relationship with ${relation.name}`}
+                            value={relation.verification_status || "inferred"}
+                            onChange={async (event) => {
+                              await updateRelationshipVerification(
+                                relation.relationship_id,
+                                event.target.value,
+                              );
+                              detail.reload();
+                              graph.reload();
+                            }}
+                          >
+                            <option value="inferred">inferred</option>
+                            <option value="confirmed">confirmed</option>
+                            <option value="disputed">disputed</option>
+                          </select>
+                        )}
                       </li>
                     ))}
                   </ul>
                 )}
+                <p className="ws-muted ws-small">
+                  Extracted relationships start as <strong>inferred</strong>; only an analyst can confirm or dispute one.
+                </p>
               </Panel>
+
+              {graph.data?.center?.id === selected && (graph.data.nodes || []).length > 1 && (
+                <Panel title="Relationship graph" eyebrow="ONE-HOP NETWORK">
+                  <EntityGraphSvg graph={graph.data} onSelect={setSelected} />
+                </Panel>
+              )}
 
               <Panel title="Events mentioning this entity" eyebrow="EVIDENCE">
                 {(detail.data.events || []).length === 0 ? (
@@ -160,5 +194,56 @@ export default function EntitiesView({ initialSelection, onSelectEvent }) {
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * One-hop relationship graph: the selected entity at the centre, its
+ * direct neighbours on a ring, edges labelled by relationship. Edge
+ * dashing encodes verification: solid = confirmed, dashed =
+ * inferred, dotted = disputed. Positions are deterministic (no
+ * physics), so the picture is stable between renders.
+ */
+export function EntityGraphSvg({ graph, onSelect }) {
+  const center = graph.center;
+  const neighbours = (graph.nodes || []).filter((node) => node.id !== center.id);
+  const cx = 170;
+  const cy = 120;
+  const positions = new Map([[center.id, [cx, cy]]]);
+  neighbours.forEach((node, index) => {
+    const angle = (index / Math.max(neighbours.length, 1)) * Math.PI * 2 - Math.PI / 2;
+    positions.set(node.id, [cx + Math.cos(angle) * 125, cy + Math.sin(angle) * 82]);
+  });
+  const dashFor = (status) =>
+    status === "confirmed" ? undefined : status === "disputed" ? "2 4" : "6 4";
+  return (
+    <svg viewBox="0 0 340 240" className="ws-graph" role="img" aria-label={`Relationship graph for ${center.name}`}>
+      {(graph.edges || []).map((edge) => {
+        const [x1, y1] = positions.get(edge.source) || [cx, cy];
+        const [x2, y2] = positions.get(edge.target) || [cx, cy];
+        return (
+          <line
+            key={edge.id}
+            x1={x1} y1={y1} x2={x2} y2={y2}
+            stroke="var(--cyan)" strokeOpacity="0.55"
+            strokeDasharray={dashFor(edge.verification_status)}
+          >
+            <title>{`${edge.relationship} · ${edge.verification_status || "inferred"} · ${edge.evidence || "no evidence text"}`}</title>
+          </line>
+        );
+      })}
+      {[...positions.entries()].map(([id, [x, y]]) => {
+        const node = id === center.id ? center : neighbours.find((n) => n.id === id);
+        if (!node) return null;
+        return (
+          <g key={id} onClick={() => id !== center.id && onSelect?.(id)} style={{ cursor: id === center.id ? "default" : "pointer" }}>
+            <circle cx={x} cy={y} r={id === center.id ? 13 : 9} fill={id === center.id ? "var(--cyan)" : "#12303f"} stroke="var(--cyan)" />
+            <text x={x} y={y + 26} textAnchor="middle" fill="var(--text)" fontSize="9.5">
+              {node.name.length > 22 ? `${node.name.slice(0, 21)}…` : node.name}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
   );
 }

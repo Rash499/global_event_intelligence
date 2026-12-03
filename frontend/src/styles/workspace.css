@@ -1685,6 +1685,26 @@
   }
 }
 
+/* Situation Intelligence (Phase 2) */
+.ws-situations .ws-head-actions { display: flex; gap: var(--space-2); align-items: center; }
+.ws-list { display: flex; flex-direction: column; gap: 6px; }
+.ws-list-row {
+  display: flex; flex-direction: column; gap: 3px; align-items: flex-start;
+  width: 100%; text-align: left; padding: 9px 11px;
+  border: 1px solid var(--line); border-radius: var(--radius-md);
+  background: transparent; color: var(--text); cursor: pointer;
+}
+.ws-list-row:hover { border-color: var(--cyan); }
+.ws-list-row.is-active { border-color: var(--cyan); background: rgba(66, 201, 255, 0.08); }
+.ws-list-row .ws-link { text-align: left; }
+.ws-list-title { font-weight: 600; font-size: 13px; }
+.ws-list-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--muted); font-size: 11px; }
+.ws-detail-stack { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.ws-check { display: inline-flex; padding-top: 2px; }
+.ws-notes { display: flex; flex-direction: column; gap: 8px; margin-top: var(--space-3); }
+.ws-note { margin: 0; font-size: 12.5px; }
+.ws-inline-note.is-error { color: var(--danger); }
+
 /* ==================================================================== */
 /* Map dock — tabbed right column                                       */
 /*                                                                      */
@@ -1879,3 +1899,4 @@
     transition: none;
   }
 }
+.ws-graph { width: 100%; height: auto; display: block; }
