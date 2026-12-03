@@ -116,6 +116,7 @@ COUNTRIES: list[dict] = [
     {"code": "NG", "name": "Nigeria", "lat": 9.0820, "lon": 8.6753, "aliases": ["lagos", "abuja", "kano"]},
     {"code": "NO", "name": "Norway", "lat": 60.4720, "lon": 8.4689, "aliases": ["oslo"]},
     {"code": "OM", "name": "Oman", "lat": 21.4735, "lon": 55.9754, "aliases": ["muscat"]},
+    {"code": "PG", "name": "Papua New Guinea", "lat": -6.3150, "lon": 143.9555, "aliases": ["port moresby"]},
     {"code": "PK", "name": "Pakistan", "lat": 30.3753, "lon": 69.3451, "aliases": ["islamabad", "karachi", "lahore", "peshawar", "balochistan"]},
     {"code": "PS", "name": "Palestine", "lat": 31.9522, "lon": 35.2332, "aliases": ["gaza", "west bank", "ramallah"]},
     {"code": "PA", "name": "Panama", "lat": 8.5380, "lon": -80.7821, "aliases": ["panama city"]},
