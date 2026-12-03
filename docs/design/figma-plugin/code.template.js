@@ -293,12 +293,184 @@ async function importTree(nodes, parent, inherited, fontCache, stats) {
 // ---------------------------------------------------------------------------
 // Entry
 // ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// Design-system styles and components
+//
+// Created as real Figma objects: paint styles, text styles and COMPONENT SETS
+// with variants. A reviewer can instance a button and switch State=Hover.
+// ---------------------------------------------------------------------------
+
+function ensurePaintStyle(name, hex) {
+  const existing = figma.getLocalPaintStyles().find((st) => st.name === name);
+  const style = existing || figma.createPaintStyle();
+  style.name = name;
+  const p = paint(hex);
+  style.paints = p ? [p] : [];
+  return style;
+}
+
+function ensureTextStyle(name, family, size, lineHeight, weight, letterSpacing) {
+  const existing = figma.getLocalTextStyles().find((st) => st.name === name);
+  const style = existing || figma.createTextStyle();
+  style.name = name;
+  style.fontName = { family: family === "mono" ? "IBM Plex Mono" : "Inter", style: weight >= 600 ? "Semi Bold" : weight >= 500 ? "Medium" : "Regular" };
+  style.fontSize = size;
+  style.lineHeight = { unit: "PIXELS", value: lineHeight };
+  style.letterSpacing = { unit: "PIXELS", value: letterSpacing || 0 };
+  return style;
+}
+
+async function buildComponentSet(spec, fontCache, parent) {
+  const comps = [];
+  for (const variant of spec.variants) {
+    const comp = figma.createComponent();
+    comp.name = variant.name;
+    comp.resize(spec.width, spec.height);
+    comp.cornerRadius = spec.name.startsWith("Badge") || spec.name.startsWith("Chip") ? 999 : 8;
+    const bg = paint(variant.bg);
+    comp.fills = bg ? [bg] : [];
+    if (variant.border) {
+      const b = paint(variant.border);
+      comp.strokes = b ? [b] : [];
+      comp.strokeWeight = 1;
+      comp.strokeAlign = "INSIDE";
+    }
+    if (variant.focus) {
+      comp.strokes = [paint("#EAF6FF")];
+      comp.strokeWeight = 2;
+      comp.strokeAlign = "OUTSIDE";
+    }
+
+    const label = figma.createText();
+    comp.appendChild(label);
+    const fam = spec.name.startsWith("Stat") || spec.name.startsWith("Button/Secondary") ? "Inter" : "Inter";
+    await loadFontFor(fam, variant.colour, fontCache);
+    label.fontName = { family: fam, style: "Medium" };
+    label.characters = variant.label;
+    label.fontSize = spec.name.startsWith("Stat") ? 11 : spec.name.startsWith("Badge") ? 10 : 12;
+    label.letterSpacing = spec.name.startsWith("Stat") ? { unit: "PIXELS", value: 1.2 } : { unit: "PIXELS", value: 0 };
+    label.constrain("CENTER", "CENTER") || null;
+    label.layoutAlign = "INHERIT";
+    label.x = 12;
+    label.y = (spec.height - label.fontSize * 1.4) / 2;
+    const lp = paint(variant.colour);
+    label.fills = lp ? [lp] : [];
+
+    if (spec.name === "Stat/Tile") {
+      // Two-line stat: eyebrow label + mono value.
+      label.characters = variant.label;
+      label.fontSize = 9;
+      label.letterSpacing = { unit: "PIXELS", value: 1.2 };
+      label.y = 12;
+      const value = figma.createText();
+      comp.appendChild(value);
+      await loadFontFor("IBM Plex Mono", variant.colour, fontCache);
+      value.fontName = { family: "IBM Plex Mono", style: "SemiBold" };
+      value.characters = variant.value;
+      value.fontSize = 26;
+      value.letterSpacing = { unit: "PIXELS", value: -0.8 };
+      value.x = 12;
+      value.y = 34;
+      const vp = paint(variant.colour);
+      value.fills = vp ? [vp] : [];
+    }
+
+    if (spec.name === "State/Empty") {
+      label.fontSize = 12;
+      label.x = 16;
+      label.y = 20;
+    }
+
+    comps.push(comp);
+  }
+
+  const set = figma.combineAsVariants(comps, parent);
+  set.name = spec.name;
+  return set;
+}
+
+async function loadFontFor(family, colour, cache) {
+  const key = family;
+  if (cache[key]) return;
+  try {
+    await figma.loadFontAsync({ family, style: "Regular" });
+    await figma.loadFontAsync({ family, style: "Medium" });
+    await figma.loadFontAsync({ family, style: "SemiBold" });
+  } catch (e) {
+    /* fall back to whatever the file resolves */
+  }
+  cache[key] = true;
+}
+
+async function buildDesignSystemPage(screen, fontCache) {
+  const page = figma.createPage();
+  page.name = `00 ${screen.name}`;
+  await page.loadAsync();
+  figma.currentPage = page;
+
+  // Paint styles
+  for (const [name, hex] of screen.colourStyles) ensurePaintStyle(name, hex);
+
+  // Text styles
+  for (const row of screen.textStyles) ensureTextStyle(...row);
+
+  // Component sets, laid out on the canvas below the reference boards
+  const board = figma.createFrame();
+  board.name = "Component library";
+  board.resize(screen.width - 128, 900);
+  board.x = 64;
+  board.y = screen.height + 80;
+  board.fills = [];
+  page.appendChild(board);
+
+  let x = 0;
+  let y = 0;
+  let rowHeight = 0;
+  for (const spec of screen.components) {
+    const set = await buildComponentSet(spec, fontCache, board);
+    const width = spec.width * spec.variants.length + 16 * (spec.variants.length - 1);
+    if (x + width > board.width) {
+      x = 0;
+      y += rowHeight + 56;
+      rowHeight = 0;
+    }
+    set.x = x;
+    set.y = y;
+    x += width + 48;
+    rowHeight = Math.max(rowHeight, spec.height);
+    await yieldToFigma();
+  }
+
+  // Reference boards (colour, type, semantics) drawn as a frame
+  const frame = figma.createFrame();
+  frame.name = "Design System · reference";
+  frame.resize(screen.width, screen.height);
+  frame.x = 0;
+  frame.y = 0;
+  frame.clipsContent = true;
+  const bg = paint("#050B14");
+  frame.fills = bg ? [bg] : [];
+  page.appendChild(frame);
+  const stats = { count: 0 };
+  await importTree(screen.nodes, frame, 1, fontCache, stats);
+  return stats.count;
+}
+
 async function main() {
   const fontCache = {};
   const stats = { count: 0 };
   const firstPageName = GEI_SCREENS[0].id;
 
   for (const screen of GEI_SCREENS) {
+    if (screen.components) {
+      // Design system: styles + component sets, not a flat screen.
+      await buildDesignSystemPage(screen, fontCache);
+      await yieldToFigma();
+    }
+    if (screen.components) {
+      // Already handled above; the remaining screens are flat surfaces.
+    } else {
     const page = figma.createPage();
     page.name = `${screen.id} ${screen.name}`;
     await page.loadAsync();
@@ -317,6 +489,7 @@ async function main() {
     await importTree(screen.nodes, frame, 1, fontCache, stats);
     figma.notify(`${screen.name}: ${screen.nodes.length} top-level layers`, { timeout: 1200 });
     await yieldToFigma();
+    }
   }
 
   figma.currentPage = figma.root.children.find((p) => p.name.indexOf(firstPageName) === 0) || figma.currentPage;
