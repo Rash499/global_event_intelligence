@@ -41,10 +41,15 @@ const CONFIDENCE_LABELS = {
   ambiguity_penalty: "Ambiguous reporting (penalty)",
 };
 
-// ConfidenceExplanation moved to ./ConfidenceExplanation.jsx so the
+// ConfidenceExplanation lives in ./ConfidenceExplanation.jsx so the
 // map intel panel no longer statically imports this whole view
-// (PERF-FU-01). Re-exported for existing importers.
-export { default as ConfidenceExplanation } from "./ConfidenceExplanation.jsx";
+// (PERF-FU-01). It must be a real local import: a bare re-export
+// (`export { default as X } from ...`) creates no binding in this
+// module, so the JSX use below threw ReferenceError at runtime.
+// The named export is kept for existing importers.
+import ConfidenceExplanation from "./ConfidenceExplanation.jsx";
+
+export { ConfidenceExplanation };
 
 /** Time precision is a real property of the data and is labelled, not hidden. */
 function timeBlock(event) {

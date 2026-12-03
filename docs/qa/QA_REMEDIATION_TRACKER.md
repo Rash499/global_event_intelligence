@@ -52,3 +52,9 @@ landed on `master` (`622de76`). Backend 415 passed pre-change; 416 after.
 | PERF-02 (new) | P3 | Map marker payload ~796 KB uncompressed at 1,500 events | **FIXED HERE** | `GZipMiddleware` (min 1 KB) added; `test_large_json_responses_are_gzip_compressed` passes. Measured: 795,722 B decoded → 27,161 B gzip (29×) on synthetic factory data — ratio will be lower on real text; response schema unchanged | None |
 | QA-FU-03b | P2 | Frontend branch coverage 75.08% vs the ~80% aspiration | PARTIALLY FIXED HERE | **76.00%** branches (statements/lines 85.31%, functions 71.47%); new interaction tests: Situations note/split/map-navigation, Entities verification + `EntityGraphSvg` dash encoding, EventsView sort/state/chips/pagination/saved-view lifecycle. 287 tests / 41 files | Continue toward 80% with interaction tests; never lower the 75% gate |
 | MAP-01 | P3 | Viewport-aware map loading not implemented | DOCUMENTED (re-checked) | No in-repo finding justifies a viewport contract change; payload is compressed (PERF-02) and counts/limits already bound the response | Revisit if measured device timing shows need |
+
+## Post-merge hotfix (2026-12-03)
+
+| ID | Sev | Finding | Status | Evidence (executed) | Action |
+|---|---|---|---|---|---|
+| UIX-09 (new) | P1 | `EventInvestigation` crashed at runtime: `ReferenceError: ConfidenceExplanation is not defined` — the PERF-FU-01 extraction left only a re-export (`export { default as ConfidenceExplanation } from "./ConfidenceExplanation.jsx"`), which creates no local binding for the JSX use at line 179. Tests missed it: `workspace.test.jsx` imported the named export (works) but never rendered `EventInvestigation` | **FIXED** | New `EventInvestigation.test.jsx` reproduces the exact crash pre-fix (stack at :179) and passes post-fix; full frontend 288 passed, `tsc -b`, lint, production build clean. Also swept `src/` for other re-export-without-binding instances — only `Globe.jsx` passthrough (safe) remains | None |
