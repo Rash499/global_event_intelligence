@@ -890,6 +890,15 @@ def _m018_historical_explorer_indexes(conn: sqlite3.Connection) -> None:
         "idx_events_occurred_country",
         "events(occurred_at DESC, country_code)",
     )
+    # The explorer's occurrence predicate is julianday(COALESCE(...))
+    # for timezone-safe comparison, which a plain column index cannot
+    # serve; an expression index on the identical expression can
+    # (verified with EXPLAIN QUERY PLAN).
+    add_index(
+        conn,
+        "idx_events_occurrence_expr",
+        "events(julianday(COALESCE(occurred_at, event_time)))",
+    )
 
 
 def _m013_evaluation_runs(conn: sqlite3.Connection) -> None:
