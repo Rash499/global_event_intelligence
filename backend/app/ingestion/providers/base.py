@@ -212,6 +212,16 @@ class SourceProvider:
     async def fetch_raw(self) -> list[dict]:  # pragma: no cover - abstract
         raise NotImplementedError
 
+    def collect_timeout_seconds(self) -> float:
+        """Budget for one ``fetch_raw()`` call inside :meth:`collect`.
+
+        Providers whose fetch is a sequence of paced requests (GDELT)
+        override this with a budget derived from their own pacing
+        contract; the generic default must not silently shrink below
+        what such a sequence legitimately needs.
+        """
+        return max(5.0, float(self.config.ingestion_timeout_seconds) * 3)
+
     def normalise(self, record: dict) -> dict | None:
         from ..normalize import normalize_article
 
@@ -276,6 +286,7 @@ class SourceProvider:
 
         attempts = max(1, self.config.provider_max_retries)
         delay = max(0.0, self.config.provider_retry_backoff_seconds)
+        timeout = self.collect_timeout_seconds()
         start = time.perf_counter()
         raw_records: list[dict] = []
 
@@ -283,7 +294,7 @@ class SourceProvider:
             try:
                 raw_records = await asyncio.wait_for(
                     self.fetch_raw(),
-                    timeout=max(5.0, self.config.ingestion_timeout_seconds * 3),
+                    timeout=timeout,
                 )
                 if raw_records is None:
                     raw_records = []
@@ -296,7 +307,17 @@ class SourceProvider:
                 # reaches logs, run records or health surfaces (SEC-02).
                 from ...security.redaction import redact_secrets
 
-                message = redact_secrets(f"{type(exc).__name__}: {exc}")
+                if isinstance(exc, asyncio.TimeoutError):
+                    # wait_for's TimeoutError carries no message; record
+                    # the budget so "last error" explains itself in the
+                    # health view instead of a bare "TimeoutError: ".
+                    message = (
+                        f"TimeoutError: fetch exceeded its {timeout:.0f}s "
+                        "collection budget"
+                    )
+                else:
+                    message = f"{type(exc).__name__}: {exc}"
+                message = redact_secrets(message)
                 logger.warning(
                     "[PROVIDER] %s fetch attempt %s/%s failed: %s",
                     self.key, attempt, attempts, message,
