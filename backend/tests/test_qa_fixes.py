@@ -164,6 +164,30 @@ def test_synthetic_secret_never_reaches_health_api(client, db_path, monkeypatch)
     assert marker not in response.text
 
 
+def test_large_json_responses_are_gzip_compressed(client, conn):
+    """QA Phase 4/6: the ~796 KB map payload must transfer compressed."""
+    import json as json_lib
+
+    from tests.factories import insert_event
+
+    for i in range(60):
+        insert_event(conn, i, hours_ago=(i % 100) + 1)
+    conn.commit()
+    response = client.get(
+        "/api/map/events?days=7&limit=200",
+        headers={"Accept-Encoding": "gzip"},
+    )
+    assert response.status_code == 200
+    assert response.headers.get("content-encoding") == "gzip"
+    # httpx transparently decodes; the header proves the wire format.
+    payload = json_lib.loads(response.content)
+    assert payload["items"]
+    assert len(response.content) > 1024  # above the middleware floor
+    # Clients that do not accept gzip still get the plain body.
+    plain = client.get("/api/map/events?days=7&limit=200", headers={"Accept-Encoding": "identity"})
+    assert "content-encoding" not in plain.headers
+
+
 # ----------------------------------------------------------------------
 # H4 — retention floor; H5 — hardening headers
 # ----------------------------------------------------------------------

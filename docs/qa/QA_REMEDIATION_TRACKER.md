@@ -39,3 +39,16 @@ reproduce; PARTIALLY FIXED; BLOCKED; DOCUMENTED = accepted with rationale.
 
 \* SEC-03 was “scope-dependent P1 if per-user” in the audit; the contract is
 now defined and enforced, closing the ambiguity the audit flagged.
+
+## Round 2 re-baseline (2026-12-03, PR #83)
+
+Re-verified after PR #81 (design assets) and PR #82 (QA remediation)
+landed on `master` (`622de76`). Backend 415 passed pre-change; 416 after.
+
+| ID | Sev | Finding | Status | Evidence (executed) | Action |
+|---|---|---|---|---|---|
+| MAP-02 (new) | P2 | Map legend swatches (hardcoded hexes) drifted from the canonical severity palette markers paint | **FIXED HERE** | `MapView.jsx` legend derived from `SEVERITY_BANDS`/`PALETTE`; new `MapView.test.jsx` pins legend dot colours to the canonical palette order | None |
+| DEP-02a | P2 | Starlette 0.47.3 advisories via FastAPI 0.116 `<0.48` pin | **FIXED HERE** | `fastapi==0.135.4` + `starlette==1.3.1` pinned; pip-audit on the pinned runtime set is clean (remaining pip-audit rows are venv tooling only: pip/pytest/setuptools); full backend 416 passed; generated API types diff is additive-only (`ValidationError.input/ctx` optional) | None |
+| PERF-02 (new) | P3 | Map marker payload ~796 KB uncompressed at 1,500 events | **FIXED HERE** | `GZipMiddleware` (min 1 KB) added; `test_large_json_responses_are_gzip_compressed` passes. Measured: 795,722 B decoded → 27,161 B gzip (29×) on synthetic factory data — ratio will be lower on real text; response schema unchanged | None |
+| QA-FU-03b | P2 | Frontend branch coverage 75.08% vs the ~80% aspiration | PARTIALLY FIXED HERE | **76.00%** branches (statements/lines 85.31%, functions 71.47%); new interaction tests: Situations note/split/map-navigation, Entities verification + `EntityGraphSvg` dash encoding, EventsView sort/state/chips/pagination/saved-view lifecycle. 287 tests / 41 files | Continue toward 80% with interaction tests; never lower the 75% gate |
+| MAP-01 | P3 | Viewport-aware map loading not implemented | DOCUMENTED (re-checked) | No in-repo finding justifies a viewport contract change; payload is compressed (PERF-02) and counts/limits already bound the response | Revisit if measured device timing shows need |

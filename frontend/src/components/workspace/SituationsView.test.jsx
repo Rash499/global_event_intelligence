@@ -96,4 +96,41 @@ describe("SituationsView", () => {
       expect(api.updateSituation).toHaveBeenCalledWith(7, { status: "monitoring" }),
     );
   });
+
+  it("adds a note, splits a proper subset, and jumps to the map", async () => {
+    const user = userEvent.setup();
+    const onNavigate = vi.fn();
+    render(<SituationsView onSelectEvent={vi.fn()} onNavigate={onNavigate} />);
+    await user.click(
+      await screen.findByRole("button", { name: /Kenya: developing protest unrest situation/ }),
+    );
+    await screen.findByText(/Status reason:/);
+
+    await user.click(screen.getByRole("button", { name: "View events on map" }));
+    expect(onNavigate).toHaveBeenCalledWith("map");
+
+    // Split needs a proper subset: one of two events selected.
+    await user.click(screen.getByLabelText("Select event 11 for split"));
+    await user.click(screen.getByRole("button", { name: "Split selected into new situation" }));
+    await waitFor(() => expect(api.splitSituation).toHaveBeenCalledWith(7, [11]));
+    expect(await screen.findByText("Events split into a new situation.")).toBeInTheDocument();
+
+    // Merge with no second situation in the list stays disabled.
+    expect(screen.getByRole("button", { name: "Merge into this" })).toBeDisabled();
+  });
+
+  it("records an analyst note through the API", async () => {
+    const user = userEvent.setup();
+    render(<SituationsView />);
+    await user.click(
+      await screen.findByRole("button", { name: /Kenya: developing protest unrest situation/ }),
+    );
+    await screen.findByText(/Status reason:/);
+    const noteField = screen.getByLabelText("Add analyst note");
+    await user.type(noteField, "Second wave expected at dawn.");
+    await user.click(screen.getByRole("button", { name: "Add note" }));
+    await waitFor(() =>
+      expect(api.addSituationNote).toHaveBeenCalledWith(7, "Second wave expected at dawn."),
+    );
+  });
 });

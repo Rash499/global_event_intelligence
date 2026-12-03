@@ -50,7 +50,10 @@ state is surfaced in System → Security posture.
 - Remaining (dev-only, not shipped): vitest/tinypool criticals and
   moderate chain — fix requires vitest 5 (major). Accepted with this
   record; revisit at the next toolchain upgrade.
-- Python (`pip-audit`, executed): runtime finding is **starlette
+- Python (`pip-audit`, executed): **RESOLVED in Round 2 (PR #83)** —
+  `fastapi==0.135.4` + `starlette==1.3.1` are pinned and the runtime
+  audit is clean (416 backend tests pass; API contract diff is
+  additive-only). Original finding, for the record: starlette
   0.47.3** (via FastAPI 0.116.1, pin `<0.48`); patched starlette
   (≥0.49.1 / ≥1.x) requires a FastAPI upgrade beyond the pinned
   framework. Not forced here (major-upgrade risk to the API

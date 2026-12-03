@@ -1,7 +1,7 @@
 # Backend Architecture
 
 Status: `IMPLEMENTED`. Entry point: `backend/app/main.py`
-(`uvicorn app.main:app --port 8000`). Python 3.11+, FastAPI 0.116,
+(`uvicorn app.main:app --port 8000`). Python 3.11+, FastAPI 0.135,
 Pydantic Settings 2.10.
 
 ## Application initialization (`main.py` lifespan)

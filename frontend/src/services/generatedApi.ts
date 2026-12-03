@@ -25,7 +25,7 @@ export interface components {
     "RelationshipVerificationRequest": { "verification_status": string };
     "SeedRequest": { "confirm"?: boolean };
     "SplitRequest": { "event_ids": Array<number>; "title"?: string | null };
-    "ValidationError": { "loc": Array<string | number>; "msg": string; "type": string };
+    "ValidationError": { "loc": Array<string | number>; "msg": string; "type": string; "input"?: unknown; "ctx"?: Record<string, unknown> };
     "WeatherBatchRequest": { "locations": Array<components["schemas"]["WeatherLocation"]> };
     "WeatherLocation": { "country_code": string; "country": string; "latitude": number; "longitude": number };
   };

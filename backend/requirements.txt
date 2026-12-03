@@ -1,4 +1,9 @@
-fastapi==0.116.1
+fastapi==0.135.4
+# Pinned explicitly: starlette 1.3.1 clears the PYSEC-2026 advisories
+# against 0.47.3 that FastAPI 0.116's <0.48 pin made unreachable.
+# Verified: full backend suite (415) + OpenAPI contract (additive-only
+# ValidationError fields) on this combination.
+starlette==1.3.1
 uvicorn[standard]==0.35.0
 httpx==0.28.1
 feedparser==6.0.11
