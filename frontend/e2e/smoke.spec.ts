@@ -377,3 +377,37 @@ test("realtime: live status, notifications, historical hold and return to live",
   await page.getByRole("button", { name: "Return to live" }).click();
   await expect(page.getByText(/Live — the globe and feed update/)).toBeVisible();
 });
+
+test("historical explorer: filters, KPIs and results stay in sync", async ({ page, request }) => {
+  await loginAndOpen(page, request);
+  const navigation = page.getByRole("navigation", { name: "Workspace" });
+  await navigation.getByRole("button", { name: /Historical Intelligence/ }).click();
+
+  await expect(page.getByRole("heading", { name: "Historical Event Explorer" })).toBeVisible();
+  // KPI strip and results render from the seeded record.
+  await expect(page.getByText("matching events")).toBeVisible();
+  await expect(page.getByRole("button", { name: "7D" })).toHaveAttribute("aria-pressed", "true");
+
+  // Quick range switching keeps a single active preset.
+  await page.getByRole("button", { name: "24H" }).click();
+  await expect(page.getByRole("button", { name: "24H" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "7D" })).toHaveAttribute("aria-pressed", "false");
+
+  // Custom range validation rejects an inverted range without applying it.
+  await page.getByRole("button", { name: "Custom" }).click();
+  await page.getByLabel("Start date").fill("2026-12-02");
+  await page.getByLabel("End date").fill("2026-12-01");
+  await page.getByRole("button", { name: "Apply range" }).click();
+  await expect(page.getByRole("alert")).toContainText(/End date cannot be earlier/);
+
+  // Search narrows the scope and the count line follows.
+  await page.getByLabel("Search historical events").fill("zzzz-no-match");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page.getByText("No events match this scope")).toBeVisible();
+  await page.getByRole("button", { name: "Clear all filters" }).first().click();
+  await expect(page.getByText("matching events")).toBeVisible();
+
+  const accessibility = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  const serious = accessibility.violations.filter((violation) => ["critical", "serious"].includes(violation.impact || ""));
+  expect(serious, JSON.stringify(serious.map(({ id, description, nodes }) => ({ id, description, count: nodes.length })))).toEqual([]);
+});

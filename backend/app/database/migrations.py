@@ -878,6 +878,29 @@ def _m017_alert_watchlists(conn: sqlite3.Connection) -> None:
     add_column(conn, "alerts", "assigned_to", "INTEGER")
 
 
+def _m018_historical_explorer_indexes(conn: sqlite3.Connection) -> None:
+    # Historical Event Explorer (brief §14/§15): occurrence-time range
+    # scans are the explorer's hot path. `occurred_at` is the canonical
+    # event-occurrence column (migration 003) but had no index; the
+    # existing idx_events_event_time covers the legacy column only.
+    # Additive indexes only — no data changes, rollback = DROP INDEX.
+    add_index(conn, "idx_events_occurred", "events(occurred_at DESC)")
+    add_index(
+        conn,
+        "idx_events_occurred_country",
+        "events(occurred_at DESC, country_code)",
+    )
+    # The explorer's occurrence predicate is julianday(COALESCE(...))
+    # for timezone-safe comparison, which a plain column index cannot
+    # serve; an expression index on the identical expression can
+    # (verified with EXPLAIN QUERY PLAN).
+    add_index(
+        conn,
+        "idx_events_occurrence_expr",
+        "events(julianday(COALESCE(occurred_at, event_time)))",
+    )
+
+
 def _m013_evaluation_runs(conn: sqlite3.Connection) -> None:
     # Intelligence evaluation history (Phase 4). Additive only: two
     # new tables, no changes to existing schema or data. Article
@@ -938,6 +961,7 @@ MIGRATIONS: list[Migration] = [
     Migration(15, "situations", _m015_situations),
     Migration(16, "analyst_intelligence", _m016_analyst_intelligence),
     Migration(17, "alert_watchlists", _m017_alert_watchlists),
+    Migration(18, "historical_explorer_indexes", _m018_historical_explorer_indexes),
 ]
 
 LATEST_VERSION = max(m.version for m in MIGRATIONS)

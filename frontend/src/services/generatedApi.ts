@@ -102,6 +102,7 @@ export interface ApiPaths {
   "GET /api/intelligence/events/{event_id}/related": unknown;
   "GET /api/intelligence/events/{event_id}/sources": unknown;
   "GET /api/intelligence/events/{event_id}/timeline": unknown;
+  "GET /api/intelligence/explore": unknown;
   "GET /api/intelligence/history": unknown;
   "GET /api/intelligence/trends": unknown;
   "GET /api/interactions/summary": unknown;

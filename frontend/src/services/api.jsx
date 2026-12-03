@@ -247,6 +247,11 @@ export const getHistoricalIntelligence = async (start, end, options = {}) => {
   return response.data;
 };
 
+export const getHistoricalExplore = async (params) => {
+  const response = await api.get("/intelligence/explore", { params });
+  return response.data;
+};
+
 export const getHistoricalTrends = async (start, end, options = {}) => {
   const response = await api.get("/intelligence/trends", {
     params: { start, end, ...options },

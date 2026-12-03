@@ -1,0 +1,172 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const api = vi.hoisted(() => ({
+  getHistoricalExplore: vi.fn(),
+  compareHistoricalPeriods: vi.fn(),
+}));
+
+vi.mock("../services/api.jsx", () => api);
+
+const { default: HistoricalIntelligenceDashboard } = await import(
+  "./HistoricalIntelligenceDashboard.jsx"
+);
+
+const exploreResponse = (overrides = {}) => ({
+  start: "2026-11-26T00:00:00Z",
+  end: "2026-12-03T00:00:00Z",
+  total: 2,
+  page: 1,
+  page_size: 25,
+  total_pages: 1,
+  items: [
+    {
+      id: 11, title: "Harbour protest grows", summary: "Workers gather at the port.",
+      category: "protest_unrest", country: "Sri Lanka", country_code: "LK",
+      location_text: "Colombo", occurred_at: "2026-12-01T09:00:00Z",
+      occurred_at_precision: "timestamp", importance: 9, confidence: 0.8,
+      reporting_volume: 14, sources: ["Wire Service", "Daily Paper"],
+    },
+    {
+      id: 12, title: "Unscored wire brief", summary: "",
+      category: "natural_disaster", country: "Sri Lanka", country_code: "LK",
+      location_text: null, occurred_at: "2026-12-02T09:00:00Z",
+      occurred_at_precision: "day", importance: null, confidence: null,
+      reporting_volume: 1, sources: [],
+    },
+  ],
+  statistics: {
+    summary: {
+      events: 2, articles: 15, major_events: 1, countries: 1,
+      average_importance: 9.0, average_confidence: 0.8, confidence_coverage: 0.5,
+    },
+  },
+  trend: [
+    { day: "2026-12-01", events: 1, articles: 14 },
+    { day: "2026-12-02", events: 1, articles: 1 },
+  ],
+  facets: {
+    countries: [{ code: "LK", name: "Sri Lanka", count: 2 }],
+    categories: [
+      { category: "protest_unrest", count: 1 },
+      { category: "natural_disaster", count: 1 },
+    ],
+    sources: [{ source: "Wire Service", count: 1 }],
+    actors: [{ id: 5, name: "Dock Workers Union", count: 1 }],
+    regions: ["Asia", "Europe"],
+  },
+  data_quality: { events_without_occurrence_time: 3 },
+  ...overrides,
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  api.getHistoricalExplore.mockResolvedValue(exploreResponse());
+  api.compareHistoricalPeriods.mockResolvedValue({
+    summary: { events_change: 2, articles_change: 5 },
+    category_changes: [{ key: "protest_unrest", before: 0, after: 1 }],
+  });
+});
+
+const lastParams = () => api.getHistoricalExplore.mock.calls.at(-1)[0];
+
+describe("HistoricalIntelligenceDashboard", () => {
+  it("renders synchronized KPIs, trend and event cards from one scope", async () => {
+    render(<HistoricalIntelligenceDashboard onBack={() => {}} onOpenEvent={() => {}} />);
+
+    expect(await screen.findByRole("button", { name: "Harbour protest grows" })).toBeInTheDocument();
+    expect(screen.getByText("Unscored wire brief")).toBeInTheDocument();
+    // Missing scores stay honest: not assessed, never 0.
+    expect(screen.getAllByText("not assessed")).toHaveLength(2);
+    expect(screen.getByText(/2 matching events/)).toBeInTheDocument();
+    expect(screen.getByText(/3 stored events have no occurrence time/)).toBeInTheDocument();
+    expect(screen.getByText(/14 articles · Wire Service, Daily Paper/)).toBeInTheDocument();
+    expect(lastParams()).toMatchObject({ sort: "event_date", direction: "desc", page: 1 });
+  });
+
+  it("opens the existing investigation when an event is clicked", async () => {
+    const user = userEvent.setup();
+    const onOpenEvent = vi.fn();
+    render(<HistoricalIntelligenceDashboard onBack={() => {}} onOpenEvent={onOpenEvent} />);
+    await user.click(await screen.findByRole("button", { name: "Harbour protest grows" }));
+    expect(onOpenEvent).toHaveBeenCalledWith(expect.objectContaining({ id: 11 }));
+  });
+
+  it("switches quick ranges and re-queries", async () => {
+    const user = userEvent.setup();
+    render(<HistoricalIntelligenceDashboard onBack={() => {}} onOpenEvent={() => {}} />);
+    await screen.findByRole("button", { name: "Harbour protest grows" });
+    const callsBefore = api.getHistoricalExplore.mock.calls.length;
+    await user.click(screen.getByRole("button", { name: "24H" }));
+    await waitFor(() => expect(api.getHistoricalExplore.mock.calls.length).toBeGreaterThan(callsBefore));
+    const rangeMs = new Date(lastParams().end) - new Date(lastParams().start);
+    expect(Math.abs(rangeMs - 86400000)).toBeLessThan(60000);
+  });
+
+  it("validates custom ranges and applies a valid one", async () => {
+    const user = userEvent.setup();
+    render(<HistoricalIntelligenceDashboard onBack={() => {}} onOpenEvent={() => {}} />);
+    await screen.findByRole("button", { name: "Harbour protest grows" });
+    await user.click(screen.getByRole("button", { name: "Custom" }));
+
+    const startInput = screen.getByLabelText("Start date");
+    const endInput = screen.getByLabelText("End date");
+    fireEvent.change(startInput, { target: { value: "2026-11-10" } });
+    fireEvent.change(endInput, { target: { value: "2026-11-01" } });
+    await user.click(screen.getByRole("button", { name: "Apply range" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/End date cannot be earlier/);
+    expect(lastParams().start).not.toBe("2026-11-10T00:00:00.000Z");
+
+    fireEvent.change(endInput, { target: { value: "2026-11-20" } });
+    await user.click(screen.getByRole("button", { name: "Apply range" }));
+    await waitFor(() => expect(lastParams().start).toBe("2026-11-10T00:00:00.000Z"));
+  });
+
+  it("sends search and combined filters, shows chips, clears all", async () => {
+    const user = userEvent.setup();
+    render(<HistoricalIntelligenceDashboard onBack={() => {}} onOpenEvent={() => {}} />);
+    await screen.findByRole("button", { name: "Harbour protest grows" });
+
+    await user.type(screen.getByLabelText("Search historical events"), "harbour");
+    await user.click(screen.getByRole("button", { name: "Search" }));
+    await waitFor(() => expect(lastParams().search).toBe("harbour"));
+
+    await user.click(screen.getByRole("button", { name: /Filters \(1\)/ }));
+    await user.click(screen.getByLabelText(/Protest Unrest/));
+    await waitFor(() => expect(lastParams().categories).toBe("protest_unrest"));
+    expect(screen.getByText("Category: Protest Unrest")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Clear all filters" }));
+    await waitFor(() => {
+      expect(lastParams().search).toBeUndefined();
+      expect(lastParams().categories).toBeUndefined();
+    });
+  });
+
+  it("paginates with accurate totals", async () => {
+    const user = userEvent.setup();
+    api.getHistoricalExplore.mockResolvedValue(exploreResponse({ total: 30, total_pages: 2 }));
+    render(<HistoricalIntelligenceDashboard onBack={() => {}} onOpenEvent={() => {}} />);
+    await screen.findByRole("button", { name: "Harbour protest grows" });
+    expect(screen.getByText(/Page 1 of 2 · 30 results/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Next →" }));
+    await waitFor(() => expect(lastParams().page).toBe(2));
+  });
+
+  it("shows an honest empty state and error state with retry", async () => {
+    api.getHistoricalExplore.mockResolvedValue(
+      exploreResponse({ total: 0, total_pages: 0, items: [], trend: [] }),
+    );
+    const { unmount } = render(<HistoricalIntelligenceDashboard onBack={() => {}} onOpenEvent={() => {}} />);
+    expect(await screen.findByText("No events match this scope")).toBeInTheDocument();
+    unmount();
+
+    api.getHistoricalExplore.mockRejectedValueOnce(new Error("down"));
+    render(<HistoricalIntelligenceDashboard onBack={() => {}} onOpenEvent={() => {}} />);
+    expect(await screen.findByText("Historical intelligence unavailable")).toBeInTheDocument();
+    api.getHistoricalExplore.mockResolvedValue(exploreResponse());
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("button", { name: "Harbour protest grows" })).toBeInTheDocument();
+  });
+});
