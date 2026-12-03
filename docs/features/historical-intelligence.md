@@ -189,3 +189,48 @@ Phase 3: integration tests end-to-end (filters ↔ stats ↔ pages),
 event-detail navigation. Phase 4: live visual QA at desktop/tablet/
 mobile via the dev server, performance before/after on a 1,500-event
 seed, full gates, docs.
+
+## Implementation record (2026-12-03)
+
+Phase 1 (backend, commit `76a2262` + expression-index follow-up):
+`GET /api/intelligence/explore` accepts `start`, `end` (required,
+validated, start < end), `search`, `countries`, `regions` (continent
+names from the existing country→continent mapping), `categories`,
+`actors` (entity ids), `sources` (article source names),
+`min_importance`, `min_confidence`, `sort` (event_date, importance,
+confidence, reporting_volume, recently_updated), `direction`, `page`,
+`page_size`. One shared predicate builder drives items, total,
+statistics, daily trend and facets — synchronization by construction.
+Historical filtering uses occurrence time
+(`COALESCE(occurred_at, event_time)`); ingestion time is never a
+fallback, and the response reports `events_without_occurrence_time`.
+Legacy history/trends/categories/countries endpoints were moved to the
+same occurrence semantics. Migration 18 adds `occurred_at` indexes and
+an expression index on `julianday(COALESCE(occurred_at, event_time))`
+(EXPLAIN QUERY PLAN: the range predicate now SEARCHes it). Rollback:
+drop the indexes; no data is touched.
+
+Phase 2 (frontend, commit `8f195fb`): dashboard rewritten on tokens +
+workspace primitives — preset/custom date controls with validation,
+search, facet filters with counts, chips + Clear all, synchronized
+KPIs (missing confidence = "not assessed" with coverage hint), SVG
+trend with screen-reader table, category/country distributions,
+period comparison gated to its supported scope, event cards with
+provenance, pagination, honest empty/error states, click-through to
+EventInvestigation (`App.jsx` passes `onOpenEvent`).
+
+Phase 3/4 QA: 10 backend API tests (boundaries, occurrence vs
+ingestion, combined filters, actor/article search, confidence
+semantics, sorting incl. nulls-last, stable pagination, stats sync),
+7 frontend component tests, 1 Playwright E2E (filters/KPIs/axe).
+Performance on a 1,500-event in-process seed: explore median 9.1 ms
+vs legacy `/history` 7.7 ms, while returning statistics, trend,
+facets and a result page in one response (~13 KB). Visual QA via the
+live dev preview (5174 → API 8001, seeded demo data) plus CI
+Playwright/axe; no local browser is available in the sandbox, so
+pixel-level screenshots are CI-side evidence only.
+
+Deferred (per brief scope): multi-year/decade exploration, historical
+map/timeline replay, conflict analysis workspace, actor network,
+reports/AI assistant, new data providers (UCDP/ACLED), conflict-type
+filter (no reliable classification exists — not invented).
