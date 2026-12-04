@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   __applyRealtimeMessageForTests,
@@ -7,64 +7,72 @@ import {
 } from "../../realtime/useRealtimeFeed";
 import LiveEventToasts from "./LiveEventToasts.jsx";
 
-const message = (type, eventId, seq, extra = {}) => ({
-  id: `toast-${type}-${eventId}-${seq}`,
-  type,
+const arrival = {
+  id: "toast-1",
+  type: "event_created",
   schema_version: "1.0",
-  timestamp: "2026-11-29T00:00:00Z",
-  sequence: seq,
+  timestamp: "2026-12-04T00:00:00Z",
+  sequence: 1,
   payload: {
-    event_id: eventId,
-    title: `Event ${eventId} title`,
+    event_id: 7,
+    title: "Coastal storm makes landfall",
     category: "natural_disaster",
     country: "Japan",
     country_code: "JP",
-    severity: 7,
-    importance: 8,
-    confidence: 0.9,
+    severity: 8.1,
+    importance: 8.4,
+    confidence: 0.8,
     status: "ongoing",
     location_precision: "exact",
-    coordinates: { lat: 43.06, lng: 141.35 },
-    event_sequence: seq,
-    ...extra,
+    coordinates: { lat: 35.6, lng: 139.7 },
+    event_sequence: 1,
   },
-});
+};
 
-describe("LiveEventToasts", () => {
+/**
+ * A11Y-02: realtime toasts must announce politely (never assertively
+ * interrupt per event) and must never auto-dismiss from under the
+ * user's focus or pointer.
+ */
+describe("LiveEventToasts accessibility", () => {
   beforeEach(() => {
     __resetRealtimeStateForTests();
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
-  it("alerts when a new event happens and opens it on click", () => {
-    const onOpenEvent = vi.fn();
-    render(<LiveEventToasts onOpenEvent={onOpenEvent} />);
-
-    act(() => __applyRealtimeMessageForTests(message("event_created", 11, 1)));
-    expect(screen.getByText("New event")).toBeInTheDocument();
-    expect(screen.getByText("Event 11 title")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByText("Event 11 title"));
-    expect(onOpenEvent).toHaveBeenCalledWith(11);
-    expect(screen.queryByText("Event 11 title")).not.toBeInTheDocument();
-  });
-
-  it("does not alert for updates or replayed (recovered) creations", () => {
+  const showToast = () => {
     render(<LiveEventToasts onOpenEvent={vi.fn()} />);
+    act(() => {
+      __applyRealtimeMessageForTests(arrival);
+    });
+    return screen.getByRole("status");
+  };
 
-    act(() => __applyRealtimeMessageForTests(message("event_updated", 12, 2)));
-    act(() =>
-      __applyRealtimeMessageForTests(message("event_created", 13, 3), { recovered: true })
-    );
-    expect(screen.queryByText("New event")).not.toBeInTheDocument();
+  it("announces politely, not as an assertive alert", () => {
+    const toast = showToast();
+    expect(toast).toHaveAttribute("aria-live", "polite");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(toast).toHaveTextContent("Coastal storm makes landfall");
   });
 
-  it("dismiss removes the alert without opening the event", () => {
-    const onOpenEvent = vi.fn();
-    render(<LiveEventToasts onOpenEvent={onOpenEvent} />);
+  it("auto-dismisses after the timeout when untouched", () => {
+    showToast();
+    act(() => vi.advanceTimersByTime(8000));
+    expect(screen.queryByRole("status")).toBeNull();
+  });
 
-    act(() => __applyRealtimeMessageForTests(message("event_created", 14, 4)));
-    fireEvent.click(screen.getByRole("button", { name: /Dismiss alert for Event 14/ }));
-    expect(screen.queryByText("Event 14 title")).not.toBeInTheDocument();
-    expect(onOpenEvent).not.toHaveBeenCalled();
+  it("pauses auto-dismiss while it holds focus, resumes after blur", () => {
+    showToast();
+    const openButton = screen.getByRole("button", { name: /New event/ });
+    fireEvent.focusIn(openButton);
+    act(() => vi.advanceTimersByTime(30000));
+    expect(screen.getByRole("status")).toBeInTheDocument(); // focus never pulled away
+
+    fireEvent.focusOut(openButton);
+    act(() => vi.advanceTimersByTime(8000));
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });

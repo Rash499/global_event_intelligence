@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../../services/api.jsx", () => ({
@@ -75,7 +76,33 @@ describe("AuthLanding", () => {
     expect(screen.getByLabelText(/^Email$/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/^Password$/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Sign in to the map/i })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: /Sign in/i })).toHaveAttribute("aria-selected", "true");
+    // Mode switch is a toggle, not a tabs pattern (A11Y-04).
+    expect(screen.getByRole("button", { name: /^Sign in$/i })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("tab")).toBeNull();
+  });
+
+  it("ties empty-field errors to the field and moves focus there (A11Y-05)", async () => {
+    const user = userEvent.setup();
+    render(<AuthLanding />);
+    await user.click(screen.getByRole("button", { name: /Sign in to the map/i }));
+    const email = screen.getByLabelText(/^Email$/i);
+    expect(email).toHaveAttribute("aria-invalid", "true");
+    expect(email).toHaveAttribute("aria-describedby", "auth-error-email");
+    expect(screen.getByText("Please enter your email address.")).toBeInTheDocument();
+    expect(email).toHaveFocus();
+  });
+
+  it("ties a whitespace-only name error to the name field in register mode (UIX-05 + A11Y-05)", async () => {
+    const user = userEvent.setup();
+    render(<AuthLanding />);
+    await user.click(screen.getByRole("button", { name: /^Register$/i }));
+    const name = screen.getByLabelText(/^Name$/i);
+    await user.type(name, "   ");
+    await user.type(screen.getByLabelText(/^Email$/i), "r@example.com");
+    await user.click(screen.getByRole("button", { name: /Create account/i }));
+    expect(name).toHaveAttribute("aria-invalid", "true");
+    expect(name).toHaveAttribute("aria-describedby", "auth-error-name");
+    expect(name).toHaveFocus();
   });
 
   it("does not render register-only fields while signing in", () => {

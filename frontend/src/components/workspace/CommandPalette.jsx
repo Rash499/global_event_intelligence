@@ -37,7 +37,7 @@ export default function CommandPalette({ open, onClose, onNavigate, onOpenEvent,
       const root = paletteRef.current;
       if (!root) return;
       const focusable = root.querySelectorAll(
-        "input, button, [tabindex]:not([tabindex='-1'])",
+        "input, button:not([tabindex='-1']), [tabindex]:not([tabindex='-1'])",
       );
       if (!focusable.length) return;
       const first = focusable[0];
@@ -208,12 +208,30 @@ export default function CommandPalette({ open, onClose, onNavigate, onOpenEvent,
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search events, countries, entities, sources — or jump to a section"
             aria-label="Search query"
+            role="combobox"
+            aria-expanded={items.length > 0}
+            aria-haspopup="listbox"
             aria-controls="command-results"
             aria-activedescendant={items[cursor] ? `cmd-item-${items[cursor].key}` : undefined}
             autoComplete="off"
           />
           <kbd>Esc</kbd>
         </div>
+
+        {/* Status announcements (A11Y-01): result counts and states are
+            announced politely; the visual notes below stay for sighted
+            users. */}
+        <p className="sr-only" role="status">
+          {loading
+            ? "Searching stored reporting…"
+            : error
+              ? `Search failed: ${error}`
+              : query.trim().length >= 2
+                ? items.length === 0
+                  ? "No matching commands or stored results."
+                  : `${items.length} result${items.length === 1 ? "" : "s"} available. Use arrow keys and Enter to open one.`
+                : `${items.length} commands available.`}
+        </p>
 
         <div className="ws-palette-results" id="command-results" role="listbox" aria-label="Results">
           {loading && <p className="ws-palette-note">Searching stored reporting…</p>}
@@ -227,6 +245,7 @@ export default function CommandPalette({ open, onClose, onNavigate, onOpenEvent,
               id={`cmd-item-${item.key}`}
               type="button"
               role="option"
+              tabIndex={-1}
               aria-selected={index === cursor}
               className={`ws-palette-item ${index === cursor ? "is-active" : ""}`}
               onMouseEnter={() => setCursor(index)}

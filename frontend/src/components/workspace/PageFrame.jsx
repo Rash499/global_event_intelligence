@@ -12,7 +12,7 @@
 export default function PageFrame({ children, footer = null, className = "" }) {
   return (
     <>
-      <main className={`app app-page ${className}`.trim()}>{children}</main>
+      <main id="main-content" tabIndex={-1} className={`app app-page ${className}`.trim()}>{children}</main>
       {footer}
     </>
   );

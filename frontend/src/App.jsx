@@ -233,6 +233,11 @@ function IntelligenceWorkspace({ user, onLogout }) {
 
   const chrome = (content) => (
     <div className={isMapWorkspace ? "app-root is-map" : "app-root"}>
+      {/* Bypass block (A11Y-03): first Tab stop; jumps past the header
+          and navigation rail into the view's <main>. */}
+      <a className="skip-link" href="#main-content">
+        Skip to main content
+      </a>
       <WorkspaceHeader
         onNavigate={navigate}
         onOpenSearch={() => setPaletteOpen(true)}
@@ -282,7 +287,7 @@ function IntelligenceWorkspace({ user, onLogout }) {
         );
       case "weather-detail":
         return (
-          <main className="app-page weather-brief-page">
+          <main id="main-content" tabIndex={-1} className="app-page weather-brief-page">
             <WeatherDashboard
               weather={selectedWeather}
               weatherList={weather}
@@ -339,13 +344,13 @@ function IntelligenceWorkspace({ user, onLogout }) {
         );
       case "situations":
         return (
-          <main className="app app-page">
+          <main id="main-content" tabIndex={-1} className="app app-page">
             <SituationsView onSelectEvent={openEvent} onNavigate={navigate} />
           </main>
         );
       case "cases":
         return (
-          <main className="app app-page">
+          <main id="main-content" tabIndex={-1} className="app app-page">
             <CasesView onSelectEvent={openEvent} />
           </main>
         );

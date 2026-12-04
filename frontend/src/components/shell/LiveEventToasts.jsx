@@ -20,17 +20,28 @@ export default function LiveEventToasts({ onOpenEvent }) {
   const [toasts, setToasts] = useState([]);
   const shownKeys = useRef(new Set());
   const timers = useRef(new Map());
+  // Toasts the user is interacting with: auto-dismiss pauses while a
+  // toast is hovered or holds keyboard focus (A11Y-02 — an element
+  // must never be removed from under the user's focus or pointer).
+  const pausedKeys = useRef(new Set());
+
+  const scheduleDismiss = (key) => {
+    const existing = timers.current.get(key);
+    if (existing) window.clearTimeout(existing);
+    const timer = window.setTimeout(() => {
+      timers.current.delete(key);
+      if (pausedKeys.current.has(key)) return; // safety net; pause clears timers too
+      setToasts((current) => current.filter((toast) => toast.key !== key));
+    }, AUTO_DISMISS_MS);
+    timers.current.set(key, timer);
+  };
 
   useEffect(() => {
     const arrival = feed.lastArrival;
     if (!arrival || shownKeys.current.has(arrival.key)) return;
     shownKeys.current.add(arrival.key);
     setToasts((current) => [arrival, ...current].slice(0, MAX_TOASTS));
-    const timer = window.setTimeout(() => {
-      setToasts((current) => current.filter((toast) => toast.key !== arrival.key));
-      timers.current.delete(arrival.key);
-    }, AUTO_DISMISS_MS);
-    timers.current.set(arrival.key, timer);
+    scheduleDismiss(arrival.key);
   }, [feed.lastArrival]);
 
   useEffect(
@@ -47,13 +58,37 @@ export default function LiveEventToasts({ onOpenEvent }) {
     const timer = timers.current.get(key);
     if (timer) window.clearTimeout(timer);
     timers.current.delete(key);
+    pausedKeys.current.delete(key);
     setToasts((current) => current.filter((toast) => toast.key !== key));
+  };
+
+  const pauseDismiss = (key) => {
+    pausedKeys.current.add(key);
+    const timer = timers.current.get(key);
+    if (timer) window.clearTimeout(timer);
+    timers.current.delete(key);
+  };
+
+  const resumeDismiss = (key) => {
+    pausedKeys.current.delete(key);
+    scheduleDismiss(key);
   };
 
   return (
     <div className="live-event-toasts">
       {toasts.map(({ key, event }) => (
-        <div key={key} className="live-event-toast" role="alert" aria-live="assertive">
+        <div
+          key={key}
+          className="live-event-toast"
+          role="status"
+          aria-live="polite"
+          onMouseEnter={() => pauseDismiss(key)}
+          onMouseLeave={() => resumeDismiss(key)}
+          onFocus={() => pauseDismiss(key)}
+          onBlur={(blurEvent) => {
+            if (!blurEvent.currentTarget.contains(blurEvent.relatedTarget)) resumeDismiss(key);
+          }}
+        >
           <span className="event-alert-indicator" aria-hidden="true" />
           <button
             type="button"

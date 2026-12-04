@@ -176,3 +176,49 @@ describe("CommandPalette focus containment (QA UIX-03)", () => {
     expect(onClose).toHaveBeenCalled();
   });
 });
+
+describe("CommandPalette combobox semantics (A11Y-01)", () => {
+  it("uses a combobox + listbox pattern with non-tabbable options and live announcements", async () => {
+    const user = userEvent.setup();
+    render(
+      <CommandPalette open onClose={() => {}} onNavigate={() => {}} onOpenEvent={() => {}} onOpenCountry={() => {}} />
+    );
+    const input = screen.getByLabelText("Search query");
+    expect(input).toHaveAttribute("role", "combobox");
+    expect(input).toHaveAttribute("aria-haspopup", "listbox");
+
+    await user.type(input, "ceasefire talks");
+    // Stored search results arrive (mocked): 1 event + 1 entity + 1 country.
+    const options = await screen.findAllByRole("option");
+    expect(options.length).toBeGreaterThanOrEqual(3);
+    for (const option of options) {
+      expect(option).toHaveAttribute("tabindex", "-1");
+    }
+    expect(input).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("status")).toHaveTextContent(/results? available/);
+  });
+
+  it("keeps Tab inside the combobox instead of walking every result", async () => {
+    const user = userEvent.setup();
+    render(
+      <CommandPalette open onClose={() => {}} onNavigate={() => {}} onOpenEvent={() => {}} onOpenCountry={() => {}} />
+    );
+    const input = screen.getByLabelText("Search query");
+    await waitFor(() => expect(input).toHaveFocus());
+    await user.tab();
+    expect(input).toHaveFocus();
+  });
+
+  it("opens the active result with arrows + Enter from the keyboard", async () => {
+    const user = userEvent.setup();
+    const onOpenEvent = vi.fn();
+    render(
+      <CommandPalette open onClose={() => {}} onNavigate={() => {}} onOpenEvent={onOpenEvent} onOpenCountry={() => {}} />
+    );
+    const input = screen.getByLabelText("Search query");
+    await user.type(input, "ceasefire talks");
+    await screen.findAllByRole("option");
+    await user.keyboard("{Enter}");
+    expect(onOpenEvent).toHaveBeenCalledWith(expect.objectContaining({ id: 11 }));
+  });
+});

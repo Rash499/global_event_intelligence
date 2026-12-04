@@ -42,7 +42,7 @@ test("login, map loads, alerts view is accessible", async ({ page, request }) =>
   await expect(page.getByRole("heading", { name: /Alerts & anomalies/ })).toBeVisible();
   await expect(page.getByText("Alert sensitivity", { exact: true })).toBeVisible();
 
-  const accessibility = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  const accessibility = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   const serious = accessibility.violations.filter((violation) => ["critical", "serious"].includes(violation.impact || ""));
   expect(serious, JSON.stringify(serious.map(({ id, description, nodes }) => ({ id, description, count: nodes.length })))).toEqual([]);
 });
@@ -407,7 +407,47 @@ test("historical explorer: filters, KPIs and results stay in sync", async ({ pag
   await page.getByRole("button", { name: "Clear all filters" }).first().click();
   await expect(page.getByText("matching events")).toBeVisible();
 
-  const accessibility = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  const accessibility = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
   const serious = accessibility.violations.filter((violation) => ["critical", "serious"].includes(violation.impact || ""));
   expect(serious, JSON.stringify(serious.map(({ id, description, nodes }) => ({ id, description, count: nodes.length })))).toEqual([]);
+});
+
+test("keyboard: skip link, command palette focus, and Escape restoration", async ({ page, request }) => {
+  await loginAndOpen(page, request);
+
+  // Skip link is the first Tab stop and lands focus in <main> (A11Y-03).
+  await page.keyboard.press("Tab");
+  const skipLink = page.getByRole("link", { name: "Skip to main content" });
+  await expect(skipLink).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect
+    .poll(() => page.evaluate(() => document.activeElement?.id))
+    .toBe("main-content");
+
+  // Command palette: Ctrl+K focuses the combobox, Tab stays inside,
+  // arrows + Enter navigate, Escape closes and returns focus (A11Y-01).
+  await page.keyboard.press("Control+k");
+  const combobox = page.getByRole("combobox", { name: "Search query" });
+  await expect(combobox).toBeVisible();
+  await expect(combobox).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(combobox).toBeFocused();
+  await page.keyboard.type("events");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Search and commands" })).toHaveCount(0);
+});
+
+test("responsive sweep includes the 320px floor with no horizontal overflow", async ({ page, request }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await loginAndOpen(page, request);
+  const overflow = await page.evaluate(() => ({
+    doc: document.documentElement.scrollWidth,
+    win: window.innerWidth,
+  }));
+  expect(overflow.doc).toBeLessThanOrEqual(overflow.win);
+  // Mobile navigation still opens and names its state.
+  const burger = page.getByRole("button", { name: "Sections" });
+  await burger.click();
+  await expect(burger).toHaveAttribute("aria-expanded", "true");
 });
