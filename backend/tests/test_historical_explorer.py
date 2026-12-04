@@ -210,11 +210,11 @@ def test_search_matches_article_descriptions_without_duplicates(client, conn):
 def test_summary_includes_canonical_severity_bands(client, conn):
     severities = [9.0, 8.5, 7.0, 5.0, 3.0, 1.0]
     for index, severity in enumerate(severities):
-        insert_event(conn, index, severity=severity)
-    unassessed = insert_event(conn, 99, severity=5.0)
+        raw_event(conn, f"Band {index}", "2026-12-01T10:00:00Z", severity=severity)
+    unassessed = raw_event(conn, "Unassessed band", "2026-12-01T11:00:00Z", severity=5.0)
     conn.execute("UPDATE events SET severity = NULL WHERE id = ?", (unassessed,))
     conn.commit()
-    body = client.get("/api/intelligence/explore?preset=30d").json()
+    body = explore(client).json()
     bands = body["statistics"]["summary"]["severity_bands"]
     assert bands == {
         "critical": 2, "high": 1, "moderate": 1,
