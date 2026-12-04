@@ -464,7 +464,7 @@ test("analyse: secondary tabs reach the Analytics Overview and drill-downs work"
   const tabs = page.getByRole("navigation", { name: "Analyse sections" });
   await tabs.getByRole("button", { name: /Overview/ }).click();
   await expect(page.getByRole("heading", { name: "Analytics Overview" })).toBeVisible();
-  await expect(page.getByText("Reported events")).toBeVisible();
+  await expect(page.getByText("Reported events", { exact: true })).toBeVisible();
   await expect(page.getByText("Severity distribution")).toBeVisible();
 
   // Period switch keeps one synchronized scope.
