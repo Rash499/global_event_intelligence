@@ -58,3 +58,19 @@ category/source bars and KPI actions → Historical Intelligence.
   real-world incident frequency; occurrence time stated on the page.
 - Missing values render as "—"; nothing is zero-filled or invented.
 - Page is lazy-loaded; no map/globe code enters its chunk.
+
+## Outcome (as implemented)
+
+- `analytics` route live behind the Analyse tab strip; rail and its
+  guard tests untouched (10 sections, 3 groups).
+- Analytics Overview ships as a 7.1 kB raw / 2.8 kB gzip lazy chunk;
+  eager bundle moved 126.4 → 127.2 kB gzip (budget script green).
+- Countries and Historical Intelligence received navigation and
+  readability polish only — their workflows, filters, synchronized
+  statistics and pagination are byte-identical in behaviour, covered
+  by their existing suites (321 frontend tests green).
+- Entities gained the two data-supported analytics the audit found
+  missing (type distribution, most-mentioned), computed from the
+  existing list response with listed-set labelling.
+- Full before/after evidence, file inventory and limitations:
+  `docs/design/ANALYSE-IMPLEMENTATION-REPORT.md`.
