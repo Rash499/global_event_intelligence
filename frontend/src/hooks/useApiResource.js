@@ -20,20 +20,29 @@ export function useApiResource(fetcher, deps = [], options = {}) {
   const [updatedAt, setUpdatedAt] = useState(null);
   const mounted = useRef(true);
   const requestId = useRef(0);
+  const controllerRef = useRef(null);
   const fetcherRef = useRef(fetcher);
   fetcherRef.current = fetcher;
 
   const run = useCallback(async () => {
     const id = ++requestId.current;
+    // Cancel the previous in-flight request: the request-id guard keeps
+    // state correct, but without abort the obsolete response still
+    // downloads and parses (frontend performance Phase 1). Fetchers may
+    // accept the AbortSignal; those that ignore it are unaffected.
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
     setLoading(true);
     setError(null);
     try {
-      const result = await fetcherRef.current();
+      const result = await fetcherRef.current(controller.signal);
       if (!mounted.current || id !== requestId.current) return;
       setData(result);
       setUpdatedAt(new Date().toISOString());
     } catch (caught) {
       if (!mounted.current || id !== requestId.current) return;
+      if (controller.signal.aborted || caught?.code === "ERR_CANCELED") return;
       setError(caught);
     } finally {
       if (mounted.current && id === requestId.current) setLoading(false);
@@ -44,6 +53,7 @@ export function useApiResource(fetcher, deps = [], options = {}) {
     mounted.current = true;
     return () => {
       mounted.current = false;
+      controllerRef.current?.abort();
     };
   }, []);
 

@@ -11,6 +11,7 @@ import {
   featurePath,
   pointPlainLabel,
   projectEquirectangular,
+  visibleLatLngBounds,
 } from "./flatMapProjection.jsx";
 
 const MIN_ZOOM = 1;
@@ -45,11 +46,26 @@ export default function FlatMap({
   boundaries = true,
   // {dir: "in"|"out", nonce}: step the zoom.
   zoomSignal = null,
+  // Viewport reporting for viewport-aware data loading: called
+  // (debounced) with geographic bounds when zoomed in, null at the
+  // full-world view. The globe does not report bounds (camera-derived
+  // bounds are approximate); the flat map's are exact.
+  onViewportChange = null,
 }) {
   const [features, setFeatures] = useState([]);
   const [loadError, setLoadError] = useState(false);
   const [view, setView] = useState({ scale: 1, tx: 0, ty: 0 });
   const [drag, setDrag] = useState(null);
+
+  useEffect(() => {
+    if (!onViewportChange) return undefined;
+    // Debounced: panning must not fire a fetch per animation frame.
+    const timer = window.setTimeout(
+      () => onViewportChange(visibleLatLngBounds(view)),
+      350
+    );
+    return () => window.clearTimeout(timer);
+  }, [view, onViewportChange]);
 
   useEffect(() => {
     if (!focusPoint) return;

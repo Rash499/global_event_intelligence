@@ -7,6 +7,7 @@ import {
   featurePath,
   pointPlainLabel,
   projectEquirectangular,
+  visibleLatLngBounds,
 } from "./flatMapProjection.jsx";
 
 describe("flatMapProjection", () => {
@@ -46,6 +47,23 @@ describe("flatMapProjection", () => {
     expect(countryCodeOf({ properties: { ISO_A2: "JP" } })).toBe("JP");
     expect(countryCodeOf({ properties: { ISO_A2: "-99", ISO_A2_E: "FR" } })).toBe(null);
     expect(countryCodeOf({ properties: {} })).toBe(null);
+  });
+
+  it("computes visible bounds only when zoomed, clamped to the world", () => {
+    expect(visibleLatLngBounds({ scale: 1, tx: 0, ty: 0 })).toBeNull();
+    expect(visibleLatLngBounds(null)).toBeNull();
+    // Centred on Tokyo (139.7, 35.7) at focus zoom.
+    const [x, y] = projectEquirectangular(139.7, 35.7);
+    const bounds = visibleLatLngBounds({
+      scale: 2.6,
+      tx: FLAT_VIEW_W / 2 - x * 2.6,
+      ty: FLAT_VIEW_H / 2 - y * 2.6,
+    });
+    expect(bounds.west).toBeLessThan(139.7);
+    expect(bounds.east).toBeGreaterThan(139.7);
+    expect(bounds.south).toBeLessThan(35.7);
+    expect(bounds.north).toBeGreaterThan(35.7);
+    expect(bounds.north).toBeLessThanOrEqual(90);
   });
 
   it("labels clusters and aggregates as derived positions, never as events", () => {

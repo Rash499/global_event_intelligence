@@ -35,17 +35,14 @@ export default defineConfig({
     allowedHosts: true,
   },
   build: {
-    rollupOptions: {
-      output: {
-        // Keep the heavy 3D stack out of the app chunk so it can cache independently.
-        manualChunks: {
-          three: ["three"],
-          globe: ["globe.gl"],
-          react: ["react", "react-dom"],
-        },
-      },
-    },
-    // The globe bundle is legitimately large; the warning is noise.
+    // No manualChunks (frontend performance Phase 2): the old object
+    // form forced three/globe.gl into named chunks, and Rollup placed a
+    // shared CJS-interop helper in the globe chunk that the entry then
+    // imported statically — modulepreloading 1.7 MB of 3D stack for
+    // every visitor, including the signed-out landing page. Lazy
+    // React.lazy boundaries (MapView surfaces, AuthLanding globe) now
+    // define the split; Rollup's automatic chunking keeps the 3D stack
+    // in the lazy closure where it belongs.
     chunkSizeWarningLimit: 1300,
   },
   test: {

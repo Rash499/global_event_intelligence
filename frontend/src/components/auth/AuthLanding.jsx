@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 
-import Globe from "../Globe";
+// Lazy: the decorative landing globe must not pull the three/globe.gl
+// stack into the initial bundle every signed-out visitor downloads.
+const Globe = lazy(() => import("../Globe"));
 import { useAuth } from "./AuthContext";
 import { getEventHistory, getGlobalStatistics, getProviders } from "../../services/api.jsx";
 import { formatNumber, severityBand } from "../../services/format.jsx";
@@ -175,14 +177,16 @@ export default function AuthLanding() {
       {/* ---------------- stage: globe + card ---------------- */}
       <div className="auth-stage">
         <div className="auth-globe" aria-hidden="true">
-          <Globe
-            mode="events"
-            events={events}
-            weather={[]}
-            onSelectEvent={() => {}}
-            onSelectWeather={() => {}}
-            onSelectCountry={() => {}}
-          />
+          <Suspense fallback={null}>
+            <Globe
+              mode="events"
+              events={events}
+              weather={[]}
+              onSelectEvent={() => {}}
+              onSelectWeather={() => {}}
+              onSelectCountry={() => {}}
+            />
+          </Suspense>
         </div>
 
         <section className="auth-card" aria-labelledby="auth-title">

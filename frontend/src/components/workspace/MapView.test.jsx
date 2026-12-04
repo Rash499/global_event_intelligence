@@ -172,17 +172,18 @@ describe("MapView", () => {
     await waitFor(() =>
       expect(floodTitleVisible()).toBe(true)
     );
-    expect(screen.getByTestId("globe")).toBeInTheDocument();
+    // Surfaces are lazy chunks: wait for the chunk to resolve.
+    expect(await screen.findByTestId("globe")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Flat map" }));
-    expect(screen.getByTestId("flat-map")).toBeInTheDocument();
+    expect(await screen.findByTestId("flat-map")).toBeInTheDocument();
     expect(screen.queryByTestId("globe")).not.toBeInTheDocument();
     // The flat surface receives the same points (pin + country aggregate).
     const flatProps = globeProps.mock.calls.at(-1)[0];
     expect(flatProps.events).toHaveLength(2);
 
     fireEvent.click(screen.getByRole("button", { name: "Globe" }));
-    expect(screen.getByTestId("globe")).toBeInTheDocument();
+    expect(await screen.findByTestId("globe")).toBeInTheDocument();
   });
 
   it("has no playback timeline under the map, only window presets", async () => {

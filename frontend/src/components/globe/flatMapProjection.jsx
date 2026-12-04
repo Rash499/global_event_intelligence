@@ -58,6 +58,28 @@ export function countryNameOf(feature) {
   return props.NAME || props.ADMIN || "Unknown";
 }
 
+/**
+ * Geographic bounds of the visible flat-map region for a view transform
+ * {scale, tx, ty} over the equirectangular canvas. Returns null at the
+ * full-world zoom (scale 1), where no viewport filtering applies.
+ * Longitude is clamped to [-180, 180]; the canvas never wraps.
+ */
+export function visibleLatLngBounds(view) {
+  if (!view || !(view.scale > 1)) return null;
+  const inverse = (px, py) => [
+    ((px - view.tx) / view.scale / FLAT_VIEW_W) * 360 - 180,
+    90 - ((py - view.ty) / view.scale / FLAT_VIEW_H) * 180,
+  ];
+  const [west, north] = inverse(0, 0);
+  const [east, south] = inverse(FLAT_VIEW_W, FLAT_VIEW_H);
+  return {
+    north: Math.min(90, north),
+    south: Math.max(-90, south),
+    west: Math.max(-180, west),
+    east: Math.min(180, east),
+  };
+}
+
 /** Plain-text point label (the globe uses HTML tooltips; SVG uses <title>). */
 export function pointPlainLabel(point) {
   if (point.is_cluster) {
