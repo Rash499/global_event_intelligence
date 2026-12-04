@@ -1,7 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import Globe from "../Globe.jsx";
-import FlatMap from "../globe/FlatMap.jsx";
+// Lazy map surfaces (frontend performance Phase 2): statically importing
+// the globe pulled three/globe.gl into the initial bundle's preload
+// set. Both surfaces now load on demand when the map renders; the
+// toolbar and panels around them stay in the MapView chunk.
+const Globe = lazy(() => import("../Globe.jsx"));
+const FlatMap = lazy(() => import("../globe/FlatMap.jsx"));
 import MapToolbar from "./map/MapToolbar.jsx";
 import MapIntelPanel from "./map/MapIntelPanel.jsx";
 import MapDock from "./map/MapDock.jsx";
@@ -121,6 +125,11 @@ export default function MapView({
   // Dual map surface (worldmonitor pattern): 3D globe or flat 2D map, same
   // data and click routing either way.
   const [viewMode, setViewMode] = useState("globe");
+  // Flat-map viewport bounds for viewport-aware loading (null = full
+  // world). Only the flat map reports bounds; the globe camera does not
+  // map cleanly to a rectangle, so the globe always loads the window.
+  const [mapViewport, setMapViewport] = useState(null);
+  const activeBounds = viewMode === "flat" ? mapViewport : null;
   // Phase 5: live vs historical timeline. In historical mode the map
   // shows a stored start/end window and live socket updates are held
   // (never merged over history); returning to live resyncs via the
@@ -163,18 +172,22 @@ export default function MapView({
   }, [timelineMode, historicalEnd, days]);
 
   const layer = useApiResource(
-    () =>
-      getMapEvents({
-        days,
-        precision,
-        limit: 2000,
-        ...(histWindow ? { start: histWindow.start, end: histWindow.end } : {}),
-        ...(scope === "major" ? { major_only: true } : {}),
-        ...(categoriesParam !== null ? { categories: categoriesParam } : {}),
-        ...(category ? { category } : {}),
-        ...(minSeverity !== "" ? { min_severity: Number(minSeverity) } : {}),
-      }),
-    [days, precision, category, minSeverity, scope, categoriesParam, histWindow]
+    (signal) =>
+      getMapEvents(
+        {
+          days,
+          precision,
+          limit: 2000,
+          ...(histWindow ? { start: histWindow.start, end: histWindow.end } : {}),
+          ...(scope === "major" ? { major_only: true } : {}),
+          ...(categoriesParam !== null ? { categories: categoriesParam } : {}),
+          ...(category ? { category } : {}),
+          ...(minSeverity !== "" ? { min_severity: Number(minSeverity) } : {}),
+          ...(activeBounds ? activeBounds : {}),
+        },
+        signal
+      ),
+    [days, precision, category, minSeverity, scope, categoriesParam, histWindow, activeBounds]
   );
 
   const items = layer.data?.items || [];
@@ -185,16 +198,19 @@ export default function MapView({
   const majorEmpty =
     scope === "major" && !layer.loading && !layer.error && items.length === 0;
   const fallbackLayer = useApiResource(
-    () =>
-      getMapEvents({
-        days,
-        precision,
-        limit: 500,
-        ...(histWindow ? { start: histWindow.start, end: histWindow.end } : {}),
-        ...(categoriesParam !== null ? { categories: categoriesParam } : {}),
-        ...(category ? { category } : {}),
-        ...(minSeverity !== "" ? { min_severity: Number(minSeverity) } : {}),
-      }),
+    (signal) =>
+      getMapEvents(
+        {
+          days,
+          precision,
+          limit: 500,
+          ...(histWindow ? { start: histWindow.start, end: histWindow.end } : {}),
+          ...(categoriesParam !== null ? { categories: categoriesParam } : {}),
+          ...(category ? { category } : {}),
+          ...(minSeverity !== "" ? { min_severity: Number(minSeverity) } : {}),
+        },
+        signal
+      ),
     [days, precision, category, minSeverity, categoriesParam, histWindow],
     { enabled: majorEmpty }
   );
@@ -905,6 +921,13 @@ export default function MapView({
       <div className={panelOpen ? "ws-map-grid" : "ws-map-grid is-panel-collapsed"}>
         <div className="ws-map-main">
         <div className="ws-map-canvas" ref={canvasRef}>
+          <Suspense
+            fallback={
+              <div className="globe-stage" role="status">
+                Loading map…
+              </div>
+            }
+          >
           {viewMode === "globe" ? (
             <Globe
               mode={mode}
@@ -937,8 +960,10 @@ export default function MapView({
               selectedId={selected?.id ?? null}
               boundaries={boundaries}
               zoomSignal={zoomSignal}
+              onViewportChange={setMapViewport}
             />
           )}
+          </Suspense>
           <MapToolbar
             viewMode={viewMode}
             onViewMode={setViewMode}

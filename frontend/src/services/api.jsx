@@ -292,8 +292,8 @@ export const getDashboardOverview = async (hours = 24) => {
   return response.data;
 };
 
-export const getMapEvents = async (params = {}) => {
-  const response = await api.get("/map/events", { params });
+export const getMapEvents = async (params = {}, signal) => {
+  const response = await api.get("/map/events", { params, signal });
   return response.data;
 };
 
