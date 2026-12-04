@@ -414,6 +414,9 @@ test("historical explorer: filters, KPIs and results stay in sync", async ({ pag
 
 test("keyboard: skip link, command palette focus, and Escape restoration", async ({ page, request }) => {
   await loginAndOpen(page, request);
+  // Wait for the authenticated shell (the session-restore interstitial
+  // has no focusable content to Tab into).
+  await expect(page.getByRole("navigation", { name: "Workspace" })).toBeVisible();
 
   // Skip link is the first Tab stop and lands focus in <main> (A11Y-03).
   await page.keyboard.press("Tab");
