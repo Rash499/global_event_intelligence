@@ -96,8 +96,8 @@ function TrendChart({ trend, onFocusDay }) {
       <svg
         className="hx-trend"
         viewBox={`0 0 ${width} ${height}`}
-        role="img"
-        aria-label={`Daily event counts from ${trend[0].day} to ${trend[trend.length - 1].day}. Peak ${max} events in a day.`}
+        role={onFocusDay ? "group" : "img"}
+        aria-label={`Daily event counts from ${trend[0].day} to ${trend[trend.length - 1].day}. Peak ${max} events in a day.${onFocusDay ? " Activate a bar to view that day only." : ""}`}
         preserveAspectRatio="none"
       >
         {trend.map((row, index) => {
