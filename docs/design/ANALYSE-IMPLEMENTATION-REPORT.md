@@ -49,12 +49,31 @@ Assessment and IA: `docs/design/ANALYSE-REDESIGN-REPORT.md`.
 
 ## Remaining issues
 
-- Country comparison beyond the existing indicator table was not
-  added: the brief allowed it only with accurate comparable metrics,
-  and the existing per-country summary already provides the honest
-  comparable set (events, max/mean severity, developing, 7d trend).
 - Source analytics uses distinct-events-covered per source from the
   explorer facets; no credibility scoring was created (by design).
 - Analytics Overview period is preset-only (24H/7D/30D); arbitrary
   windows remain the Historical Explorer's job — deliberately not
   duplicated.
+
+## Addendum — "complete all phases" follow-through
+
+- **Phase 3 (Countries comparison):** the Countries indicator table
+  now has a "Compare" checkbox column (up to 3 countries). With two
+  or more ticked, a "Country comparison" panel shows event-volume
+  bars and an exact-metrics table (events, mean/max severity,
+  developing, 7d vs previous 7d) from the *same* already-fetched
+  period summary — no extra request, same scope for every number.
+  Null severities render "—", and the panel repeats the
+  reporting-coverage caveat. Covered by
+  `CountriesView comparison (Analyse Phase 3)` tests.
+- **Phase 4 (Historical drill-down):** trend bars are now keyboard-
+  and pointer-activatable; activating a day scopes the whole
+  explorer (KPIs, facets, results) to that single day via the
+  existing custom-range contract. Covered by
+  `Historical trend drill-down (Analyse Phase 4)` tests.
+- **Phase 5 (polish):** the shared `Stat` primitive accepts an
+  optional `icon`, used by the six Analytics Overview KPIs
+  (events, newspaper, countries, alerts, layers, shield icons from
+  the existing shell icon set). No new icon dependency.
+- **Phase 6 (QA):** all gates re-run after these changes (results
+  below in the PR); thresholds untouched.

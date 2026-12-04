@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({
@@ -187,6 +188,29 @@ describe("CountriesView (PR-3)", () => {
     // Severity distribution includes the unassessed bucket.
     expect(screen.getByText("Severity distribution")).toBeInTheDocument();
     expect(screen.getByText(/Unassessed · 0/)).toBeInTheDocument();
+  });
+});
+
+describe("CountriesView comparison (Analyse Phase 3)", () => {
+  it("compares two ticked countries on the same period's metrics, unassessed shown as —", async () => {
+    const user = userEvent.setup();
+    render(<CountriesView />);
+    await screen.findByLabelText("Compare Japan");
+
+    expect(screen.queryByText("Country comparison")).not.toBeInTheDocument();
+    await user.click(screen.getByLabelText("Compare Japan"));
+    expect(screen.queryByText("Country comparison")).not.toBeInTheDocument();
+    await user.click(screen.getByLabelText("Compare United Kingdom"));
+
+    expect(await screen.findByText("Country comparison")).toBeInTheDocument();
+    expect(screen.getByText("Japan (JP)")).toBeInTheDocument();
+    expect(screen.getByText("United Kingdom (GB)")).toBeInTheDocument();
+    // GB has no severities: exact-value cells say —, never 0.
+    const gbRow = screen.getByText("United Kingdom (GB)").closest("tr");
+    expect(gbRow).toHaveTextContent("—");
+
+    await user.click(screen.getByRole("button", { name: "Clear comparison" }));
+    expect(screen.queryByText("Country comparison")).not.toBeInTheDocument();
   });
 });
 

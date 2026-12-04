@@ -194,16 +194,18 @@ export default function AnalyticsOverviewView({ onNavigate }) {
       ) : (
         <>
           <div className="an-kpis" aria-label="Key figures for the selected period">
-            <Stat label="Reported events" value={summary?.events ?? null} hint={`${PERIODS.find((p) => p.id === period)?.label} window, occurrence time`} />
-            <Stat label="Articles in reporting" value={summary?.articles ?? null} hint="Source coverage behind the events" />
-            <Stat label="Countries represented" value={summary?.countries ?? null} hint="With attributed events in period" />
-            <Stat label="Major events" value={summary?.major_events ?? null} hint="Importance 8 or higher" tone={summary?.major_events > 0 ? "warn" : "default"} />
+            <Stat icon="events" label="Reported events" value={summary?.events ?? null} hint={`${PERIODS.find((p) => p.id === period)?.label} window, occurrence time`} />
+            <Stat icon="newspaper" label="Articles in reporting" value={summary?.articles ?? null} hint="Source coverage behind the events" />
+            <Stat icon="countries" label="Countries represented" value={summary?.countries ?? null} hint="With attributed events in period" />
+            <Stat icon="alerts" label="Major events" value={summary?.major_events ?? null} hint="Importance 8 or higher" tone={summary?.major_events > 0 ? "warn" : "default"} />
             <Stat
+              icon="layers"
               label="Most active category"
               value={topCategory ? humanise(topCategory.category) : null}
               hint={topCategory ? `${formatCount(topCategory.count, "event")}` : undefined}
             />
             <Stat
+              icon="shield"
               label="Without confidence score"
               value={unassessedConfidence}
               hint="Shown as unassessed, never zero-filled"

@@ -165,6 +165,11 @@ button.an-bar-row:hover {
   white-space: nowrap;
 }
 
+/* --- Country comparison ------------------------------------------- */
+.ws-countries > .ws-panel {
+  margin-top: 14px;
+}
+
 /* --- Entities analytics strip ------------------------------------- */
 .an-entity-analytics {
   display: grid;
