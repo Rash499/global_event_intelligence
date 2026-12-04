@@ -454,3 +454,24 @@ test("responsive sweep includes the 320px floor with no horizontal overflow", as
   await burger.click();
   await expect(burger).toHaveAttribute("aria-expanded", "true");
 });
+
+test("analyse: secondary tabs reach the Analytics Overview and drill-downs work", async ({ page, request }) => {
+  await loginAndOpen(page, request);
+  const navigation = page.getByRole("navigation", { name: "Workspace" });
+  await navigation.getByRole("button", { name: /Countries/ }).click();
+  await expect(page.getByRole("heading", { name: "Country indicators" })).toBeVisible();
+
+  const tabs = page.getByRole("navigation", { name: "Analyse sections" });
+  await tabs.getByRole("button", { name: /Overview/ }).click();
+  await expect(page.getByRole("heading", { name: "Analytics Overview" })).toBeVisible();
+  await expect(page.getByText("Reported events", { exact: true })).toBeVisible();
+  await expect(page.getByText("Severity distribution")).toBeVisible();
+
+  // Period switch keeps one synchronized scope.
+  await page.getByRole("button", { name: "24H" }).click();
+  await expect(page.getByRole("button", { name: "24H" })).toHaveAttribute("aria-pressed", "true");
+
+  // Drill into the record-level explorer from the overview.
+  await page.getByRole("button", { name: /Explore the underlying records/ }).click();
+  await expect(page.getByRole("heading", { name: "Historical Event Explorer" })).toBeVisible();
+});

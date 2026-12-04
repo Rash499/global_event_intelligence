@@ -260,6 +260,9 @@
   min-width: 0;
 }
 .ws-stat-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: 10px;
   letter-spacing: 0.1em;
   text-transform: uppercase;

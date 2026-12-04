@@ -71,6 +71,21 @@ beforeEach(() => {
 
 const lastParams = () => api.getHistoricalExplore.mock.calls.at(-1)[0];
 
+describe("Historical trend drill-down (Analyse Phase 4)", () => {
+  it("activating a day bar scopes the explorer to that single day", async () => {
+    const user = userEvent.setup();
+    render(<HistoricalIntelligenceDashboard onOpenEvent={() => {}} />);
+    const dayButton = await screen.findByRole("button", { name: "Show records for 2026-12-02 only" });
+    const callsBefore = api.getHistoricalExplore.mock.calls.length;
+    await user.click(dayButton);
+    await waitFor(() =>
+      expect(api.getHistoricalExplore.mock.calls.length).toBeGreaterThan(callsBefore)
+    );
+    expect(lastParams().start).toBe("2026-12-02T00:00:00.000Z");
+    expect(lastParams().end).toBe("2026-12-03T00:00:00.000Z");
+  });
+});
+
 describe("HistoricalIntelligenceDashboard", () => {
   it("renders synchronized KPIs, trend and event cards from one scope", async () => {
     render(<HistoricalIntelligenceDashboard onBack={() => {}} onOpenEvent={() => {}} />);
