@@ -235,9 +235,33 @@ export function EntityGraphSvg({ graph, onSelect }) {
       {[...positions.entries()].map(([id, [x, y]]) => {
         const node = id === center.id ? center : neighbours.find((n) => n.id === id);
         if (!node) return null;
+        const isCenter = id === center.id;
+        // Neighbour nodes are buttons (A11Y-06): keyboard users can
+        // select an entity from the graph itself, not only from the
+        // Relationships list.
+        const activate = () => {
+          if (!isCenter) onSelect?.(id);
+        };
         return (
-          <g key={id} onClick={() => id !== center.id && onSelect?.(id)} style={{ cursor: id === center.id ? "default" : "pointer" }}>
-            <circle cx={x} cy={y} r={id === center.id ? 13 : 9} fill={id === center.id ? "var(--cyan)" : "#12303f"} stroke="var(--cyan)" />
+          <g
+            key={id}
+            onClick={activate}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                activate();
+              }
+            }}
+            {...(isCenter
+              ? {}
+              : {
+                  role: "button",
+                  tabIndex: 0,
+                  "aria-label": `Open related entity ${node.name}`,
+                  style: { cursor: "pointer" },
+                })}
+          >
+            <circle cx={x} cy={y} r={isCenter ? 13 : 9} fill={isCenter ? "var(--cyan)" : "#12303f"} stroke="var(--cyan)" />
             <text x={x} y={y + 26} textAnchor="middle" fill="var(--text)" fontSize="9.5">
               {node.name.length > 22 ? `${node.name.slice(0, 21)}…` : node.name}
             </text>

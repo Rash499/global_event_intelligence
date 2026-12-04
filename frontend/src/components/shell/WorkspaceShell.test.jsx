@@ -175,6 +175,18 @@ describe("Workspace shell (header + rail)", () => {
       expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     });
 
+    it("returns focus to the trigger when Escape closes the menu (A11Y-07)", async () => {
+      const { user } = setup();
+      const trigger = screen.getByRole("button", { name: /Rashmika/ });
+      await user.click(trigger);
+      const signOut = screen.getByRole("menuitem", { name: "Sign out" });
+      signOut.focus();
+      expect(signOut).toHaveFocus();
+      await user.keyboard("{Escape}");
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+      expect(trigger).toHaveFocus();
+    });
+
     it("closes on an outside click but not on an inside one", async () => {
       const { user } = setup();
       await user.click(screen.getByRole("button", { name: /Rashmika/ }));

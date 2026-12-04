@@ -26,6 +26,7 @@ export default function WorkspaceHeader({
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const accountRef = useRef(null);
+  const triggerRef = useRef(null);
 
   useEffect(() => {
     if (!menuOpen) return undefined;
@@ -35,7 +36,12 @@ export default function WorkspaceHeader({
       }
     };
     const onKeyDown = (event) => {
-      if (event.key === "Escape") setMenuOpen(false);
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+        // Focus return (A11Y-07): if focus was inside the closing
+        // menu, it would otherwise drop to <body> when it unmounts.
+        triggerRef.current?.focus();
+      }
     };
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
@@ -136,6 +142,7 @@ export default function WorkspaceHeader({
 
       <div className="navbar-account" ref={accountRef}>
         <button
+          ref={triggerRef}
           className="account-trigger"
           onClick={() => setMenuOpen((value) => !value)}
           aria-expanded={menuOpen}

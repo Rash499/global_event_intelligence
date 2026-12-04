@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 
 // Lazy: the decorative landing globe must not pull the three/globe.gl
 // stack into the initial bundle every signed-out visitor downloads.
@@ -67,6 +67,12 @@ export default function AuthLanding() {
   const [providers, setProviders] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  // Field-level validation (A11Y-05): errors are announced, tied to
+  // their input via aria-describedby/aria-invalid, and focus moves to
+  // the first invalid field instead of staying on the submit button.
+  const [fieldErrors, setFieldErrors] = useState({});
+  const nameInputRef = useRef(null);
+  const emailInputRef = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -97,13 +103,22 @@ export default function AuthLanding() {
     setError("");
     // Client-side validation (QA UIX-05): a whitespace-only name is
     // empty after trimming; say so here instead of surfacing a raw
-    // server validation message.
+    // server validation message. A11Y-05: errors belong to their
+    // fields and focus goes to the first problem.
+    const nextFieldErrors = {};
     if (mode === "register" && !displayName.trim()) {
-      setError("Please enter your name.");
-      return;
+      nextFieldErrors.displayName = "Please enter your name.";
     }
     if (!email.trim()) {
-      setError("Please enter your email address.");
+      nextFieldErrors.email = "Please enter your email address.";
+    }
+    setFieldErrors(nextFieldErrors);
+    if (nextFieldErrors.displayName) {
+      nameInputRef.current?.focus();
+      return;
+    }
+    if (nextFieldErrors.email) {
+      emailInputRef.current?.focus();
       return;
     }
     setSubmitting(true);
@@ -134,7 +149,10 @@ export default function AuthLanding() {
   const isRegister = mode === "register";
 
   return (
-    <main className="auth-page">
+    <main id="main-content" tabIndex={-1} className="auth-page">
+      <a className="skip-link" href="#main-content">
+        Skip to main content
+      </a>
       {/* ---------------- top bar ---------------- */}
       <header className="auth-top">
         <div className="auth-brand">
@@ -198,11 +216,13 @@ export default function AuthLanding() {
               : "Follow events and join the discussion."}
           </p>
 
-          <div className="auth-mode-switch" role="tablist" aria-label="Account action">
+          {/* A two-state toggle, not a tab pattern (A11Y-04): no
+              tabpanels or arrow-key contract exists, so the honest
+              semantics are toggle buttons. */}
+          <div className="auth-mode-switch" role="group" aria-label="Account action">
             <button
               type="button"
-              role="tab"
-              aria-selected={!isRegister}
+              aria-pressed={!isRegister}
               className={!isRegister ? "active" : ""}
               onClick={() => handleModeChange("login")}
             >
@@ -210,8 +230,7 @@ export default function AuthLanding() {
             </button>
             <button
               type="button"
-              role="tab"
-              aria-selected={isRegister}
+              aria-pressed={isRegister}
               className={isRegister ? "active" : ""}
               onClick={() => handleModeChange("register")}
             >
@@ -219,8 +238,11 @@ export default function AuthLanding() {
             </button>
           </div>
 
-          <form className="auth-form" onSubmit={handleSubmit}>
+          {/* noValidate: validation is custom (A11Y-05); native bubbles
+              would suppress the submit event and bypass field errors. */}
+          <form className="auth-form" noValidate onSubmit={handleSubmit}>
             {isRegister && (
+              <>
               <label>
                 <span>Name</span>
                 <span className="auth-input-group">
@@ -231,16 +253,28 @@ export default function AuthLanding() {
                     </svg>
                   </span>
                   <input
+                    ref={nameInputRef}
                     type="text"
                     autoComplete="name"
                     maxLength={60}
                     required
                     value={displayName}
-                    onChange={(event) => setDisplayName(event.target.value)}
+                    aria-invalid={Boolean(fieldErrors.displayName)}
+                    aria-describedby={fieldErrors.displayName ? "auth-error-name" : undefined}
+                    onChange={(event) => {
+                      setDisplayName(event.target.value);
+                      setFieldErrors((current) => ({ ...current, displayName: undefined }));
+                    }}
                     placeholder="Your name"
                   />
                 </span>
               </label>
+              {fieldErrors.displayName && (
+                <span id="auth-error-name" className="auth-field-hint auth-field-warn" role="alert">
+                  {fieldErrors.displayName}
+                </span>
+              )}
+              </>
             )}
 
             <label>
@@ -253,15 +287,26 @@ export default function AuthLanding() {
                   </svg>
                 </span>
                 <input
+                  ref={emailInputRef}
                   type="email"
                   autoComplete="email"
                   required
                   value={email}
-                  onChange={(event) => setEmail(event.target.value)}
+                  aria-invalid={Boolean(fieldErrors.email)}
+                  aria-describedby={fieldErrors.email ? "auth-error-email" : undefined}
+                  onChange={(event) => {
+                    setEmail(event.target.value);
+                    setFieldErrors((current) => ({ ...current, email: undefined }));
+                  }}
                   placeholder="you@example.com"
                 />
               </span>
             </label>
+            {fieldErrors.email && (
+              <span id="auth-error-email" className="auth-field-hint auth-field-warn" role="alert">
+                {fieldErrors.email}
+              </span>
+            )}
 
             <label>
               <span>Password</span>

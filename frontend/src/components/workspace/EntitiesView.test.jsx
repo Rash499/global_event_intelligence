@@ -130,4 +130,21 @@ describe("EntityGraphSvg", () => {
     await userEvent.click(container.querySelectorAll("circle")[1]);
     expect(onSelect).toHaveBeenCalledWith(2); // node id, resolved by the parent
   });
+
+  it("neighbour nodes are keyboard buttons (A11Y-06)", async () => {
+    const onSelect = vi.fn();
+    const graph = {
+      center: entityA,
+      nodes: [entityA, entityB],
+      edges: [],
+    };
+    render(<EntityGraphSvg graph={graph} onSelect={onSelect} />);
+    const node = screen.getByRole("button", { name: /Open related entity/ });
+    expect(node).toHaveAttribute("tabindex", "0");
+    node.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(onSelect).toHaveBeenCalledWith(2);
+    await userEvent.keyboard("{ }");
+    expect(onSelect).toHaveBeenCalledTimes(2);
+  });
 });

@@ -690,7 +690,7 @@ export default function MapView({
   });
 
   return (
-    <div className="ws-view ws-map ws-map-view">
+    <main id="main-content" tabIndex={-1} className="ws-view ws-map ws-map-view">
       <header className="ws-view-head">
         <div className="ws-title-block">
           <p className="eyebrow">GEOINT WORKSPACE</p>
@@ -1163,6 +1163,6 @@ export default function MapView({
       </div>
 
       {weatherLoading && <p className="ws-muted">Loading weather layer…</p>}
-    </div>
+    </main>
   );
 }
