@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { compareHistoricalPeriods, getHistoricalExplore } from "../services/api.jsx";
 import { formatDateTime } from "../services/dateFormat.jsx";
 import { Badge, Empty, ErrorState, Loading, Panel } from "./workspace/primitives.jsx";
+import AnalyseTabs from "./workspace/AnalyseTabs.jsx";
 
 /**
  * Historical Event Explorer (brief Phase 2 redesign).
@@ -86,6 +87,7 @@ function FacetGroup({ title, items, selected, onToggle, renderLabel, searchable 
 function TrendChart({ trend }) {
   if (!trend.length) return <Empty title="No daily activity">No events were recorded on any day in this scope.</Empty>;
   const max = Math.max(...trend.map((row) => row.events), 1);
+  const peakDay = trend.reduce((best, row) => (row.events > (best?.events ?? -1) ? row : best), null)?.day;
   const width = 640;
   const height = 160;
   const barWidth = width / trend.length;
@@ -119,6 +121,7 @@ function TrendChart({ trend }) {
         <span>{trend[0].day}</span>
         <span>{trend[trend.length - 1].day}</span>
       </div>
+      <p className="hx-trend-peak">Peak: {max} events on {peakDay} · hover a bar for its day</p>
       <table className="sr-only">
         <caption>Daily event and article counts</caption>
         <thead><tr><th>Day</th><th>Events</th><th>Articles</th></tr></thead>
@@ -132,7 +135,7 @@ function TrendChart({ trend }) {
   );
 }
 
-export default function HistoricalIntelligenceDashboard({ onBack, onOpenEvent }) {
+export default function HistoricalIntelligenceDashboard({ onBack, onOpenEvent, onNavigate }) {
   const [preset, setPreset] = useState("7d");
   const [range, setRange] = useState(() => presetRange(PRESETS[1]));
   const [customStart, setCustomStart] = useState("");
@@ -334,6 +337,8 @@ export default function HistoricalIntelligenceDashboard({ onBack, onOpenEvent })
           </p>
         </div>
       </header>
+
+      <AnalyseTabs active="historical" onNavigate={onNavigate} />
 
       <div className="hx-filterbar" role="region" aria-label="Historical filters">
         <div className="hx-row">

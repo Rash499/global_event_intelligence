@@ -9,6 +9,8 @@ import {
 import { formatDateTime } from "../../services/dateFormat.jsx";
 import { formatCount, formatNumber, severityColour } from "../../services/format.jsx";
 import useApiResource from "../../hooks/useApiResource";
+import AnalyseTabs from "./AnalyseTabs.jsx";
+import { HBars } from "./HBars.jsx";
 import { Badge, DataTable, Empty, ErrorState, Loading, Panel, SourceNote } from "./primitives.jsx";
 
 const TYPES = ["", "country", "organization", "person", "location", "event", "other"];
@@ -20,7 +22,7 @@ const TYPES = ["", "country", "organization", "person", "location", "event", "ot
  * coverage, not importance. Relationships are shown with the confidence the
  * extractor recorded.
  */
-export default function EntitiesView({ initialSelection, onSelectEvent }) {
+export default function EntitiesView({ initialSelection, onSelectEvent, onNavigate }) {
   const [type, setType] = useState("");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(initialSelection?.entity ?? null);
@@ -40,6 +42,8 @@ export default function EntitiesView({ initialSelection, onSelectEvent }) {
           </p>
         </div>
       </header>
+
+      <AnalyseTabs active="entities" onNavigate={onNavigate} />
 
       <div className="ws-grid-main-aside">
         <Panel
@@ -84,6 +88,53 @@ export default function EntitiesView({ initialSelection, onSelectEvent }) {
                 { key: "mention_count", label: "Mentions", align: "right", render: (row) => formatNumber(row.mention_count) },
               ]}
             />
+          )}
+          {(list.data?.items || []).length > 1 && (
+            <div className="an-entity-analytics">
+              <div>
+                <h3 className="an-mini-title">Types in this list</h3>
+                <div className="ws-chip-row">
+                  {Object.entries(
+                    (list.data.items || []).reduce((acc, row) => {
+                      acc[row.entity_type || "other"] = (acc[row.entity_type || "other"] || 0) + 1;
+                      return acc;
+                    }, {})
+                  )
+                    .sort((a, b) => b[1] - a[1])
+                    .map(([entityType, count]) => (
+                      <button
+                        key={entityType}
+                        type="button"
+                        className="an-chip"
+                        aria-pressed={type === entityType}
+                        onClick={() => setType(type === entityType ? "" : entityType)}
+                      >
+                        {entityType} · {count}
+                      </button>
+                    ))}
+                </div>
+              </div>
+              <div>
+                <h3 className="an-mini-title">Most mentioned in this list</h3>
+                <HBars
+                  rows={[...(list.data.items || [])]
+                    .sort((a, b) => (b.mention_count || 0) - (a.mention_count || 0))
+                    .slice(0, 6)
+                    .map((row) => ({
+                      key: row.id,
+                      label: row.name,
+                      value: row.mention_count || 0,
+                      item: row,
+                    }))}
+                  max={Math.max(...(list.data.items || []).map((row) => row.mention_count || 0), 0)}
+                  onSelect={(row) => setSelected(row.item.id)}
+                  selectLabel="Open entity"
+                />
+                <p className="ws-muted ws-small">
+                  Mentions are reporting coverage within the listed entities — not importance.
+                </p>
+              </div>
+            </div>
           )}
           <SourceNote>
             Entity extraction is deterministic (gazetteer and pattern based). Alternative spellings are folded into

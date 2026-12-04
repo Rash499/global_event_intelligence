@@ -5,6 +5,7 @@ import { useRealtimeFeed } from "../../realtime/useRealtimeFeed";
 import { formatCount, formatNumber, severityColour } from "../../services/format.jsx";
 import useApiResource from "../../hooks/useApiResource";
 import { MAP_LAYERS } from "../globe/mapLayers.jsx";
+import AnalyseTabs from "./AnalyseTabs.jsx";
 import { Badge, DataTable, Empty, ErrorState, Explain, Loading, Meter, Panel, SourceNote, Stat } from "./primitives.jsx";
 
 const TREND_ARROWS = { rising: "▲", falling: "▼", steady: "→" };
@@ -110,7 +111,7 @@ export function resolveCountryCode(selection) {
  * The backend returns a transparent composite indicator alongside its source
  * dimensions and coverage caveat; the score is descriptive, not predictive.
  */
-export default function CountriesView({ initialSelection, onSelectEvent }) {
+export default function CountriesView({ initialSelection, onSelectEvent, onNavigate }) {
   const initialCode = resolveCountryCode(initialSelection);
   const [selected, setSelected] = useState(initialCode);
   // Adopt a new externally-driven selection (map click, palette) when
@@ -177,6 +178,8 @@ export default function CountriesView({ initialSelection, onSelectEvent }) {
           </label>
         </div>
       </header>
+
+      <AnalyseTabs active="countries" onNavigate={onNavigate} />
 
       <div className="ws-grid-main-aside">
         <Panel title="Countries" eyebrow={`${formatCount(summary.data?.count ?? 0, "country", "countries")} WITH STORED EVENTS`}>
