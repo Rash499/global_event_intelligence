@@ -1610,6 +1610,10 @@ def map_events(
     precision: str = Query("all", pattern="^(all|coordinates|country)$"),
     start: str | None = Query(None, description="Historical window start (ISO 8601); with `end`, overrides `days`."),
     end: str | None = Query(None, description="Historical window end (ISO 8601); with `start`, overrides `days`."),
+    north: float | None = Query(None, ge=-90, le=90, description="Viewport north latitude; requires south/east/west."),
+    south: float | None = Query(None, ge=-90, le=90, description="Viewport south latitude; requires north/east/west."),
+    east: float | None = Query(None, ge=-180, le=180, description="Viewport east longitude; requires north/south/west."),
+    west: float | None = Query(None, ge=-180, le=180, description="Viewport west longitude; requires north/south/east."),
     user=Depends(get_optional_user),
 ):
     """Events for the map, with their location precision made explicit.
@@ -1690,6 +1694,33 @@ def map_events(
     elif precision == "country":
         conditions.append("e.location_precision = 'country'")
 
+    # Viewport bounds (frontend performance Phase 1): all four or none.
+    # Applied ONLY to the items query: country_shading aggregates are
+    # country-precision events with no coordinates, so bounding them by
+    # lat/lng would silently erase country bubbles from the map.
+    bounds = None
+    bounds_where = ""
+    bounds_params: list = []
+    bound_values = [north, south, east, west]
+    if any(value is not None for value in bound_values):
+        if not all(value is not None for value in bound_values):
+            raise HTTPException(
+                status_code=422,
+                detail="Viewport bounds require north, south, east and west together",
+            )
+        if north <= south:
+            raise HTTPException(status_code=422, detail="north must be greater than south")
+        bounds = {"north": north, "south": south, "east": east, "west": west}
+        bounds_where = " AND e.latitude IS NOT NULL AND e.longitude IS NOT NULL AND e.latitude BETWEEN ? AND ?"
+        bounds_params.extend([south, north])
+        if west <= east:
+            bounds_where += " AND e.longitude BETWEEN ? AND ?"
+            bounds_params.extend([west, east])
+        else:
+            # Antimeridian-crossing viewport (e.g. west=170, east=-170).
+            bounds_where += " AND (e.longitude >= ? OR e.longitude <= ?)"
+            bounds_params.extend([west, east])
+
     where = " AND ".join(conditions)
     conn = get_connection()
     try:
@@ -1704,13 +1735,13 @@ def map_events(
                        e.occurred_at, e.corroboration_level, e.independent_source_count,
                        e.is_structured_observation
                 FROM events e
-                WHERE {where}
+                WHERE {where}{bounds_where}
                 ORDER BY COALESCE(e.priority_score, 0) DESC,
                          COALESCE(e.severity, 0) DESC,
                          e.id DESC
                 LIMIT ?
                 """,
-                (*params, limit),
+                (*params, *bounds_params, limit),
             ).fetchall()
         ]
         # Coverage figures for the same window/filters, so the map legend can
@@ -1830,6 +1861,7 @@ def map_events(
         "major_only": major_only,
         "major_definition": MAJOR_DEFINITION if major_only else None,
         "precision_mode": precision,
+        "bounds": bounds,
         "categories": selected_categories,
         "items": rows,
         "country_shading": country_rows,
