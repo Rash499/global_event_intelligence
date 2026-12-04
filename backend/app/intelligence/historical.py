@@ -427,6 +427,20 @@ def explore_history(conn, f: dict) -> dict:
     summary["confidence_coverage"] = (
         round(summary["confidence_scored"] / total_events, 3) if total_events else 0.0
     )
+    # Severity distribution over the same window (Analyse overview).
+    # Thresholds are the canonical product bands (frontend
+    # SEVERITY_BANDS: critical 8.5, high 6.5, moderate 4.5, low 2.5);
+    # unassessed severity is counted separately, never folded into the
+    # lowest band.
+    bands = conn.execute(
+        f"""SELECT COUNT(CASE WHEN e.severity >= 8.5 THEN 1 END) critical,
+                   COUNT(CASE WHEN e.severity >= 6.5 AND e.severity < 8.5 THEN 1 END) high,
+                   COUNT(CASE WHEN e.severity >= 4.5 AND e.severity < 6.5 THEN 1 END) moderate,
+                   COUNT(CASE WHEN e.severity >= 2.5 AND e.severity < 4.5 THEN 1 END) low,
+                   COUNT(CASE WHEN e.severity < 2.5 THEN 1 END) minimal,
+                   COUNT(CASE WHEN e.severity IS NULL THEN 1 END) unassessed
+            FROM events e WHERE {where}""", params).fetchone()
+    summary["severity_bands"] = dict(bands)
 
     trend = conn.execute(
         f"""SELECT substr({OCCURRENCE}, 1, 10) day, COUNT(*) events,
