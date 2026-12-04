@@ -39,8 +39,9 @@ Assessment and IA: `docs/design/ANALYSE-REDESIGN-REPORT.md`.
 ## Test results (executed)
 
 - Backend: **432 passed**, Ruff clean.
-- Frontend: **321 tests / 45 files passed**; coverage 89.15% lines,
-  76.09% branches (gate 75 untouched); `tsc -b` clean; Biome clean.
+- Frontend: **323 tests / 45 files passed** (after the addendum
+  below); coverage 89.23% lines, 76.16% branches (gate 75
+  untouched); `tsc -b` clean; Biome clean.
 - `npm run perf:bundle`: eager JS 127.2 kB gzip (budget 250 kB);
   Analytics Overview is a 7.1 kB raw / 2.8 kB gzip lazy chunk with no
   map/globe code.
