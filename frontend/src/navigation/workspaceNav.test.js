@@ -5,6 +5,8 @@ import {
   initialNavState,
   isMapScreen,
   navReducer,
+  navStateFromHash,
+  navStateToHash,
   workspaceSections,
 } from "./workspaceNav";
 
@@ -137,6 +139,60 @@ describe("workspaceNav", () => {
     state = navReducer(state, { type: "selectWeather", weather: { country_code: "JP" } });
     state = navReducer(state, { type: "clearWeather" });
     expect(deriveScreen(state)).toBe("map");
+  });
+
+  it("serialises the current page into the URL hash and restores it", () => {
+    const analyse = navReducer(initialNavState, { type: "navigate", page: "analytics" });
+    expect(navStateToHash(analyse)).toBe("#/analytics");
+    expect(navStateFromHash("#/analytics")?.page).toBe("analytics");
+
+    const countries = navReducer(initialNavState, {
+      type: "navigate",
+      page: "countries",
+      filters: { code: "JP", name: "Japan" },
+    });
+    expect(navStateToHash(countries)).toBe("#/countries?code=JP&name=Japan");
+    const restoredCountries = navStateFromHash("#/countries?code=JP&name=Japan");
+    expect(restoredCountries?.pendingFilters).toEqual({ code: "JP", name: "Japan" });
+
+    const countryDetail = navReducer(initialNavState, {
+      type: "selectCountry",
+      country: { code: "JP", name: "Japan" },
+    });
+    expect(navStateToHash(countryDetail)).toBe("#/country/JP?name=Japan");
+    const restoredDetail = navStateFromHash("#/country/JP?name=Japan");
+    expect(deriveScreen(restoredDetail)).toBe("country");
+    expect(restoredDetail.selectedCountry.code).toBe("JP");
+
+    const eventDetail = navReducer(initialNavState, { type: "selectEvent", event: { id: 42 } });
+    expect(navStateToHash(eventDetail)).toBe("#/event/42");
+    expect(navStateFromHash("#/event/42")?.selectedEventId).toBe(42);
+
+    const entity = navReducer(initialNavState, {
+      type: "navigate",
+      page: "entities",
+      filters: { entity: 5 },
+    });
+    expect(navStateToHash(entity)).toBe("#/entities?entity=5");
+    expect(navStateFromHash("#/entities?entity=5")?.pendingFilters).toEqual({ entity: 5 });
+
+    const weather = navReducer(initialNavState, { type: "setMode", mode: "weather" });
+    expect(navStateToHash(weather)).toBe("#/map?mode=weather");
+    expect(navStateFromHash("#/map?mode=weather")?.mode).toBe("weather");
+  });
+
+  it("ignores non-route hashes and unknown pages", () => {
+    expect(navStateFromHash("#main-content")).toBeNull();
+    expect(navStateFromHash("")).toBeNull();
+    expect(navStateFromHash("#/nope")).toBeNull();
+    expect(navStateFromHash(undefined)).toBeNull();
+  });
+
+  it("restores whole state through the reducer", () => {
+    const restored = navStateFromHash("#/historical");
+    const state = navReducer(initialNavState, { type: "restore", state: restored });
+    expect(state.page).toBe("historical");
+    expect(navStateToHash(state)).toBe("#/historical");
   });
 
   it("sets map mode explicitly", () => {

@@ -14,7 +14,14 @@ import CommandPalette from "./components/workspace/CommandPalette";
 import { ViewFallback } from "./components/ui/Skeleton";
 import OverviewView from "./components/workspace/OverviewView";
 import MapView from "./components/workspace/MapView";
-import { deriveActiveView, deriveScreen, initialNavState, navReducer } from "./navigation/workspaceNav";
+import {
+  deriveActiveView,
+  deriveScreen,
+  initialNavState,
+  navReducer,
+  navStateFromHash,
+  navStateToHash,
+} from "./navigation/workspaceNav";
 import { getEvent, getGlobalWeather, getProviders, getAlerts, runIngestion } from "./services/api.jsx";
 import { loadWorldGeoJSON } from "./services/worldGeoJson.jsx";
 
@@ -80,8 +87,30 @@ async function loadWeatherLocations() {
     .filter(Boolean);
 }
 
+const PAGE_TITLES = {
+  map: "Global Map",
+  overview: "Overview",
+  events: "Events",
+  event: "Event Investigation",
+  countries: "Countries",
+  country: "Country Intelligence",
+  entities: "Entities",
+  historical: "Historical Intelligence",
+  analytics: "Analytics Overview",
+  situations: "Situations",
+  cases: "Cases",
+  alerts: "Alerts",
+  providers: "Providers",
+  reports: "Reports",
+  evaluation: "Evaluation",
+  system: "System",
+  "weather-detail": "Weather Brief",
+};
+
 function IntelligenceWorkspace({ user, onLogout }) {
-  const [nav, dispatch] = useReducer(navReducer, initialNavState);
+  const [nav, dispatch] = useReducer(navReducer, initialNavState, (initial) =>
+    typeof window !== "undefined" ? navStateFromHash(window.location.hash) || initial : initial
+  );
   const { mode, selectedCountry, selectedWeather, selectedEventId, page } = nav;
 
   const [weather, setWeather] = useState([]);
@@ -223,8 +252,50 @@ function IntelligenceWorkspace({ user, onLogout }) {
     dispatch({ type: "navigate", page: target, filters: context });
   }, [openEvent]);
 
+  // --- URL synchronisation -------------------------------------------------
+  // The address bar always names the current page (#/analytics,
+  // #/country/JP, #/event/123). The reducer stays the source of truth:
+  // state changes write the URL, back/forward and shared links restore
+  // state from it. Hash routes keep this working on any static host.
+  const lastHashRef = useRef(null);
+  const urlWrittenRef = useRef(false);
+  useEffect(() => {
+    const hash = navStateToHash(nav);
+    if (hash === lastHashRef.current) return;
+    lastHashRef.current = hash;
+    if (window.location.hash === hash) return;
+    if (!urlWrittenRef.current) {
+      window.history.replaceState(null, "", hash);
+      urlWrittenRef.current = true;
+    } else {
+      window.history.pushState(null, "", hash);
+    }
+  }, [nav]);
+
+  useEffect(() => {
+    const onLocationChange = () => {
+      const restored = navStateFromHash(window.location.hash);
+      if (!restored) return; // not a route hash (e.g. the #main-content skip link)
+      const canonical = navStateToHash(restored);
+      if (canonical === lastHashRef.current) return;
+      lastHashRef.current = canonical;
+      urlWrittenRef.current = true;
+      dispatch({ type: "restore", state: restored });
+    };
+    window.addEventListener("popstate", onLocationChange);
+    window.addEventListener("hashchange", onLocationChange);
+    return () => {
+      window.removeEventListener("popstate", onLocationChange);
+      window.removeEventListener("hashchange", onLocationChange);
+    };
+  }, []);
+
   const screen = deriveScreen(nav);
   const activeView = deriveActiveView(nav);
+
+  useEffect(() => {
+    document.title = `${PAGE_TITLES[screen] || "Workspace"} · Global Event Intelligence`;
+  }, [screen]);
   const selectedEvent = nav.selectedEvent;
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);

@@ -133,6 +133,9 @@ export function navReducer(state, action) {
       return { ...state, selectedWeather: action.weather };
     case "clearWeather":
       return { ...state, selectedWeather: null };
+    case "restore":
+      // Whole-state restore from the URL (initial load, back/forward).
+      return action.state ? { ...initialNavState, ...cleared, ...action.state } : state;
     default:
       return state;
   }
@@ -157,4 +160,77 @@ export function deriveScreen(state) {
 /** True when the current screen is the full map workspace. */
 export function isMapScreen(state) {
   return deriveScreen(state) === "map";
+}
+
+/**
+ * URL synchronisation (hash-based, so it works on any static host and
+ * never fights the skip-link's `#main-content` anchor — only `#/...`
+ * hashes are routes). The address bar always shows the current page:
+ * `#/countries`, `#/analytics`, `#/event/123`, `#/country/JP?name=Japan`.
+ * The reducer stays the single source of truth; the URL is a
+ * serialisation of it, restored on load and on back/forward.
+ */
+export function navStateToHash(state) {
+  const screen = deriveScreen(state);
+  if (screen === "country" && state.selectedCountry?.code) {
+    const params = new URLSearchParams();
+    if (state.selectedCountry.name) params.set("name", state.selectedCountry.name);
+    const query = params.toString();
+    return `#/country/${encodeURIComponent(state.selectedCountry.code)}${query ? `?${query}` : ""}`;
+  }
+  if (screen === "event" && state.selectedEventId != null) {
+    return `#/event/${encodeURIComponent(String(state.selectedEventId))}`;
+  }
+  if (screen === "weather-detail") return "#/map?mode=weather";
+  const params = new URLSearchParams();
+  if (state.page === "map" && state.mode === "weather") params.set("mode", "weather");
+  if (state.page === "entities" && state.pendingFilters?.entity != null) {
+    params.set("entity", String(state.pendingFilters.entity));
+  }
+  if (state.page === "countries" && state.pendingFilters?.code) {
+    params.set("code", state.pendingFilters.code);
+    if (state.pendingFilters.name) params.set("name", state.pendingFilters.name);
+  }
+  const query = params.toString();
+  return `#/${state.page}${query ? `?${query}` : ""}`;
+}
+
+/** Parse a `#/...` route hash back into a full nav state, or null. */
+export function navStateFromHash(hash) {
+  if (typeof hash !== "string" || !hash.startsWith("#/")) return null;
+  const [path, query = ""] = hash.slice(2).split("?");
+  const params = new URLSearchParams(query);
+  const [head, tail] = path.split("/");
+  const base = { ...initialNavState, ...cleared };
+  if (head === "country" && tail) {
+    return {
+      ...base,
+      page: "countries",
+      selectedCountry: {
+        code: decodeURIComponent(tail).toUpperCase(),
+        name: params.get("name") || undefined,
+      },
+    };
+  }
+  if (head === "event" && tail) {
+    const raw = decodeURIComponent(tail);
+    const id = Number(raw);
+    return { ...base, page: "events", selectedEventId: Number.isNaN(id) ? raw : id };
+  }
+  if (!SECTION_PAGES.has(head)) return null;
+  const page = head === "weather" ? "map" : head;
+  const state = {
+    ...base,
+    page,
+    mode: page === "map" && params.get("mode") === "weather" ? "weather" : page === "map" ? base.mode : "events",
+  };
+  if (page === "entities" && params.get("entity")) {
+    const raw = params.get("entity");
+    const id = Number(raw);
+    state.pendingFilters = { entity: Number.isNaN(id) ? raw : id };
+  }
+  if (page === "countries" && params.get("code")) {
+    state.pendingFilters = { code: params.get("code"), name: params.get("name") || undefined };
+  }
+  return state;
 }
