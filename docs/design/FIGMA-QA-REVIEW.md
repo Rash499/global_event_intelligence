@@ -14,7 +14,7 @@ This is the first finding, and it blocks final approval (see §7).
 | Reviewed | Method |
 | --- | --- |
 | Screen inventory claims | Re-read the cited React source for every IMPLEMENTED claim |
-| Generator output | 22 pages rendered to PNG and inspected at 1× |
+| Generator output | 24 pages rendered to PNG and inspected at 1× |
 | Component specimens | Compared against `primitives.jsx` and the CSS classes |
 | Responsive frames | Compared against `shell.css` / `workspace.css` media queries |
 | Prototype wiring | `scripts/check-prototype-graph.mjs` |
@@ -189,7 +189,7 @@ the recreation is not approved.
 | Pages present | **1** ("Page 1"), 0 children |
 | Styles / components | none |
 | Connector capability | 24 read-only tools; no node creation |
-| Generator ready | 22 pages, 5.0 MB `code.js`, simulator green |
+| Generator ready | 24 pages, 5.0 MB `code.js`, simulator green |
 
 Therefore the acceptance criteria "actual Figma verification is completed"
 **cannot be satisfied** by this agent. It requires the user to run the plugin.

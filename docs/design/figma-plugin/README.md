@@ -2,7 +2,7 @@
 
 Rebuilds the design as **native, editable Figma objects** — not pictures:
 
-- **22 pages**: Project Overview · Design System · Foundations · Focus & Motion · Current Application · GEOINT Severity · Viewports
+- **24 pages**: Project Overview · Design System · Foundations · Focus & Motion · Current Application · GEOINT Severity · Viewports
   Desktop (15 frames) · Current Application States · Current Application
   Responsive · Current Application Components · Future Design Desktop /
   Responsive / Components (deliberately empty) · GEOINT Workspace (9 legacy
@@ -16,7 +16,7 @@ Rebuilds the design as **native, editable Figma objects** — not pictures:
 - **62 prototype hotspots** with real `ON_CLICK → NAVIGATE` reactions,
   including cross-page links into Event Investigation. Ten of them sit on the
   faithful recreation, so the flows target the recreated screens.
-- **17,742 layers** — all editable, no raster
+- **21,861 layers** — all editable, no raster
 
 `code.js` is **self-contained**: the generated screen data is compiled into it,
 so there is nothing to paste and no build step before importing.
@@ -49,8 +49,8 @@ node scripts/simulate-figma-plugin.mjs
 3. **page coverage** — asserts all 19 expected pages exist and that no two
    pages share a title (a duplicate title makes one page unreachable).
 
-Last run: 22 pages, 24 paint styles, 11 text styles, 49 variants in 10 component sets,
-17,742 layers, 62 hotspots, 0 unresolved links, 2,185 text nodes checked,
+Last run: 24 pages, 24 paint styles, 11 text styles, 49 variants in 10 component sets,
+21,861 layers, 62 hotspots, 0 unresolved links, 2,185 text nodes checked,
 0 layout problems, 0 errors.
 
 ## Setup — once, about one minute

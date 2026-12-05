@@ -115,6 +115,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const STATS_PATH = path.join(HERE, "..", "design-stats.json");
 
 const EXPECTED_PAGES = [
+  "00b-shell-navigation Application Shell & Navigation",
   "00-project-overview Project Overview",
   "01-design-system Design System",
   "01b-foundations Foundations — Variables, Spacing, Themes",
@@ -133,6 +134,7 @@ const EXPECTED_PAGES = [
   "05-future-desktop Future Design Desktop",
   "06-future-responsive Future Design Responsive",
   "07-future-components Future Design Components",
+  "06-operate-states Operate & Alerts — States",
   "07b-viewports Viewport Matrix — Eight Sizes",
   "07-responsive Responsive Designs",
   "08-prototypes Interactive Prototypes",

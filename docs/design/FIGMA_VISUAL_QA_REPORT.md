@@ -3,7 +3,7 @@
 **Date:** 2026-11-30
 **Reviewer stance:** independent. This reviews the work as a reviewer would, not as its
 author. Where the design fails, it says so.
-**Scope:** all 22 pages, 10 component sets, 62 prototype hotspots.
+**Scope:** all 24 pages, 10 component sets, 62 prototype hotspots.
 
 ---
 
@@ -158,7 +158,7 @@ inside the drawer has not been tested with real content length.
 
 ## 6. Consistency
 
-**PASS.** One visual grammar across 22 pages: same card radius, same eyebrow treatment,
+**PASS.** One visual grammar across 24 pages: same card radius, same eyebrow treatment,
 same severity marks, same mono-for-numbers rule, same three colour domains.
 
 The inconsistency that did exist — a component page using `#ff5d7a` in its own specimen
@@ -170,7 +170,7 @@ handed off.
 
 ## 7. What would change this verdict
 
-1. **Running the plugin in Figma** — turns 22 pages from "generated" into "present", and
+1. **Running the plugin in Figma** — turns 24 pages from "generated" into "present", and
    lets Auto Layout and variant resolution be inspected.
 2. **A browser** — enables axe, real keyboard testing, and the fidelity comparison that
    finding A-01 has blocked since the beginning.

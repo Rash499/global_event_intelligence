@@ -29,7 +29,7 @@ as a finding.
 
 ## Dimension 1 — Page structure and organisation
 
-**CONFIRMED.** The Figma project holds **22 pages**, ordered so the numbering reads
+**CONFIRMED.** The Figma project holds **24 pages**, ordered so the numbering reads
 in the order a reviewer opens them. The `00`–`09` prefixes are deliberate: they
 sort the archive below the current-application material rather than above it.
 
@@ -290,7 +290,7 @@ with no smoothing. Correct, and worth keeping.
 
 The product reads as an operations console: near-black canvas, hairline structure,
 severity as the only saturated colour on the map, mono for numbers. That is a real
-point of view and it is applied consistently across 22 pages.
+point of view and it is applied consistently across 24 pages.
 
 What is missing is a statement of it. `00-project-overview` says what the file contains;
 it does not say what the product is *for*. The strongest available line is already in

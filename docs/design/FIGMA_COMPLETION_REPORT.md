@@ -26,7 +26,7 @@ What *is* verified, mechanically, on every run:
 
 | Check | What it proves |
 | --- | --- |
-| `simulate-figma-plugin.mjs` | `code.js` executes end to end against a mock Figma API: 22 pages, 17,742 layers, 0 errors |
+| `simulate-figma-plugin.mjs` | `code.js` executes end to end against a mock Figma API: 24 pages, 21,861 layers, 0 errors |
 | `check-overflow.mjs` | No frame's content exceeds its declared size — nothing is silently clipped |
 | `check-contrast.mjs` | 65 colour pairs across both themes clear WCAG 2.2 AA |
 | `check-prototype-graph.mjs` | 62 hotspots all target frames that exist |
@@ -78,7 +78,7 @@ What *is* verified, mechanically, on every run:
 
 ## 2. Verified page inventory
 
-**22 pages**, 0 duplicates, all present in the generated plugin.
+**24 pages**, 0 duplicates, all present in the generated plugin.
 
 | # | Page | Kind |
 | --- | --- | --- |
@@ -150,7 +150,7 @@ separate numbers, and `design-stats.json` stores `componentVariants` and
 
 **What you must do, and it takes about a minute:** open the file, run
 `figma-plugin/code.js` via Plugins → Development → Import plugin from manifest, then
-run it. If the run completes, the 22 pages will exist. That is the only step in this
+run it. If the run completes, the 24 pages will exist. That is the only step in this
 programme that cannot be done from this environment.
 
 Until then, no claim of Figma verification appears anywhere in these documents.

@@ -33,6 +33,8 @@ Nothing here has been imported into Figma; the file is still empty.
 | `src/screens/focusMotion.js` | Page 01c — focus rings, map focus, reduced motion |
 | `src/screens/viewports.js` | Page 07b — the eight-viewport matrix |
 | `src/screens/geointSeverity.js` | Page 02b — severity bands and app drift |
+| `src/screens/shellNav.js` | Page 00b — shell anatomy, route inventory, IA |
+| `src/screens/operate.js` | Page 06 — Operate and Alerts state coverage |
 | `src/screens/` | One file per screen |
 | `svg/` | Generated vector screens (committed — editable, diffable) |
 | `preview/` | Generated PNGs for docs and review |
@@ -44,11 +46,13 @@ Nothing here has been imported into Figma; the file is still empty.
 
 | Page id | Title | Frames | What it holds |
 | --- | --- | --- | --- |
+| `00b-shell-navigation` | Application Shell & Navigation | 1 | Shell anatomy, 4 widths, 5 nav states, complete route inventory from App.jsx, IA tree |
 | `00-project-overview` | Project Overview | 1 | Index, coverage counts, and what this file is not |
 | `01-design-system` | Design System | 1 | 24 paint styles, 11 text styles, 10 component sets (49 variants) |
 | `01b-foundations` | Foundations — Variables, Spacing, Themes | 1 | 21 primitives, 26 semantic tokens, 4pt scale, radii, elevation, dark + light themes, 5 grids |
 | `01c-focus-motion` | Focus & Motion — Accessibility States | 1 | Focus rings on 4 surfaces, focus over the map with tab order, 6 interaction states in context, reduced-motion equivalents |
 | `02b-geoint-severity` | GEOINT Severity System | 1 | 6 bands from the backend's own cut-offs, one token traced across 5 surfaces, greyscale proof, measured app drift |
+| `06-operate-states` | Operate & Alerts — States | 10 | Five Operate workspaces + Alerts: default at scale, then loading/empty/error as 1:1 crops |
 | `07b-viewports` | Viewport Matrix — Eight Sizes | 8 | 1920/1440/1366/1024/768/430/390/375, each reflowed, plus a spec table |
 | `02-current-desktop` | Current Application Desktop | 15 | Every audited screen at 1512×982 |
 | `02-states` | Current Application States | 4 | Loading / empty / error **in situ**, not just as specimens |
@@ -106,5 +110,5 @@ all it offers — so the import runs as a plugin:
    `docs/design/figma-plugin/manifest.json` (one time).
 2. Open the file → *Plugins → Development → GEI Design Import*.
 
-That produces 22 pages and 17,742 editable layers. Details:
+That produces 24 pages and 21,861 editable layers. Details:
 [`figma-plugin/README.md`](figma-plugin/README.md).
