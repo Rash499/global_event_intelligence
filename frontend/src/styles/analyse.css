@@ -123,11 +123,11 @@
 }
 .an-bar-row {
   display: grid;
-  grid-template-columns: minmax(90px, 34%) 1fr auto;
+  grid-template-columns: auto minmax(90px, 34%) 1fr auto auto auto;
   align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 4px 6px;
+  padding: 6px 8px;
   border: 1px solid transparent;
   border-radius: 7px;
   background: transparent;
@@ -138,9 +138,32 @@
 button.an-bar-row {
   cursor: pointer;
 }
-button.an-bar-row:hover {
+button.an-bar-row:hover,
+button.an-bar-row:focus-visible {
   background: var(--c-raised);
   border-color: var(--c-line);
+}
+button.an-bar-row:focus-visible {
+  outline: 2px solid var(--c-focus, var(--c-accent));
+  outline-offset: 1px;
+}
+.an-bar-rank {
+  color: var(--c-text-tertiary);
+  font-variant-numeric: tabular-nums;
+  min-width: 1.2em;
+  text-align: right;
+}
+.an-bar-change {
+  color: var(--state-info);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.an-bar-change.is-none { color: var(--c-text-tertiary); }
+.an-bar-chevron {
+  color: var(--c-text-tertiary);
+  font-size: 16px;
+  line-height: 1;
 }
 .an-bar-label {
   overflow: hidden;

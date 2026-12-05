@@ -273,7 +273,21 @@
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
 }
-.ws-stat-hint { font-size: 11px; color: var(--muted); }
+.ws-stat-hint { font-size: 12px; color: var(--muted); }
+.ws-stat-spark { width: 64px; height: 20px; display: block; }
+.ws-stat-change {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  padding: 2px 8px;
+  border: 1px solid var(--c-line-strong);
+  border-radius: 999px;
+  color: var(--state-info);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.ws-stat-change.is-none { color: var(--c-text-tertiary); }
 .ws-stat.tone-danger .ws-stat-value { color: var(--danger); }
 .ws-stat.tone-warn .ws-stat-value { color: #ffd166; }
 .ws-stat.tone-ok .ws-stat-value { color: var(--green); }

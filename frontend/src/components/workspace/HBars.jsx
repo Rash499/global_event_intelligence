@@ -10,9 +10,10 @@ export function HBars({ rows, max, onSelect, selectLabel }) {
   if (!rows.length) return <Empty title="No data in this period" />;
   return (
     <ul className="an-bars">
-      {rows.map((row) => {
+      {rows.map((row, index) => {
         const content = (
           <>
+            <span className="an-bar-rank" aria-hidden="true">{index + 1}</span>
             <span className="an-bar-label">{row.label}</span>
             <span className="an-bar-track" aria-hidden="true">
               <span
@@ -27,6 +28,21 @@ export function HBars({ rows, max, onSelect, selectLabel }) {
               {formatNumber(row.value)}
               {row.share != null && <span className="ws-muted"> · {formatPercent(row.share, 0)}</span>}
             </span>
+            {row.change !== undefined &&
+              (row.change === null || !Number.isFinite(row.change) ? (
+                <span className="an-bar-change is-none">—</span>
+              ) : (
+                <span
+                  className="an-bar-change"
+                  aria-label={`${row.change > 0 ? "Up" : row.change < 0 ? "Down" : "No change"} ${formatNumber(Math.abs(row.change), 0)} percent versus the previous period`}
+                >
+                  <span aria-hidden="true">{row.change > 0 ? "▲" : row.change < 0 ? "▼" : "→"}</span>{" "}
+                  {formatNumber(Math.abs(row.change), 0)}%
+                </span>
+              ))}
+            {onSelect && (
+              <span className="an-bar-chevron" aria-hidden="true">›</span>
+            )}
           </>
         );
         return (
