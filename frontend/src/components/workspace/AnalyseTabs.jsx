@@ -11,10 +11,10 @@ import { Icon } from "../shell/icons.jsx";
  * a nav with aria-current — no tablist contract is implied.
  */
 const TABS = [
-  { id: "analytics", label: "Overview", icon: "overview" },
-  { id: "countries", label: "Countries", icon: "countries" },
-  { id: "entities", label: "Entities", icon: "entities" },
-  { id: "historical", label: "Historical Intelligence", icon: "historical" },
+  { id: "analytics", label: "Overview", purpose: "Period snapshot", icon: "overview" },
+  { id: "countries", label: "Countries", purpose: "Compare risk", icon: "countries" },
+  { id: "entities", label: "Entities", purpose: "Who is involved", icon: "entities" },
+  { id: "historical", label: "Historical Intelligence", purpose: "Search records", icon: "historical" },
 ];
 
 export default function AnalyseTabs({ active, onNavigate }) {
@@ -29,7 +29,10 @@ export default function AnalyseTabs({ active, onNavigate }) {
           onClick={() => onNavigate?.(tab.id)}
         >
           <Icon name={tab.icon} size={14} />
-          <span>{tab.label}</span>
+          <span className="an-tab-text">
+            <span className="an-tab-label">{tab.label}</span>
+            <span className="an-tab-purpose">{tab.purpose}</span>
+          </span>
         </button>
       ))}
     </nav>
