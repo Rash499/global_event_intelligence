@@ -460,8 +460,16 @@ test("analyse: secondary tabs reach the Analytics Overview and drill-downs work"
   const navigation = page.getByRole("navigation", { name: "Workspace" });
   await navigation.getByRole("button", { name: /Countries/ }).click();
   await expect(page.getByRole("heading", { name: "Country indicators" })).toBeVisible();
+  // The address bar names the current page, and back/forward follow it.
+  await expect(page).toHaveURL(/#\/countries$/);
 
   const tabs = page.getByRole("navigation", { name: "Analyse sections" });
+  await tabs.getByRole("button", { name: /Overview/ }).click();
+  await expect(page.getByRole("heading", { name: "Analytics Overview" })).toBeVisible();
+  await expect(page).toHaveURL(/#\/analytics$/);
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Country indicators" })).toBeVisible();
+  await expect(page).toHaveURL(/#\/countries$/);
   await tabs.getByRole("button", { name: /Overview/ }).click();
   await expect(page.getByRole("heading", { name: "Analytics Overview" })).toBeVisible();
   await expect(page.getByText("Reported events", { exact: true })).toBeVisible();
