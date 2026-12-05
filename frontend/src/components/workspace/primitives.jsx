@@ -9,6 +9,7 @@
 import { useState } from "react";
 
 import { formatCount, formatNumber } from "../../services/format.jsx";
+import { Icon } from "../shell/icons.jsx";
 
 export function Panel({ title, eyebrow, actions, children, className = "", footer, as: Tag = "section" }) {
   return (
@@ -28,7 +29,7 @@ export function Panel({ title, eyebrow, actions, children, className = "", foote
   );
 }
 
-export function Stat({ label, value, hint, tone = "default", format }) {
+export function Stat({ label, value, hint, tone = "default", format, icon = null }) {
   const rendered =
     value === null || value === undefined
       ? "—"
@@ -39,7 +40,10 @@ export function Stat({ label, value, hint, tone = "default", format }) {
           : value;
   return (
     <div className={`ws-stat tone-${tone}`}>
-      <span className="ws-stat-label">{label}</span>
+      <span className="ws-stat-label">
+        {icon ? <Icon name={icon} size={12} /> : null}
+        {label}
+      </span>
       <strong className="ws-stat-value">{rendered}</strong>
       {hint && typeof value === "number" && format === "count" ? null : hint ? (
         <span className="ws-stat-hint">{hint}</span>

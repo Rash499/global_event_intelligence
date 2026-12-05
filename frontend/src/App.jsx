@@ -30,6 +30,7 @@ const ReportsView = lazy(() => import("./components/workspace/ReportsView"));
 const EvaluationView = lazy(() => import("./components/workspace/EvaluationView"));
 const SystemView = lazy(() => import("./components/workspace/SystemView"));
 const HistoricalIntelligenceDashboard = lazy(() => import("./components/HistoricalIntelligenceDashboard"));
+const AnalyticsOverviewView = lazy(() => import("./components/workspace/AnalyticsOverviewView"));
 const WeatherDashboard = lazy(() => import("./components/weather/WeatherDashboard"));
 const CountryMiniMap = lazy(() => import("./components/weather/CountryMiniMap"));
 
@@ -339,7 +340,7 @@ function IntelligenceWorkspace({ user, onLogout }) {
       case "entities":
         return (
           <PageFrame>
-            <EntitiesView initialSelection={nav.pendingFilters} onSelectEvent={openEvent} />
+            <EntitiesView initialSelection={nav.pendingFilters} onSelectEvent={openEvent} onNavigate={navigate} />
           </PageFrame>
         );
       case "situations":
@@ -390,13 +391,20 @@ function IntelligenceWorkspace({ user, onLogout }) {
             <HistoricalIntelligenceDashboard
               onBack={() => dispatch({ type: "overview" })}
               onOpenEvent={openEvent}
+              onNavigate={navigate}
             />
           </PageFrame>
         );
       case "countries":
         return (
           <PageFrame>
-            <CountriesView onSelectEvent={openEvent} />
+            <CountriesView onSelectEvent={openEvent} onNavigate={navigate} />
+          </PageFrame>
+        );
+      case "analytics":
+        return (
+          <PageFrame>
+            <AnalyticsOverviewView onNavigate={navigate} />
           </PageFrame>
         );
       case "overview":

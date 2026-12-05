@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { compareHistoricalPeriods, getHistoricalExplore } from "../services/api.jsx";
 import { formatDateTime } from "../services/dateFormat.jsx";
 import { Badge, Empty, ErrorState, Loading, Panel } from "./workspace/primitives.jsx";
+import AnalyseTabs from "./workspace/AnalyseTabs.jsx";
 
 /**
  * Historical Event Explorer (brief Phase 2 redesign).
@@ -83,9 +84,10 @@ function FacetGroup({ title, items, selected, onToggle, renderLabel, searchable 
   );
 }
 
-function TrendChart({ trend }) {
+function TrendChart({ trend, onFocusDay }) {
   if (!trend.length) return <Empty title="No daily activity">No events were recorded on any day in this scope.</Empty>;
   const max = Math.max(...trend.map((row) => row.events), 1);
+  const peakDay = trend.reduce((best, row) => (row.events > (best?.events ?? -1) ? row : best), null)?.day;
   const width = 640;
   const height = 160;
   const barWidth = width / trend.length;
@@ -94,8 +96,8 @@ function TrendChart({ trend }) {
       <svg
         className="hx-trend"
         viewBox={`0 0 ${width} ${height}`}
-        role="img"
-        aria-label={`Daily event counts from ${trend[0].day} to ${trend[trend.length - 1].day}. Peak ${max} events in a day.`}
+        role={onFocusDay ? "group" : "img"}
+        aria-label={`Daily event counts from ${trend[0].day} to ${trend[trend.length - 1].day}. Peak ${max} events in a day.${onFocusDay ? " Activate a bar to view that day only." : ""}`}
         preserveAspectRatio="none"
       >
         {trend.map((row, index) => {
@@ -109,8 +111,23 @@ function TrendChart({ trend }) {
               height={barHeight}
               fill="var(--c-accent)"
               opacity={row.events === max ? 1 : 0.55}
+              {...(onFocusDay
+                ? {
+                    role: "button",
+                    tabIndex: 0,
+                    "aria-label": `Show records for ${row.day} only`,
+                    style: { cursor: "pointer" },
+                    onClick: () => onFocusDay(row.day),
+                    onKeyDown: (event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        onFocusDay(row.day);
+                      }
+                    },
+                  }
+                : {})}
             >
-              <title>{`${row.day}: ${row.events} events · ${row.articles} articles`}</title>
+              <title>{`${row.day}: ${row.events} events · ${row.articles} articles — activate to view this day only`}</title>
             </rect>
           );
         })}
@@ -119,6 +136,7 @@ function TrendChart({ trend }) {
         <span>{trend[0].day}</span>
         <span>{trend[trend.length - 1].day}</span>
       </div>
+      <p className="hx-trend-peak">Peak: {max} events on {peakDay} · hover a bar for its day, activate it to view that day only</p>
       <table className="sr-only">
         <caption>Daily event and article counts</caption>
         <thead><tr><th>Day</th><th>Events</th><th>Articles</th></tr></thead>
@@ -132,7 +150,7 @@ function TrendChart({ trend }) {
   );
 }
 
-export default function HistoricalIntelligenceDashboard({ onBack, onOpenEvent }) {
+export default function HistoricalIntelligenceDashboard({ onBack, onOpenEvent, onNavigate }) {
   const [preset, setPreset] = useState("7d");
   const [range, setRange] = useState(() => presetRange(PRESETS[1]));
   const [customStart, setCustomStart] = useState("");
@@ -212,6 +230,26 @@ export default function HistoricalIntelligenceDashboard({ onBack, onOpenEvent })
       end: end.toISOString(),
       label: `${dayLabel(start)} – ${dayLabel(endDay)}`,
       displayEnd: `${customEnd}T00:00:00Z`,
+    });
+    setPage(1);
+  };
+
+  // Trend drill-down (Analyse Phase 4): activating a day bar scopes
+  // the whole explorer — KPIs, facets, and results — to that single
+  // day, through the same custom-range contract as Apply range.
+  const focusDay = (day) => {
+    const start = new Date(`${day}T00:00:00Z`);
+    if (Number.isNaN(start.getTime())) return;
+    const end = new Date(start.getTime() + 86400000);
+    setCustomStart(day);
+    setCustomEnd(day);
+    setCustomError("");
+    setPreset("custom");
+    setRange({
+      start: start.toISOString(),
+      end: end.toISOString(),
+      label: dayLabel(start),
+      displayEnd: `${day}T00:00:00Z`,
     });
     setPage(1);
   };
@@ -334,6 +372,8 @@ export default function HistoricalIntelligenceDashboard({ onBack, onOpenEvent })
           </p>
         </div>
       </header>
+
+      <AnalyseTabs active="historical" onNavigate={onNavigate} />
 
       <div className="hx-filterbar" role="region" aria-label="Historical filters">
         <div className="hx-row">
@@ -576,7 +616,7 @@ export default function HistoricalIntelligenceDashboard({ onBack, onOpenEvent })
 
           <div className="hx-grid">
             <Panel title="Event activity" eyebrow="DAILY · SAME FILTERS">
-              <TrendChart trend={data.trend || []} />
+              <TrendChart trend={data.trend || []} onFocusDay={focusDay} />
             </Panel>
             <Panel title="What changed?" eyebrow="VS PREVIOUS PERIOD">
               {comparison ? (

@@ -205,3 +205,20 @@ def test_search_matches_article_descriptions_without_duplicates(client, conn):
     assert explore(client, search="submerged rail", min_importance=9).json()["total"] == 0
     assert explore(client, search="submerged rail",
                    categories="natural_disaster").json()["total"] == 0
+
+
+def test_summary_includes_canonical_severity_bands(client, conn):
+    severities = [9.0, 8.5, 7.0, 5.0, 3.0, 1.0]
+    for index, severity in enumerate(severities):
+        raw_event(conn, f"Band {index}", "2026-12-01T10:00:00Z", severity=severity)
+    unassessed = raw_event(conn, "Unassessed band", "2026-12-01T11:00:00Z", severity=5.0)
+    conn.execute("UPDATE events SET severity = NULL WHERE id = ?", (unassessed,))
+    conn.commit()
+    body = explore(client).json()
+    bands = body["statistics"]["summary"]["severity_bands"]
+    assert bands == {
+        "critical": 2, "high": 1, "moderate": 1,
+        "low": 1, "minimal": 1, "unassessed": 1,
+    }
+    # Bands account for every event in the window exactly once.
+    assert sum(bands.values()) == body["statistics"]["summary"]["events"]

@@ -47,6 +47,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .hx-kpi-hint{color:var(--muted);font-size:.74rem}
 .hx-grid{display:grid;grid-template-columns:1.4fr 1fr;gap:16px;margin-bottom:16px}
 .hx-trend{width:100%;height:160px;display:block}
+.hx-trend rect[role="button"]:focus{outline:2px solid var(--c-focus);outline-offset:1px}
 .hx-trend-axis{display:flex;justify-content:space-between;color:var(--muted);font-size:.76rem;margin-top:4px}
 .hx-change{display:grid;grid-template-columns:auto 1fr auto 1fr;align-items:end;gap:8px;margin:8px 0 12px}
 .hx-change strong{font-size:2rem;color:var(--c-accent)}

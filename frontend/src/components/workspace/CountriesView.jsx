@@ -5,6 +5,8 @@ import { useRealtimeFeed } from "../../realtime/useRealtimeFeed";
 import { formatCount, formatNumber, severityColour } from "../../services/format.jsx";
 import useApiResource from "../../hooks/useApiResource";
 import { MAP_LAYERS } from "../globe/mapLayers.jsx";
+import AnalyseTabs from "./AnalyseTabs.jsx";
+import { HBars } from "./HBars.jsx";
 import { Badge, DataTable, Empty, ErrorState, Explain, Loading, Meter, Panel, SourceNote, Stat } from "./primitives.jsx";
 
 const TREND_ARROWS = { rising: "▲", falling: "▼", steady: "→" };
@@ -110,7 +112,7 @@ export function resolveCountryCode(selection) {
  * The backend returns a transparent composite indicator alongside its source
  * dimensions and coverage caveat; the score is descriptive, not predictive.
  */
-export default function CountriesView({ initialSelection, onSelectEvent }) {
+export default function CountriesView({ initialSelection, onSelectEvent, onNavigate }) {
   const initialCode = resolveCountryCode(initialSelection);
   const [selected, setSelected] = useState(initialCode);
   // Adopt a new externally-driven selection (map click, palette) when
@@ -155,6 +157,24 @@ export default function CountriesView({ initialSelection, onSelectEvent }) {
 
   const pick = useCallback((code) => setSelected(code), []);
 
+  // Country comparison (Analyse Phase 3): up to three countries from
+  // the summary table compared on the same period's server-computed
+  // metrics — no extra requests, and the coverage caveat from the
+  // Method panel applies to comparisons too.
+  const [compareCodes, setCompareCodes] = useState([]);
+  const toggleCompare = useCallback((code) => {
+    setCompareCodes((current) =>
+      current.includes(code)
+        ? current.filter((item) => item !== code)
+        : current.length >= 3
+          ? current
+          : [...current, code]
+    );
+  }, []);
+  const comparedCountries = (summary.data?.items || []).filter((row) =>
+    compareCodes.includes(row.country_code)
+  );
+
   const coverage = risk.data?.coverage;
 
   return (
@@ -178,6 +198,8 @@ export default function CountriesView({ initialSelection, onSelectEvent }) {
         </div>
       </header>
 
+      <AnalyseTabs active="countries" onNavigate={onNavigate} />
+
       <div className="ws-grid-main-aside">
         <Panel title="Countries" eyebrow={`${formatCount(summary.data?.count ?? 0, "country", "countries")} WITH STORED EVENTS`}>
           {summary.error ? (
@@ -192,6 +214,20 @@ export default function CountriesView({ initialSelection, onSelectEvent }) {
               rowKey={(row) => row.country_code}
               onRowClick={(row) => pick(row.country_code)}
               columns={[
+                {
+                  key: "compare",
+                  label: "Compare",
+                  render: (row) => (
+                    <input
+                      type="checkbox"
+                      aria-label={`Compare ${row.country || row.country_code}`}
+                      checked={compareCodes.includes(row.country_code)}
+                      disabled={!compareCodes.includes(row.country_code) && compareCodes.length >= 3}
+                      onClick={(event) => event.stopPropagation()}
+                      onChange={() => toggleCompare(row.country_code)}
+                    />
+                  ),
+                },
                 {
                   key: "country",
                   label: "Country",
@@ -444,6 +480,45 @@ export default function CountriesView({ initialSelection, onSelectEvent }) {
           )}
         </div>
       </div>
+
+      {comparedCountries.length >= 2 && (
+        <Panel
+          title="Country comparison"
+          eyebrow={`SAME ${days}-DAY PERIOD · STORED REPORTING`}
+          actions={
+            <button type="button" className="ws-button" onClick={() => setCompareCodes([])}>
+              Clear comparison
+            </button>
+          }
+        >
+          <HBars
+            rows={comparedCountries.map((row) => ({
+              key: row.country_code,
+              label: `${row.country || row.country_code} events`,
+              value: row.event_count || 0,
+            }))}
+            max={Math.max(...comparedCountries.map((row) => row.event_count || 0), 0)}
+          />
+          <DataTable
+            caption="Exact comparison values for the selected countries"
+            rows={comparedCountries}
+            rowKey={(row) => row.country_code}
+            columns={[
+              { key: "country", label: "Country", render: (row) => `${row.country || row.country_code} (${row.country_code})` },
+              { key: "event_count", label: "Events", align: "right", render: (row) => formatNumber(row.event_count) },
+              { key: "average_severity", label: "Mean severity", align: "right", render: (row) => (row.average_severity == null ? "—" : formatNumber(row.average_severity, 2)) },
+              { key: "max_severity", label: "Max severity", align: "right", render: (row) => (row.max_severity == null ? "—" : formatNumber(row.max_severity, 1)) },
+              { key: "developing", label: "Developing", align: "right", render: (row) => formatNumber(row.developing) },
+              { key: "events_7d", label: "Events 7d", align: "right", render: (row) => (row.trend ? formatNumber(row.trend.events_7d) : "—") },
+              { key: "events_previous_7d", label: "Previous 7d", align: "right", render: (row) => (row.trend ? formatNumber(row.trend.events_previous_7d) : "—") },
+            ]}
+          />
+          <SourceNote tone="warn">
+            Comparisons use the same period and server-computed metrics, but countries with different
+            source coverage are not directly comparable as real-world situations — see Method &amp; limitations.
+          </SourceNote>
+        </Panel>
+      )}
     </div>
   );
 }

@@ -80,6 +80,10 @@ const SECTION_PAGES = new Set([
   "overview",
   "situations",
   "cases",
+  // `analytics` (Analytics Overview) is routable without a rail
+  // destination — the rail stays capped at 10; its entry point is the
+  // Analyse tab strip on the Analyse pages.
+  "analytics",
 ]);
 
 export function navReducer(state, action) {
