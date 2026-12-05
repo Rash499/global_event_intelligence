@@ -491,10 +491,16 @@ page. The navigation groups reflect the workflow:
 
 | Group | Sections |
 | --- | --- |
-| Monitor | Overview, Map, Events, Alerts |
-| Analyse | Countries, Entities, History |
-| Deliver | Reports, Assistant |
-| Operate | Providers, System |
+| Monitor | Map, Events, Alerts |
+| Analyse | Countries, Entities, Historical Intelligence |
+| Operate | Reports, Providers, System, Evaluation |
+
+The rail is capped at those ten destinations; Overview, Situations,
+Cases and the Analytics Overview are routable pages reached from
+within the workspace (Analytics Overview via the Analyse tab strip
+on the Analyse pages). The current page always shows in the URL as
+a hash route (`#/analytics`, `#/country/JP`, `#/event/42`), so pages
+are deep-linkable and follow browser back/forward.
 
 - **Overview** — live counts straight from `/api/dashboard/overview`: active
   events, 24h volume, severity mix, top countries, source mix, priority queue,
@@ -527,7 +533,9 @@ page. The navigation groups reflect the workflow:
   event/observed/published/ingested times shown separately with their precision;
   sources split into independent vs syndicated; relationships and entities.
 - **Countries** — per-dimension indicator counts and severity averages with the
-  API's coverage caveat. Deliberately no composite "risk score". The detail
+  API's coverage caveat, plus a transparent weighted instability indicator
+  (components and coverage shown; descriptive only, not a forecast) and a
+  same-period comparison of up to three countries. The detail
   view also shows 24h/7d movement against the preceding windows, the reporting
   categories present as "active signals", and a 7-day lane-by-day activity
   grid (grouped by the map layer registry); the country table carries a fixed

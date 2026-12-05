@@ -29,6 +29,9 @@ Status labels used across the docs: `IMPLEMENTED`,
 | --- | --- |
 | [design/README.md](design/README.md) | Design folder map, build commands, provenance of mockup content |
 | [design/DESIGN-SYSTEM.md](design/DESIGN-SYSTEM.md) | Token system (colour roles, type scale, space/radius), layout invariants, component rules, contrast tables, migration plan |
+| [design/ANALYSE-REDESIGN-REPORT.md](design/ANALYSE-REDESIGN-REPORT.md) | Analyse section audit, information architecture and decisions |
+| [design/ANALYSE-IMPLEMENTATION-REPORT.md](design/ANALYSE-IMPLEMENTATION-REPORT.md) | Analyse implementation inventory and executed test results |
+| [design/ANALYSE-UI-POLISH-REPORT.md](design/ANALYSE-UI-POLISH-REPORT.md) | Analyse UI polish (KPI chips, hero trend, insights, gauges) — changes, deliberate non-changes, verification limits |
 
 The design sources are generated from `docs/design/src/theme.js`; the Figma
 file (`figma.com/design/tmnFkmakdm4lkVvbLguWpb`) is rebuilt from them by
@@ -55,7 +58,12 @@ tooling: API type generation, git hooks, E2E demo data).
 | --- | --- |
 | [geoint.md](features/geoint.md) | Map workspace, markers, clustering, heatmap, filters, panel |
 | [event-investigation.md](features/event-investigation.md) | Event detail, timeline, related events, sources, entities |
-| [country-intelligence.md](features/country-intelligence.md) | Country pages, risk, instability score, severity distribution |
+| [country-intelligence.md](features/country-intelligence.md) | Country pages, risk, instability score, severity distribution, country comparison |
+| [analytics-overview.md](features/analytics-overview.md) | Analyse entry point: period KPIs with previous-period change chips, insight strip, hero trend, distributions |
+| [historical-intelligence.md](features/historical-intelligence.md) | Historical Explorer: occurrence-time search, filters, synchronized stats, period comparison |
+| [situations.md](features/situations.md) | Situation intelligence |
+| [analyst-intelligence.md](features/analyst-intelligence.md) | Analyst intelligence features |
+| [platform-intelligence.md](features/platform-intelligence.md) | Platform-level intelligence features |
 | [alerts.md](features/alerts.md) | Alert rules, evaluation gates, preferences, delivery |
 
 Deep dives that predate this structure (kept, still authoritative for

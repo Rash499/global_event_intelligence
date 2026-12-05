@@ -59,19 +59,52 @@ flowchart LR
     DB --> RAG["RAG indexer\n(SQLite/Qdrant · hashing/Ollama embeddings)"]
     Ollama["Ollama (optional, local)"] --> RAG
     Ollama --> Pipe
-    API --> UI["React workspace\nmap · countries · alerts · reports · assistant"]
+    API --> UI["React workspace\nMonitor: map · events · alerts\nAnalyse: analytics · countries · entities · historical\nOperate: reports · providers · system · evaluation"]
     Sched["In-process scheduler\n(optional)"] --> Ingest
 ```
 
+## System workflow (end to end)
+
+1. **Collect** — a signed-in user clicks Collect, or the optional
+   in-process scheduler fires: the ingestion service runs the
+   registered providers with retries, circuit breaking and per-provider
+   health recording ([ingestion-pipeline.md](ingestion-pipeline.md)).
+2. **Process** — each cycle normalizes articles, deduplicates them,
+   creates/merges events, then deterministically classifies,
+   geolocates, extracts entities, scores severity/confidence/
+   importance/priority, links relationships and evaluates alert rules
+   and convergence; digest snapshots are invalidated/refreshed
+   ([intelligence-pipeline.md](intelligence-pipeline.md)).
+3. **Store** — everything lands in the single SQLite database
+   (migrations 1–18); the RAG indexer refreshes local embeddings over
+   the same store.
+4. **Serve** — FastAPI exposes the stored data under `/api/*`; every
+   figure the UI shows traces to one of these endpoints (no client-side
+   invention; missing values stay unassessed).
+5. **Work** — the analyst moves through the workspace by task:
+   **Monitor** (map, events, alerts) for the live picture, **Analyse**
+   (Analytics Overview → Countries / Entities / Historical
+   Intelligence, linked by the Analyse tab strip) for period patterns
+   and record-level exploration, **Operate** (reports, providers,
+   system, evaluation) for outputs and platform health. Drill-downs
+   cross-link the levels (analytics → country/entity/explorer →
+   event investigation).
+6. **Navigate** — the current page is always visible in the URL as a
+   hash route (`#/analytics`, `#/country/JP`, `#/event/42`), so pages
+   are deep-linkable, survive refresh, and follow browser
+   back/forward; the tab title names the page too
+   ([frontend-architecture.md](frontend-architecture.md)).
+
 - **Frontend**: React 19 + Vite, reducer-based navigation (no React
-  Router), Axios as the single API boundary
+  Router) synchronised with the URL via hash routes, Axios as the
+  single API boundary
   ([frontend-architecture.md](frontend-architecture.md)).
 - **Backend**: FastAPI + Pydantic Settings, layered as
   `api/` (routes) → domain packages (`ingestion/`, `intelligence/`,
   `alerts/`, `rag/`, `weather/`, `reports/`) → `database/`
   ([backend-architecture.md](backend-architecture.md)).
 - **Persistence**: one SQLite file (`backend/data/events.db` by
-  default), migrations 1–12, pre-migration backups
+  default), migrations 1–18, pre-migration backups
   ([database-design.md](database-design.md)).
 - **Ingestion** is synchronous inside a collection cycle, triggered
   manually (`POST /api/ingestion/run`, any signed-in user), by the optional

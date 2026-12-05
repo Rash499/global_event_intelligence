@@ -7,17 +7,38 @@ Entry: `frontend/src/main.tsx` → `App.jsx`.
 ## Application layout and navigation
 
 - `App.jsx` renders the **workspace shell** (`components/shell/`):
-  compact header, navigation rail (Monitor / Analyse / Intelligence /
-  Operate groups), and the main column — in that order.
+  compact header, navigation rail (three groups — Monitor / Analyse /
+  Operate; 10 destinations, guard-tested ceiling), and the main
+  column — in that order.
 - Navigation is a **reducer**, not React Router:
   `frontend/src/navigation/workspaceNav.js`. Destinations map to
   workspace views; event/country selection is layered state on top of
   the current destination, so leaving an investigation returns to the
   previous section.
-- Views (`components/workspace/`): `OverviewView`, `MapView`
-  (GEOINT), `EventsView`, `EventInvestigation`, `CountriesView`,
-  `EntitiesView`, `AlertsView`, `ProvidersView`, `ReportsView`,
-  `SystemView`, plus `CommandPalette` (Ctrl/Cmd-K).
+- The current page is **shown in the URL** as a hash route, kept in
+  sync by `App.jsx` (`navStateToHash` / `navStateFromHash` in
+  `workspaceNav.js`): `#/analytics`, `#/countries?code=JP`,
+  `#/country/JP?name=Japan`, `#/event/42`, `#/entities?entity=5`,
+  `#/map?mode=weather`. The initial state is restored from the URL
+  (deep links and refresh land on the right page), later navigations
+  `pushState`, and `popstate`/`hashchange` dispatch a `restore`
+  action so browser back/forward move through the workspace. Hash
+  routes keep this working on any static host, and non-route hashes
+  (the `#main-content` skip link) are ignored. The browser tab title
+  names the page as well. Weather *detail* selections are transient
+  objects with no stable id, so they serialise to
+  `#/map?mode=weather`. Routable pages without a rail destination
+  (guard-capped rail): `overview`, `situations`, `cases`, `analytics`
+  (reached via the Analyse tab strip).
+- Views (`components/workspace/` unless noted): `OverviewView`,
+  `MapView` (GEOINT), `EventsView`, `EventInvestigation`,
+  `CountriesView`, `EntitiesView`, `AnalyticsOverviewView`,
+  `SituationsView`, `CasesView`, `AlertsView`, `ProvidersView`,
+  `ReportsView`, `EvaluationView`, `SystemView`,
+  `components/HistoricalIntelligenceDashboard.jsx`, plus the Analyse
+  building blocks `AnalyseTabs.jsx` (secondary nav with
+  `aria-current`) and `HBars.jsx` (shared ranked bars), and
+  `CommandPalette` (Ctrl/Cmd-K).
 - Older top-level components (`GlobalEventDashboard.jsx`,
   `EventList.jsx`, `StatsBar.jsx`, `Header.jsx`, `Footer.jsx`, …)
   remain in the tree from earlier layouts — `NEEDS VERIFICATION`
@@ -26,9 +47,11 @@ Entry: `frontend/src/main.tsx` → `App.jsx`.
 ## Component and state organization
 
 - Shared building blocks: `components/workspace/primitives.jsx`
-  (`Panel`, `Stat`, `Badge`, `Meter`, `Explain`, `Breakdown`,
+  (`Panel`, `Stat` — with optional icon, previous-period change chip
+  and sparkline, `Badge`, `Meter`, `Explain`, `Breakdown`,
   `Empty`, `ErrorState`, `Loading`, `DataTable`, `Toolbar`,
-  `SourceNote`, `UpdatedAt`) — prefer these over new ad-hoc markup.
+  `SourceNote`, `UpdatedAt`) — prefer these over new ad-hoc markup;
+  loading placeholders use `components/ui/Skeleton.jsx`.
 - Data fetching: `hooks/useApiResource.js` (`{data, error, loading,
   reload}`) for most views; Axios underneath (below). The hook
   **retains previous data while reloading** — when keying a resource
@@ -112,8 +135,9 @@ Vitest + Testing Library (jsdom), colocated `*.test.jsx` per
 component/hook/service; jest-axe for component accessibility.
 Playwright + axe (`frontend/e2e/smoke.spec.ts`) covers login → map →
 alerts, country switching, GEOINT wheel scrolling, event details,
-the responsive sweep and the mobile sheet, against a demo-seeded
-real backend. See
+the responsive sweep and the mobile sheet, Analyse tab navigation
+with drill-downs, and URL/back-button navigation, against a
+demo-seeded real backend. See
 [../engineering/testing-strategy.md](../engineering/testing-strategy.md).
 
 ## Commands
