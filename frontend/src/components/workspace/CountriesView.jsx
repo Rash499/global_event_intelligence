@@ -11,6 +11,35 @@ import { Badge, DataTable, Empty, ErrorState, Explain, Loading, Meter, Panel, So
 
 const TREND_ARROWS = { rising: "▲", falling: "▼", steady: "→" };
 
+/** Semicircle gauge for a single 0–100 score (existing score data only). */
+function ScoreGauge({ value, label }) {
+  const safe = Math.max(0, Math.min(100, Number(value) || 0));
+  const angle = Math.PI - (safe / 100) * Math.PI;
+  const x = 60 + 48 * Math.cos(angle);
+  const y = 56 - 48 * Math.sin(angle);
+  return (
+    <svg
+      className="an-gauge"
+      viewBox="0 0 120 64"
+      role="img"
+      aria-label={`${label}: ${formatNumber(safe, 1)} of 100`}
+    >
+      <path d="M12 56 A48 48 0 0 1 108 56" fill="none" stroke="var(--c-line-strong)" strokeWidth="8" strokeLinecap="round" />
+      <path
+        d={`M12 56 A48 48 0 ${safe > 50 ? 1 : 0} 1 ${x.toFixed(1)} ${y.toFixed(1)}`}
+        fill="none"
+        stroke="var(--c-accent)"
+        strokeWidth="8"
+        strokeLinecap="round"
+      />
+      <text x="60" y="50" textAnchor="middle" fontSize="16" fontWeight="600" fill="var(--c-text-primary)">
+        {formatNumber(safe, 1)}
+      </text>
+      <text x="60" y="62" textAnchor="middle" fontSize="9" fill="var(--c-text-tertiary)">of 100</text>
+    </svg>
+  );
+}
+
 /** 7-day lanes × days activity grid, grouped by the map layer registry. */
 function LaneTimeline({ timeline }) {
   const days = timeline?.days || [];
@@ -123,6 +152,7 @@ export default function CountriesView({ initialSelection, onSelectEvent, onNavig
     if (initialCode) setSelected(initialCode);
   }
   const [days, setDays] = useState(30);
+  const [countryQuery, setCountryQuery] = useState("");
 
   const summary = useApiResource(() => getCountriesSummary(days), [days]);
   const risk = useApiResource(
@@ -207,10 +237,30 @@ export default function CountriesView({ initialSelection, onSelectEvent, onNavig
           ) : summary.loading && !summary.data ? (
             <Loading label="Loading countries" />
           ) : (
+            <>
+            <div className="ws-toolbar">
+              <label className="ws-field ws-field-grow">
+                <span>Search countries</span>
+                <input
+                  type="search"
+                  value={countryQuery}
+                  onChange={(event) => setCountryQuery(event.target.value)}
+                  placeholder="Search a country — e.g. “Japan”"
+                />
+              </label>
+            </div>
             <DataTable
               caption="Click a country to open its indicator breakdown"
-              empty="No country attributed events in this period"
-              rows={summary.data?.items || []}
+              empty={
+                countryQuery.trim()
+                  ? `No countries match “${countryQuery.trim()}” — try a country name such as “Japan”`
+                  : "No country attributed events in this period"
+              }
+              rows={(summary.data?.items || []).filter((row) => {
+                const needle = countryQuery.trim().toLowerCase();
+                if (!needle) return true;
+                return (row.country || "").toLowerCase().includes(needle) || (row.country_code || "").toLowerCase().includes(needle);
+              })}
               rowKey={(row) => row.country_code}
               onRowClick={(row) => pick(row.country_code)}
               columns={[
@@ -272,6 +322,7 @@ export default function CountriesView({ initialSelection, onSelectEvent, onNavig
                 },
               ]}
             />
+            </>
           )}
         </Panel>
 
@@ -330,6 +381,7 @@ export default function CountriesView({ initialSelection, onSelectEvent, onNavig
 
               {risk.data.risk_score && (
                 <Panel title="Instability score" eyebrow={risk.data.risk_score.level?.toUpperCase()}>
+                  <ScoreGauge value={risk.data.risk_score.score} label="Instability score" />
                   <div className="ws-stat-grid ws-stat-grid-compact">
                     <Stat label="Combined score" value={`${formatNumber(risk.data.risk_score.score, 1)}/100`} hint={risk.data.risk_score.formula} />
                     <Stat label="Static baseline" value={risk.data.risk_score.baseline?.score} hint={risk.data.risk_score.baseline?.source} />

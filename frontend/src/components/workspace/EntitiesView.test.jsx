@@ -52,6 +52,14 @@ vi.mock("../../services/api.jsx", () => ({
 const { default: EntitiesView, EntityGraphSvg } = await import("./EntitiesView.jsx");
 const api = await import("../../services/api.jsx");
 
+describe("EntitiesView search guidance (Analyse UI polish)", () => {
+  it("search placeholder shows an example actor or organisation", async () => {
+    render(<EntitiesView />);
+    expect(screen.getByPlaceholderText(/Search an actor or organisation/)).toBeInTheDocument();
+    await screen.findByRole("button", { name: "United Nations" });
+  });
+});
+
 describe("EntitiesView entity selection", () => {
   it("shows loading instead of crashing while the clicked entity loads", async () => {
     // Regression: the first render after a click has detail.data=null

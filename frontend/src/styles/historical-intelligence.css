@@ -85,3 +85,6 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
  .hx-search{flex-basis:100%}
  .hx-pagination{flex-wrap:wrap}
 }
+.hx-legend{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;margin:0 0 12px;padding:8px 12px;border:1px solid var(--c-line);border-radius:8px;background:var(--c-panel);font-size:12px;color:var(--muted)}
+.hx-legend span{display:inline-flex;align-items:center;gap:7px}
+.hx-swatch{display:inline-block;width:18px;height:8px;border-radius:3px;background:var(--c-accent)}

@@ -191,6 +191,21 @@ describe("CountriesView (PR-3)", () => {
   });
 });
 
+describe("CountriesView gauge and country search (Analyse UI polish)", () => {
+  it("renders the instability gauge from the existing score and filters countries by name", async () => {
+    const user = userEvent.setup();
+    render(<CountriesView />);
+    await user.click(await screen.findByRole("button", { name: /Japan JP/ }));
+    expect(await screen.findByRole("img", { name: /Instability score: 42.5 of 100/ })).toBeInTheDocument();
+    const search = screen.getByPlaceholderText(/Search a country/);
+    await user.type(search, "zzz");
+    expect(await screen.findByText(/No countries match “zzz”/)).toBeInTheDocument();
+    await user.clear(search);
+    await user.type(search, "jap");
+    expect(await screen.findByRole("button", { name: "Japan JP" })).toBeInTheDocument();
+  });
+});
+
 describe("CountriesView comparison (Analyse Phase 3)", () => {
   it("compares two ticked countries on the same period's metrics, unassessed shown as —", async () => {
     const user = userEvent.setup();

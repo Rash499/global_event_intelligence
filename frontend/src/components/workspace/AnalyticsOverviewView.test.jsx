@@ -50,6 +50,32 @@ describe("AnalyticsOverviewView", () => {
     expect(screen.getByText(/not a measure of real-world incident frequency/)).toBeInTheDocument();
   });
 
+  it("shows plain-language insights, change chips and the previous-period overlay (Analyse UI polish)", async () => {
+    const user = userEvent.setup();
+    const onNavigate = vi.fn();
+    render(<AnalyticsOverviewView onNavigate={onNavigate} />);
+    await screen.findByText("Reported events");
+    // Insight strip: computed from the same explore response, no invented numbers.
+    expect(screen.getByText(/Natural Disaster was the most reported category/)).toBeInTheDocument();
+    expect(screen.getByText(/Reporting peaked on 2026-12-03/)).toBeInTheDocument();
+    expect(screen.getByText(/reached major importance/)).toBeInTheDocument();
+    // Previous window returns identical figures in this mock -> honest 0% chips.
+    expect((await screen.findAllByText(/vs previous period/)).length).toBeGreaterThan(0);
+    // Previous-period overlay can be switched off.
+    const toggle = screen.getByLabelText("Compare to previous period");
+    expect(toggle).toBeChecked();
+    await user.click(toggle);
+    expect(toggle).not.toBeChecked();
+    // Severity stacked bar is decorative; values stay printed in the rows.
+    expect(screen.getByText("Critical")).toBeInTheDocument();
+    // Method note is collapsed by default but present.
+    expect(screen.getByText("Method & limitations")).toBeInTheDocument();
+    // Insight drill-down.
+    const user2 = user;
+    await user2.click(screen.getByRole("button", { name: /most reported category/ }));
+    expect(onNavigate).toHaveBeenCalledWith("historical");
+  });
+
   it("switching period refetches with a new window and marks the active preset", async () => {
     const user = userEvent.setup();
     render(<AnalyticsOverviewView onNavigate={vi.fn()} />);

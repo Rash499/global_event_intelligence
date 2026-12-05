@@ -6,7 +6,7 @@
  * a zero or a placeholder figure, and every score can be opened to show the
  * evidence it was computed from.
  */
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { formatCount, formatNumber } from "../../services/format.jsx";
 import { Icon } from "../shell/icons.jsx";
@@ -29,7 +29,7 @@ export function Panel({ title, eyebrow, actions, children, className = "", foote
   );
 }
 
-export function Stat({ label, value, hint, tone = "default", format, icon = null }) {
+export function Stat({ label, value, hint, tone = "default", format, icon = null, change, spark }) {
   const rendered =
     value === null || value === undefined
       ? "—"
@@ -38,6 +38,13 @@ export function Stat({ label, value, hint, tone = "default", format, icon = null
         : typeof value === "number"
           ? formatNumber(value)
           : value;
+  const sparkPoints = useMemo(() => {
+    if (!Array.isArray(spark) || spark.length < 2) return null;
+    const max = Math.max(...spark, 0);
+    return spark
+      .map((point, index) => `${(index / (spark.length - 1)) * 64},${18 - (max > 0 ? (point / max) * 16 : 0)}`)
+      .join(" ");
+  }, [spark]);
   return (
     <div className={`ws-stat tone-${tone}`}>
       <span className="ws-stat-label">
@@ -45,6 +52,23 @@ export function Stat({ label, value, hint, tone = "default", format, icon = null
         {label}
       </span>
       <strong className="ws-stat-value">{rendered}</strong>
+      {sparkPoints && (
+        <svg className="ws-stat-spark" viewBox="0 0 64 20" aria-hidden="true" focusable="false">
+          <polyline points={sparkPoints} fill="none" stroke="var(--c-accent)" strokeWidth="1.5" />
+        </svg>
+      )}
+      {change !== undefined &&
+        (change === null || !Number.isFinite(change) ? (
+          <span className="ws-stat-change is-none">— vs previous period</span>
+        ) : (
+          <span
+            className="ws-stat-change"
+            aria-label={`${change > 0 ? "Up" : change < 0 ? "Down" : "No change"} ${formatNumber(Math.abs(change), 0)} percent versus the previous equal-length period`}
+          >
+            <span aria-hidden="true">{change > 0 ? "▲" : change < 0 ? "▼" : "→"}</span>{" "}
+            {formatNumber(Math.abs(change), 0)}% vs previous period
+          </span>
+        ))}
       {hint && typeof value === "number" && format === "count" ? null : hint ? (
         <span className="ws-stat-hint">{hint}</span>
       ) : null}
