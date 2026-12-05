@@ -22,7 +22,7 @@ flowchart LR
     Scheduler[Optional in-process scheduler] --> Ingest
 ```
 
-Frontend routing is reducer-based through `frontend/src/navigation/workspaceNav.js`; React Router is not used. The backend exposes REST routes composed in `backend/app/api/routes.py`.
+Frontend routing is reducer-based through `frontend/src/navigation/workspaceNav.js`; React Router is not used. The current page is synchronised with the URL as a hash route (`#/analytics`, `#/country/JP`, `#/event/42`; deep-linkable, back/forward-aware, `restore` action in the same reducer) — the reducer remains the source of truth. The backend exposes REST routes composed in `backend/app/api/routes.py`.
 
 ## Technology stack
 
@@ -92,6 +92,8 @@ Every feature below exists in the current code. Route definitions in
 | Confidence scoring | investigation metrics | event detail fields | `intelligence/assessment.py` (structured `confidence_explanation` object) |
 | Severity and importance scoring | map markers, investigation | event fields + `severity_components` | `intelligence/assessment.py` |
 | Historical event analysis | Historical view | `GET /api/intelligence/history`, `/trends`, `/categories/history`, `/countries/history`, `POST /api/intelligence/compare` | `api/historical.py`, digest snapshots |
+| Historical Intelligence Explorer (Analyse) | `HistoricalIntelligenceDashboard.jsx` | `GET /api/intelligence/explore` (occurrence-time canonical; one synchronized WHERE for items, statistics, trend, facets), `POST /api/intelligence/compare` | `api/intelligence.py`, `intelligence/historical.py` |
+| Analytics Overview (Analyse) | `AnalyticsOverviewView.jsx` via the Analyse tab strip (`AnalyseTabs.jsx`); routable `analytics` page, not a rail destination | `GET /api/intelligence/explore` (selected + previous equal-length window for change chips/overlay) | `intelligence/historical.py` (incl. `severity_bands`); docs: `docs/features/analytics-overview.md` |
 | Anomaly detection | Anomalies view | `GET /api/anomalies`, `POST /api/anomalies/{id}/dismiss` | `api/intelligence.py`, z-score baselines |
 | Cross-source convergence | convergence digest in workspace | `GET /api/convergence`, `GET /api/spatial-convergence` | `api/intelligence.py` |
 | Alerts and alert rules | Alerts view | `GET/POST /api/alert-rules`, `GET /api/alerts`, `POST /api/alerts/{id}/status`, `GET/PUT /api/alerts/preferences`, `GET/POST/DELETE /api/saved-searches` | `alerts/evaluator.py`; rules store `user_id = NULL` (shared) when signed out |

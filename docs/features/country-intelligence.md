@@ -11,13 +11,22 @@ publishers, how it moves over time, and where the assessment is thin.
 ## User-facing functionality
 
 - Country indicators list → per-country detail (clicking renders
-  that country's data only; switching replaces, never stacks).
+  that country's data only; switching replaces, never stacks). The
+  list has a client-side country search ("Search a country — e.g.
+  'Japan'") and deep-links as `#/country/{code}?name=…`; the list
+  itself is `#/countries`.
+- **Country comparison**: tick up to three countries in the list to
+  compare them in one panel on the same period's server-computed
+  metrics (events, mean/max severity, developing, 7d vs previous
+  7d) with a coverage caveat; null severities show "—".
 - Risk header: stored events, articles, publishers, 24h/7d movement.
 - **Severity distribution**: critical (≥ 8.5), high (≥ 6.5),
   moderate (≥ 4.5), low (≥ 2.5), minimal, and **unassessed** — the
   six bands sum to `total_events`; unassessed is never folded into
   "low".
-- Weighted instability indicator with component and coverage detail.
+- Weighted instability indicator with component and coverage detail,
+  presented with a semicircle gauge of the existing 0–100 score
+  alongside its printed stats (descriptive, not a forecast).
 - The country's events (from the same filtered window as the map),
   top categories, highest severity, located vs country-level counts.
 - Historical trend views per country.
