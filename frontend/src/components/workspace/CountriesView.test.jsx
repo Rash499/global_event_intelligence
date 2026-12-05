@@ -202,7 +202,7 @@ describe("CountriesView gauge and country search (Analyse UI polish)", () => {
     expect(await screen.findByText(/No countries match “zzz”/)).toBeInTheDocument();
     await user.clear(search);
     await user.type(search, "jap");
-    expect(await screen.findByRole("button", { name: /Japan/ })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Japan JP" })).toBeInTheDocument();
   });
 });
 
