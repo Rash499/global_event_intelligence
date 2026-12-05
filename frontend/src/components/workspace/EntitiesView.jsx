@@ -53,7 +53,7 @@ export default function EntitiesView({ initialSelection, onSelectEvent, onNaviga
           <div className="ws-toolbar">
             <label className="ws-field ws-field-grow">
               <span>Search</span>
-              <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search entity names" />
+              <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search an actor or organisation — e.g. “Dock Workers Union”" />
             </label>
             <label className="ws-field">
               <span>Type</span>
@@ -71,7 +71,7 @@ export default function EntitiesView({ initialSelection, onSelectEvent, onNaviga
             <Loading label="Loading entities" />
           ) : (
             <DataTable
-              empty="No entities match these filters"
+              empty="No entities match — try an actor or organisation name, or clear the type filter"
               rows={list.data?.items || []}
               rowKey={(row) => row.id}
               onRowClick={(row) => setSelected(row.id)}

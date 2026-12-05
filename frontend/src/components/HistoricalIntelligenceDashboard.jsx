@@ -646,6 +646,11 @@ export default function HistoricalIntelligenceDashboard({ onBack, onOpenEvent, o
             </Panel>
           </div>
 
+          <div className="hx-legend" aria-label="How to read the charts on this page">
+            <span><i className="hx-swatch" aria-hidden="true" /> Bar length = count under the filters above</span>
+            <span>Every chart and result on this page shares the same date range, search and filters — change a filter and all of them update together.</span>
+          </div>
+
           <div className="hx-grid">
             <Panel title="Category distribution" eyebrow="SAME FILTERS">
               {(data.facets?.categories || []).length ? (

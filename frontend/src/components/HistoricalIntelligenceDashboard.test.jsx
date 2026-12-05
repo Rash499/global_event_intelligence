@@ -255,3 +255,12 @@ describe("HistoricalIntelligenceDashboard custom range display and validation", 
     expect(lastParams().end).toBe("2026-11-16T00:00:00.000Z");
   });
 });
+
+describe("Historical shared chart legend (Analyse UI polish)", () => {
+  it("states that every chart shares the page filters", async () => {
+    render(<HistoricalIntelligenceDashboard onOpenEvent={() => {}} />);
+    expect(await screen.findByLabelText("How to read the charts on this page")).toHaveTextContent(
+      "Every chart and result on this page shares the same date range, search and filters"
+    );
+  });
+});

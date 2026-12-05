@@ -330,6 +330,14 @@ button.an-bar-row:focus-visible {
   margin-top: 14px;
 }
 
+/* --- Country instability gauge -------------------------------------- */
+.an-gauge {
+  width: 150px;
+  max-width: 100%;
+  display: block;
+  margin: 4px auto 8px;
+}
+
 /* --- Entities analytics strip ------------------------------------- */
 .an-entity-analytics {
   display: grid;
