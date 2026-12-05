@@ -15,7 +15,7 @@ genuinely BLOCKED by the environment; both are stated below rather than worked a
 
 `Rash499/global_event_intelligence` — React + Vite frontend, FastAPI backend, SQLite.
 The design work lives entirely in `docs/design/` and builds into a self-contained Figma
-plugin (`figma-plugin/code.js`, 5.0 MB, 22 pages, 17,742 layers).
+plugin (`figma-plugin/code.js`, 5.0 MB, 24 pages, 21,861 layers).
 
 The application was inspected through source only. **It was never run.** See item 12.
 
@@ -23,7 +23,7 @@ The application was inspected through source only. **It was never run.** See ite
 
 ## 2. Pages delivered — **COMPLETE**
 
-22 pages, all native and editable, all present with 0 duplicates:
+24 pages, all native and editable, all present with 0 duplicates:
 
 | # | Page | What it is |
 | --- | --- | --- |
@@ -229,8 +229,8 @@ OK — every shipped pair clears its threshold
 frames checked: 19
 OK — no frame clips its content
 
-page coverage: 22/22 expected pages present, 0 duplicates
-24 paint styles, 11 text styles, 49 variants in 10 component sets, 17,742 frame layers
+page coverage: 24/24 expected pages present, 0 duplicates
+24 paint styles, 11 text styles, 49 variants in 10 component sets, 21,861 frame layers
 errors: none
 
 frames: 24 | hotspots: 62 | cross-page: 3 | unresolved: 0

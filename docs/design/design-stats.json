@@ -1,7 +1,8 @@
 {
-  "generatedAt": "2026-12-03",
-  "pages": 22,
+  "generatedAt": "2026-12-05",
+  "pages": 24,
   "pageNames": [
+    "00b-shell-navigation Application Shell & Navigation",
     "00-project-overview Project Overview",
     "01-design-system Design System",
     "01b-foundations Foundations — Variables, Spacing, Themes",
@@ -16,6 +17,7 @@
     "05-future-desktop Future Design Desktop",
     "06-future-responsive Future Design Responsive",
     "07-future-components Future Design Components",
+    "06-operate-states Operate & Alerts — States",
     "07b-viewports Viewport Matrix — Eight Sizes",
     "07-responsive Responsive Designs",
     "08-prototypes Interactive Prototypes",
@@ -29,8 +31,8 @@
   "textStyles": 11,
   "componentVariants": 49,
   "componentSets": 10,
-  "layers": 17742,
-  "textLayers": 5420,
-  "vectorLayers": 5053,
-  "shapeLayers": 5853
+  "layers": 21861,
+  "textLayers": 7324,
+  "vectorLayers": 5311,
+  "shapeLayers": 7231
 }

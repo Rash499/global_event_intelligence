@@ -25,6 +25,8 @@ import { foundationsPage, FOUNDATIONS_BOUNDS } from "./src/screens/foundations.j
 import { focusMotionPage } from "./src/screens/focusMotion.js";
 import { viewportsPage } from "./src/screens/viewports.js";
 import { geointSeverityPage } from "./src/screens/geointSeverity.js";
+import { shellNavigationPage } from "./src/screens/shellNav.js";
+import { operatePage } from "./src/screens/operate.js";
 import { specsPage, SPECS_BOUNDS } from "./src/screens/specs.js";
 import {
   componentsPage, futurePlaceholderPage,
@@ -46,6 +48,7 @@ const GEOINT = geointStatesBounds();
  * Page order matches the brief's page list. Each entry becomes one Figma page.
  */
 const SCREENS = [
+  { id: "00b-shell-navigation", name: "Application Shell & Navigation", w: 1724, h: 3260, build: shellNavigationPage },
   { id: "00-project-overview", name: "Project Overview", w: OVERVIEW_BOUNDS.w, h: OVERVIEW_BOUNDS.h, build: projectOverviewPage },
   { id: "01-design-system", name: "Design System", w: 1512, h: 2400, build: designSystemScreen },
   { id: "01b-foundations", name: "Foundations — Variables, Spacing, Themes", w: FOUNDATIONS_BOUNDS.w, h: FOUNDATIONS_BOUNDS.h, build: foundationsPage },
@@ -60,6 +63,7 @@ const SCREENS = [
   { id: "05-future-desktop", name: "Future Design Desktop", w: 1520, h: 640, build: () => futurePlaceholderPage({ id: "05", title: "Future Design: Desktop" }).node },
   { id: "06-future-responsive", name: "Future Design Responsive", w: 1520, h: 640, build: () => futurePlaceholderPage({ id: "06", title: "Future Design: Responsive" }).node },
   { id: "07-future-components", name: "Future Design Components", w: 1520, h: 640, build: () => futurePlaceholderPage({ id: "07", title: "Future Design: Components" }).node },
+  { id: "06-operate-states", name: "Operate & Alerts — States", w: 3668, h: 3744, build: operatePage },
   { id: "07b-viewports", name: "Viewport Matrix — Eight Sizes", w: 2340, h: 3990, build: viewportsPage },
   { id: "07-responsive", name: "Responsive Designs", w: RESPONSIVE_BOUNDS.w, h: RESPONSIVE_BOUNDS.h, build: responsivePage },
   { id: "08-prototypes", name: "Interactive Prototypes", w: PROTOTYPES_BOUNDS.w, h: PROTOTYPES_BOUNDS.h, build: prototypesPage },
