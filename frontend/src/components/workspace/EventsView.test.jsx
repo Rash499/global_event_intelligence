@@ -175,28 +175,28 @@ describe("EventsView filters, paging and saved views", () => {
   });
 
   it("paginates the visible queue and fetches the next cursor batch when needed", async () => {
-    const firstBatch = Array.from({ length: 8 }, (_, index) =>
+    const firstBatch = Array.from({ length: 6 }, (_, index) =>
       makeEvent({ id: index + 1, title: `Queue event ${index + 1}` }),
     );
     api.getEventsPage
       .mockResolvedValueOnce({ items: firstBatch, next_cursor: "c2", has_more: true })
       .mockResolvedValueOnce({
         items: [
-          makeEvent({ id: 9, title: "Queue event 9" }),
-          makeEvent({ id: 10, title: "Queue event 10" }),
+          makeEvent({ id: 7, title: "Queue event 7" }),
+          makeEvent({ id: 8, title: "Queue event 8" }),
         ],
         next_cursor: null,
         has_more: false,
       });
     render(<EventsView onSelectEvent={vi.fn()} />);
     expect(await screen.findByText("Queue event 1")).toBeInTheDocument();
-    expect(screen.getByText("Queue event 8")).toBeInTheDocument();
-    expect(screen.queryByText("Queue event 9")).not.toBeInTheDocument();
-    expect(screen.getByText(/Showing 1–8 of 8 loaded/)).toBeInTheDocument();
+    expect(screen.getByText("Queue event 6")).toBeInTheDocument();
+    expect(screen.queryByText("Queue event 7")).not.toBeInTheDocument();
+    expect(screen.getByText(/Showing 1–6 of 6 loaded/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(await screen.findByText("Queue event 9")).toBeInTheDocument();
-    expect(screen.getByText("Queue event 10")).toBeInTheDocument();
+    expect(await screen.findByText("Queue event 7")).toBeInTheDocument();
+    expect(screen.getByText("Queue event 8")).toBeInTheDocument();
     expect(screen.queryByText("Queue event 1")).not.toBeInTheDocument();
     expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
     expect(api.getEventsPage).toHaveBeenCalledTimes(2);

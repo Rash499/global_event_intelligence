@@ -14,7 +14,7 @@ const SORTS = [
 ];
 
 const STATES = ["developing", "escalating", "stable", "de_escalating", "resolved", "archived"];
-const EVENTS_PAGE_SIZE = 8;
+const EVENTS_PAGE_SIZE = 6;
 
 const FILTER_LABELS = {
   category: "Category",
