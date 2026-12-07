@@ -10,7 +10,7 @@ import {
 } from "../../services/api.jsx";
 import { formatNumber } from "../../services/format.jsx";
 import useApiResource from "../../hooks/useApiResource";
-import { Badge, Empty, ErrorState, Loading, Panel, SourceNote, Stat } from "./primitives.jsx";
+import { Badge, DataTable, Empty, ErrorState, Loading, Panel, SourceNote, Stat } from "./primitives.jsx";
 
 /**
  * Intelligence Evaluation (Phase 4).
@@ -168,30 +168,20 @@ export default function EvaluationView() {
               </span>
             ) : null
           }>
-            <div className="ws-table-wrap">
-              <table className="ws-table">
-                <thead>
-                  <tr><th>Run</th><th>Dataset</th><th>When</th><th>Passed</th><th>Failed</th><th>Macro F1</th><th></th></tr>
-                </thead>
-                <tbody>
-                  {runItems.map((item) => (
-                    <tr key={item.run_id} className={item.run_id === activeRunId ? "is-active" : ""}>
-                      <td>{item.run_id}</td>
-                      <td>{item.dataset?.dataset} v{item.dataset?.version}</td>
-                      <td>{item.executed_at}</td>
-                      <td>{item.counts?.passed}</td>
-                      <td>{item.counts?.failed}</td>
-                      <td>{num(item.metrics?.classification?.macro_f1)}</td>
-                      <td>
-                        <button type="button" className="ws-link" onClick={() => setSelectedRunId(item.run_id)}>
-                          Inspect
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <DataTable
+              rows={runItems}
+              rowKey={(item) => item.run_id}
+              rowClassName={(item) => item.run_id === activeRunId ? "is-active" : ""}
+              columns={[
+                { key: "run_id", label: "Run" },
+                { key: "dataset", label: "Dataset", render: (item) => `${item.dataset?.dataset || "—"} v${item.dataset?.version ?? "—"}` },
+                { key: "executed_at", label: "When" },
+                { key: "passed", label: "Passed", render: (item) => item.counts?.passed ?? "—" },
+                { key: "failed", label: "Failed", render: (item) => item.counts?.failed ?? "—" },
+                { key: "macro_f1", label: "Macro F1", render: (item) => num(item.metrics?.classification?.macro_f1) },
+                { key: "inspect", label: "", render: (item) => <button type="button" className="ws-link" onClick={() => setSelectedRunId(item.run_id)}>Inspect</button> },
+              ]}
+            />
           </Panel>
 
           {detail.loading && !run ? (
@@ -222,24 +212,17 @@ export default function EvaluationView() {
                   {perClass.length === 0 ? (
                     <Empty title="No classification metrics in this run" />
                   ) : (
-                    <div className="ws-table-wrap">
-                      <table className="ws-table">
-                        <thead>
-                          <tr><th>Category</th><th>Precision</th><th>Recall</th><th>F1</th><th>Support</th></tr>
-                        </thead>
-                        <tbody>
-                          {perClass.map(([category, values]) => (
-                            <tr key={category}>
-                              <td>{category.replace(/_/g, " ")}</td>
-                              <td>{num(values.precision)}</td>
-                              <td>{num(values.recall)}</td>
-                              <td>{num(values.f1)}</td>
-                              <td>{values.support}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                    <DataTable
+                      rows={perClass.map(([category, values]) => ({ category, ...values }))}
+                      rowKey={(item) => item.category}
+                      columns={[
+                        { key: "category", label: "Category", render: (item) => item.category.replace(/_/g, " ") },
+                        { key: "precision", label: "Precision", render: (item) => num(item.precision) },
+                        { key: "recall", label: "Recall", render: (item) => num(item.recall) },
+                        { key: "f1", label: "F1", render: (item) => num(item.f1) },
+                        { key: "support", label: "Support", render: (item) => item.support ?? "—" },
+                      ]}
+                    />
                   )}
                   {(metrics.classification?.most_confused || []).length > 0 && (
                     <p className="ws-muted ws-small">
@@ -308,23 +291,16 @@ export default function EvaluationView() {
                         <Badge tone="muted">No regression beyond stored thresholds</Badge>
                       )}
                     </p>
-                    <div className="ws-table-wrap">
-                      <table className="ws-table">
-                        <thead>
-                          <tr><th>Metric</th><th>Baseline</th><th>Candidate</th><th>Delta</th></tr>
-                        </thead>
-                        <tbody>
-                          {Object.entries(comparison.deltas || {}).map(([name, info]) => (
-                            <tr key={name}>
-                              <td>{name.replace(/_/g, " ")}</td>
-                              <td>{num(info.baseline)}</td>
-                              <td>{num(info.candidate)}</td>
-                              <td>{info.delta == null ? "—" : num(info.delta)}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                    <DataTable
+                      rows={Object.entries(comparison.deltas || {}).map(([name, info]) => ({ name, ...info }))}
+                      rowKey={(item) => item.name}
+                      columns={[
+                        { key: "name", label: "Metric", render: (item) => item.name.replace(/_/g, " ") },
+                        { key: "baseline", label: "Baseline", render: (item) => num(item.baseline) },
+                        { key: "candidate", label: "Candidate", render: (item) => num(item.candidate) },
+                        { key: "delta", label: "Delta", render: (item) => item.delta == null ? "—" : num(item.delta) },
+                      ]}
+                    />
                   </>
                 )}
               </Panel>
