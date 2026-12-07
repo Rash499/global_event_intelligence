@@ -43,9 +43,8 @@ presentational pieces live in `components/workspace/map/`:
 - **`MapIntelPanel.jsx`** — the contextual right panel with three
   states (below).
 
-The slim header row, filter card, live/historical selector and canvas
-stay in `MapView.jsx`; the selector sits below the filter card and
-historical mode adds only an as-of date field.
+The slim header row, filter card and canvas stay in `MapView.jsx`.
+The 24h/7d/30d window presets are part of the filter card.
 
 Grid: `[map column | 352px intelligence panel]`; collapsing the
 panel (or a selection reopening it) resizes the map via the globe's
@@ -60,22 +59,19 @@ One state owner per concern, all in `MapView` (navigation state
 stays in the `workspaceNav` reducer):
 
 - **Filters** — scope, location precision, category and time window
-  query the backend. Historical mode selects an as-of date and uses
-  the same window length; it pauses live merges until returning to
-  Live triggers recovery. Markers, country dots, clusters, heatmap,
-  shading, coverage counts, the events drawer and panel statistics
-  derive from the same fetched rows. Active filters render as
-  removable chips with a clear-all; "Open in Event Explorer" forwards
-  the category via the existing `pendingFilters` navigation context.
+  query the backend. The map stays live and merges incoming updates.
+  Markers, country dots, clusters, heatmap, shading, coverage counts,
+  the events drawer and panel statistics derive from the same fetched
+  rows. Active filters render as removable chips with a clear-all;
+  "Open in Event Explorer" forwards the category via the existing
+  `pendingFilters` navigation context.
 - **Selection** — `selected` (event point), `selectedCountryLocal`
   (geographic context), `selectedCluster`; any selection opens the
   panel and centres the camera. List selection prefers the event's
   map point (pin or disclosed country dot); unlocated events open
   their details directly — never an invented location.
-- **Time** — window presets (24h/7d/30d) and an optional historical
-  as-of date over occurrence timestamps. Historical playback controls
-  are intentionally omitted; changing the date requests the selected
-  stored window directly.
+- **Time** — rolling window presets (24h/7d/30d) over occurrence
+  timestamps.
 - **Surface** — `viewMode` (globe/flat), heatmap, clustering,
   boundaries, legend, zoom/reset signals. Both surfaces receive the
   same data and selection; switching preserves filters and selection.
@@ -204,10 +200,9 @@ stays in the `workspaceNav` reducer):
   920px) and the intelligence panel column widens to 320–364px,
   sticky with independent internal scroll; collapsing it still gives
   the map full width. The print-width 375px segmented-wrap fix stands.
-- **Timeline playback removed**: play/pause, stepping, and speed
-  controls are omitted. Live/Historical selection remains available;
-  Historical uses one as-of date with the selected 24h/7d/30d window,
-  and returning to Live performs the existing real-time recovery.
+- **Timeline controls removed**: the separate Live/Historical mode
+  and as-of date controls are gone. The 24h/7d/30d rolling window
+  remains in the filter card; the map stays live.
 - **Icon-led intelligence panel**: all four contexts (global,
   country, event, cluster) now open with icon-labelled metric cards
   (value + proportional meter; severity also colour-coded) and icon

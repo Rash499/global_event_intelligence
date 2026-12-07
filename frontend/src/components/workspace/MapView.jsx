@@ -14,7 +14,7 @@ import { Icon } from "../shell/icons.jsx";
 import WeatherModeToggle from "../weather/WeatherModeToggle.jsx";
 import useApiResource from "../../hooks/useApiResource";
 import { getEvent, getMapEvents, getRealtimeHeatmap, getSpatialConvergence } from "../../services/api.jsx";
-import { resyncRealtime, useRealtimeFeed } from "../../realtime/useRealtimeFeed";
+import { useRealtimeFeed } from "../../realtime/useRealtimeFeed";
 import { SEVERITY_BANDS, formatCount, formatNumber, isPlottable } from "../../services/format.jsx";
 import { PALETTE } from "../../services/palette.jsx";
 import { formatDateTime } from "../../services/dateFormat.jsx";
@@ -43,14 +43,6 @@ const SCOPES = [
   { id: "major", label: "Major events" },
   { id: "all", label: "All events" },
 ];
-
-/** Convert an ISO instant to the local value a datetime-local input uses. */
-function toLocalInputValue(iso) {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
-  return local.toISOString().slice(0, 16);
-}
 
 /**
  * Map workspace.
@@ -128,13 +120,6 @@ export default function MapView({
   // map cleanly to a rectangle, so the globe always loads the window.
   const [mapViewport, setMapViewport] = useState(null);
   const activeBounds = viewMode === "flat" ? mapViewport : null;
-  // Phase 5: live vs historical timeline. In historical mode the map
-  // shows a stored start/end window and live socket updates are held
-  // (never merged over history); returning to live resyncs via the
-  // missed-update recovery endpoint before resuming live merges.
-  const [timelineMode, setTimelineMode] = useState("live");
-  const [historicalEnd, setHistoricalEnd] = useState(() => new Date().toISOString());
-  const heldVersionRef = useRef(0);
   // Ids that arrived live recently: only these get the arrival ring.
   const [arrivals, setArrivals] = useState({});
   const feed = useRealtimeFeed();
@@ -156,17 +141,6 @@ export default function MapView({
 
   const spatial = useApiResource(() => getSpatialConvergence(), []);
 
-  // Historical window: the chosen end minus the selected window
-  // length. Sent as explicit start/end so the backend serves stored
-  // events as they were, not a rolling window ending now.
-  const histWindow = useMemo(() => {
-    if (timelineMode !== "historical") return null;
-    const end = new Date(historicalEnd);
-    if (Number.isNaN(end.getTime())) return null;
-    const start = new Date(end.getTime() - days * 24 * 3600 * 1000);
-    return { start: start.toISOString(), end: end.toISOString() };
-  }, [timelineMode, historicalEnd, days]);
-
   const layer = useApiResource(
     (signal) =>
       getMapEvents(
@@ -174,7 +148,6 @@ export default function MapView({
           days,
           precision,
           limit: 2000,
-          ...(histWindow ? { start: histWindow.start, end: histWindow.end } : {}),
           ...(scope === "major" ? { major_only: true } : {}),
           ...(categoriesParam !== null ? { categories: categoriesParam } : {}),
           ...(category ? { category } : {}),
@@ -182,7 +155,7 @@ export default function MapView({
         },
         signal
       ),
-    [days, precision, category, scope, categoriesParam, histWindow, activeBounds]
+    [days, precision, category, scope, categoriesParam, activeBounds]
   );
 
   const items = layer.data?.items || [];
@@ -199,26 +172,23 @@ export default function MapView({
           days,
           precision,
           limit: 500,
-          ...(histWindow ? { start: histWindow.start, end: histWindow.end } : {}),
           ...(categoriesParam !== null ? { categories: categoriesParam } : {}),
           ...(category ? { category } : {}),
         },
         signal
       ),
-    [days, precision, category, categoriesParam, histWindow],
+    [days, precision, category, categoriesParam],
     { enabled: majorEmpty }
   );
   const fallbackActive = majorEmpty && (fallbackLayer.data?.items || []).length > 0;
   const displayItems = fallbackActive ? fallbackLayer.data.items : items;
   const displayData = fallbackActive ? fallbackLayer.data : layer.data;
 
-  // Phase 5 live merge: socket updates are layered over the fetched
+  // Live merge: socket updates are layered over the fetched
   // window without refetching it. Updates replace rows in place,
   // creations prepend (subject to the same server-side filter
-  // context), withdrawals remove. In historical mode nothing is
-  // merged — history is never overwritten by live traffic.
+  // context), withdrawals remove.
   const mergedItems = useMemo(() => {
-    if (timelineMode !== "live") return displayItems;
     const withdrawn = new Set(feed.withdrawnIds);
     let rows = displayItems.filter((row) => !withdrawn.has(row.id));
     const liveById = new Map(feed.liveEvents.map((event) => [event.id, event]));
@@ -241,12 +211,11 @@ export default function MapView({
       })),
       ...rows,
     ];
-  }, [displayItems, feed.liveEvents, feed.withdrawnIds, timelineMode, category, categoriesParam, enabledLayers, arrivals]);
+  }, [displayItems, feed.liveEvents, feed.withdrawnIds, category, categoriesParam, enabledLayers, arrivals]);
 
   // Track fresh arrivals (they alone get the one-shot arrival ring)
   // and prune the marks after ~20 seconds.
   useEffect(() => {
-    if (timelineMode !== "live") return;
     const fetchedIds = new Set(displayItems.map((row) => row.id));
     setArrivals((current) => {
       const next = { ...current };
@@ -259,7 +228,7 @@ export default function MapView({
       }
       return changed ? next : current;
     });
-  }, [feed.liveEvents, displayItems, timelineMode]);
+  }, [feed.liveEvents, displayItems]);
 
   useEffect(() => {
     if (!Object.keys(arrivals).length) return undefined;
@@ -282,18 +251,6 @@ export default function MapView({
     [days, category],
     { enabled: heatmap && mode === "events" && typeof getRealtimeHeatmap === "function" }
   );
-
-  const enterHistorical = useCallback(() => {
-    heldVersionRef.current = feed.liveVersion;
-    setTimelineMode("historical");
-    setHistoricalEnd(new Date().toISOString());
-  }, [feed.liveVersion]);
-
-  const returnToLive = useCallback(async () => {
-    setTimelineMode("live");
-    await resyncRealtime();
-    layer.reload();
-  }, [layer]);
 
   const visibleItems = mergedItems;
 
@@ -728,54 +685,6 @@ export default function MapView({
             </div>
           )}
 
-          <div className="ws-live-timeline" role="group" aria-label="Timeline mode">
-            <fieldset className="ws-segmented">
-              <legend>Timeline</legend>
-              <button
-                type="button"
-                aria-pressed={timelineMode === "live"}
-                className={timelineMode === "live" ? "is-active" : ""}
-                onClick={returnToLive}
-              >
-                Live
-              </button>
-              <button
-                type="button"
-                aria-pressed={timelineMode === "historical"}
-                className={timelineMode === "historical" ? "is-active" : ""}
-                onClick={enterHistorical}
-              >
-                Historical
-              </button>
-            </fieldset>
-            {timelineMode === "historical" ? (
-              <>
-                <label className="ws-field ws-filter-asof">
-                  <span>As of (local time)</span>
-                  <input
-                    type="datetime-local"
-                    value={toLocalInputValue(historicalEnd)}
-                    onChange={(event) => {
-                      const next = new Date(event.target.value);
-                      if (!Number.isNaN(next.getTime())) setHistoricalEnd(next.toISOString());
-                    }}
-                  />
-                </label>
-                <span className="ws-muted ws-small" role="status">
-                  Historical view — events in the selected window before this time; live updates paused
-                  {feed.liveVersion > heldVersionRef.current
-                    ? ` (${feed.liveVersion - heldVersionRef.current} held)`
-                    : ""}
-                </span>
-              </>
-            ) : (
-              <span className="ws-muted ws-small" role="status">
-                {feed.status === "live"
-                  ? "Live — the globe and feed update as events are processed"
-                  : `Real-time feed: ${feed.status}`}
-              </span>
-            )}
-          </div>
         </div>
       )}
 

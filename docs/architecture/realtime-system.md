@@ -120,12 +120,6 @@ The endpoint returns the formula text with the data.
   server-computed aggregates honest by debouncing a targeted API
   reload when live changes arrive — no client-side score estimates
   and no full page reload.
-* **Historical mode** (map filter) fetches a stored `start`/`end`
-  window using the selected as-of date and window length, then pauses
-  live merging (held changes are counted, not applied). Playback,
-  stepping and speed controls are intentionally omitted. Returning
-  to Live runs missed-update recovery and refetches before live
-  merging resumes.
 * New arrivals get a short (~20s) arrival ring; nothing else
   animates continuously. Importance ≥ 7 keeps its established ring.
 

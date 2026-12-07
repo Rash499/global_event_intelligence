@@ -1932,9 +1932,6 @@
 .ws-filter-bar .ws-field select { min-height: 26px; padding: 3px 6px; font-size: 10px; }
 .ws-filter-bar .ws-button { min-height: 26px; padding: 4px 7px; font-size: 9px; }
 .ws-filter-bar .ws-muted { font-size: 9px; }
-.ws-live-timeline { gap: 5px; margin-top: 2px; }
-.ws-live-timeline .ws-segmented { padding: 2px; }
-.ws-live-timeline .ws-segmented button { padding: 3px 7px; font-size: 9px; }
 
 /* Global Map is intentionally a map-only surface. Event intelligence and
    event lists have dedicated pages; selecting a marker opens Event Investigation. */
@@ -1962,8 +1959,7 @@ img, svg, canvas { max-width: 100%; }
 @media (max-width: 900px) {
   .ws-map-canvas { height: clamp(280px, calc(100dvh - 220px), 650px); }
   .ws-map-view .ws-view-head { flex-wrap: wrap; }
-  .ws-filter-bar, .ws-live-timeline { max-width: 100%; }
-  .ws-filter-bar > *, .ws-live-timeline > * { max-width: 100%; }
+  .ws-filter-bar { max-width: 100%; }
   .ws-view-head, .ws-toolbar { gap: 8px; }
 }
 
@@ -2072,38 +2068,6 @@ img, svg, canvas { max-width: 100%; }
 .ws-map-active-filters {
   margin-top: 8px;
 }
-.ws-live-timeline {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 8px;
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: rgba(8, 21, 34, 0.82);
-}
-.ws-live-timeline .ws-segmented {
-  margin: 0;
-  padding: 3px;
-  background: rgba(3, 12, 21, 0.38);
-}
-.ws-live-timeline .ws-segmented legend {
-  color: var(--muted);
-  font-size: 9px;
-}
-.ws-live-timeline .ws-segmented button {
-  padding: 5px 10px;
-  font-size: 10px;
-}
-.ws-live-timeline .ws-filter-asof input {
-  min-width: 210px;
-}
-.ws-live-timeline [role="status"] {
-  color: var(--muted);
-  font-size: 10px;
-}
-
 @media (max-width: 600px) {
   .ws-filter-bar { padding: 10px; }
   .ws-filter-heading { align-items: flex-start; }
@@ -2113,8 +2077,4 @@ img, svg, canvas { max-width: 100%; }
   .ws-filter-actions { width: 100%; }
   .ws-filter-category select { width: 100%; min-width: 0; }
   .ws-filter-actions .ws-button { flex: 1; justify-content: center; }
-  .ws-live-timeline { align-items: stretch; }
-  .ws-live-timeline > * { max-width: 100%; }
-  .ws-live-timeline .ws-filter-asof { width: 100%; }
-  .ws-live-timeline .ws-filter-asof input { width: 100%; min-width: 0; }
 }

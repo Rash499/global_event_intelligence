@@ -190,8 +190,10 @@ describe("MapView", () => {
     render(<MapView mode="events" />);
     await waitFor(() => expect(floodTitleVisible()).toBe(true));
 
-    // The replay bar was removed: no Play/Pause controls, no scrub
-    // slider, no "Back to live" reset anywhere on the map workspace.
+    // The whole timeline tab is omitted; only rolling window presets remain.
+    expect(screen.queryByRole("group", { name: "Timeline mode" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Historical" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("As of (local time)")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Play/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Pause/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Back to live/ })).not.toBeInTheDocument();
@@ -207,6 +209,7 @@ describe("MapView", () => {
     expect(globeProps.mock.calls.at(-1)[0].events).toHaveLength(2);
     fireEvent.click(screen.getByRole("button", { name: "30d" }));
     await waitFor(() => expect(getMapEvents.mock.calls.at(-1)[0].days).toBe(30));
+    expect(getMapEvents.mock.calls.every(([params]) => !params.start && !params.end)).toBe(true);
   });
 
   it("selecting a map marker opens its event investigation page", async () => {
@@ -459,48 +462,6 @@ describe("MapView Phase 5 real-time behaviour", () => {
       expect(ids).toContain(99);
     });
     expect(getMapEvents.mock.calls.length).toBe(callsBefore);
-  });
-
-  it("historical mode queries a stored window and holds live updates", async () => {
-    __resetRealtimeStateForTests();
-    render(<MapView mode="events" />);
-    await waitFor(() => expect(floodTitleVisible()).toBe(true));
-    getMapEvents.mockClear();
-
-    fireEvent.click(screen.getByRole("button", { name: "Historical" }));
-    await waitFor(() => {
-      const windows = getMapEvents.mock.calls
-        .map(([params]) => params)
-        .filter((params) => params.start && params.end);
-      expect(windows.length).toBeGreaterThan(0);
-    });
-    expect(screen.getByText(/Historical view — events in the selected window before this time/)).toBeInTheDocument();
-    expect(screen.getByLabelText("As of (local time)")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Play|Pause|Return to live/ })).not.toBeInTheDocument();
-
-    fireEvent.change(screen.getByLabelText("As of (local time)"), {
-      target: { value: "2026-04-04T12:30" },
-    });
-    const expectedEnd = new Date("2026-04-04T12:30").toISOString();
-    await waitFor(() => {
-      const historicalCalls = getMapEvents.mock.calls
-        .map(([params]) => params)
-        .filter((params) => params.start && params.end);
-      expect(historicalCalls.at(-1).end).toBe(expectedEnd);
-      expect(new Date(historicalCalls.at(-1).start).getTime()).toBe(
-        new Date(expectedEnd).getTime() - 7 * 24 * 60 * 60 * 1000
-      );
-    });
-
-    act(() => __applyRealtimeMessageForTests(liveMessage(100, 2)));
-    const idsWhileHistorical = globeProps.mock.calls.at(-1)[0].events.map((e) => e.id);
-    expect(idsWhileHistorical).not.toContain(100);
-
-    fireEvent.click(screen.getByRole("button", { name: "Live" }));
-    await waitFor(() => {
-      const ids = globeProps.mock.calls.at(-1)[0].events.map((event) => event.id);
-      expect(ids).toContain(100);
-    });
   });
 
   it("heatmap panel shows weighted country scores from the API", async () => {
