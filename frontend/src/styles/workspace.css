@@ -1128,18 +1128,12 @@
 }
 
 /* ------------------------------------------------------------------ */
-/* Map workspace: scrolling page, dominant map                         */
+/* Map workspace: viewport-fitted page, dominant map                  */
 /*                                                                     */
-/* The workspace is a normal scrolling page (the shell's main column   */
-/* scrolls): slim header row, compact filter bar, then a grid of       */
-/* [map column | intelligence panel]. The canvas takes a large,        */
-/* viewport-derived height so the map owns the first screen; the       */
-/* events drawer flows below it and is reached by scrolling the page.  */
-/* The intelligence panel is wider than before and sticky, so it       */
-/* stays beside the map while the page scrolls, with its own internal  */
-/* scroll for long content. Collapsing it gives the map full width.    */
-/* A plain mouse wheel scrolls the page everywhere, including over     */
-/* the globe (Ctrl/Cmd+wheel zooms; see useGlobeInit).                 */
+/* Slim header row, compact filter bar, then a grid of [map column |   */
+/* intelligence panel]. The map fills the viewport below             */
+/* the shell header and filter controls. Wheel input zooms the active   */
+/* surface; the page itself stays fixed on the map workspace.          */
 /* ------------------------------------------------------------------ */
 .ws-map-view { display: flex; flex-direction: column; gap: 10px; }
 .ws-map-grid {
@@ -1151,7 +1145,7 @@
 .ws-map-grid.is-panel-collapsed { grid-template-columns: minmax(0, 1fr); }
 .ws-map-main { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .ws-map-canvas {
-  /* Big map: nearly the whole first screen tall, on every display. */
+  /* The viewport-fit rule below lets the canvas take all remaining height. */
   height: clamp(520px, calc(100dvh - 178px), 920px);
 }
 /* Both surfaces fill the canvas box exactly (the legacy 880px/520px
@@ -2077,4 +2071,44 @@ img, svg, canvas { max-width: 100%; }
   .ws-filter-actions { width: 100%; }
   .ws-filter-category select { width: 100%; min-width: 0; }
   .ws-filter-actions .ws-button { flex: 1; justify-content: center; }
+}
+
+/* The Global Map owns the remaining viewport below the shared header.
+   The map canvas flexes into the space left by its title and filters. */
+.app-root.is-map .app-body,
+.app-root.is-map .app-main {
+  min-height: 0;
+  overflow: hidden;
+}
+.app-root.is-map .app-main > .app-page {
+  display: flex;
+  flex: 1 1 0;
+  height: 100%;
+  min-height: 0;
+  padding: 6px;
+}
+.app-root.is-map .ws-map-view {
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.app-root.is-map .ws-map-grid {
+  flex: 1 1 0;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+}
+.app-root.is-map .ws-map-main {
+  min-height: 0;
+}
+.app-root.is-map .ws-map-canvas {
+  flex: 1 1 0;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+}
+
+@media (max-width: 600px) {
+  .app-root.is-map .app-main > .app-page { padding: 4px; }
 }

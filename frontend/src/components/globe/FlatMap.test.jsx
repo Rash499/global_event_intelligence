@@ -74,4 +74,21 @@ describe("FlatMap", () => {
     fireEvent.click(screen.getByRole("button", { name: "Reset view" }));
     expect(group()).toContain("scale(1)");
   });
+
+  it("zooms with the plain mouse wheel", async () => {
+    const { container } = render(<FlatMap mode="events" events={[]} polygonEvents={[]} />);
+    await waitFor(() =>
+      expect(container.querySelector("path.flatmap-country")).not.toBeNull()
+    );
+
+    const svg = screen.getByTestId("flat-map").querySelector("svg");
+    const group = svg.querySelector("g[transform]");
+    expect(group.getAttribute("transform")).toContain("scale(1)");
+
+    fireEvent.wheel(svg, { deltaY: -100 });
+    expect(group.getAttribute("transform")).toContain("scale(1.15)");
+
+    fireEvent.wheel(svg, { deltaY: 100 });
+    expect(group.getAttribute("transform")).toContain("scale(1)");
+  });
 });

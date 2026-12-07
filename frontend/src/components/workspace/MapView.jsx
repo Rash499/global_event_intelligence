@@ -836,7 +836,7 @@ export default function MapView({
             </div>
           )}
           <div className="ws-map-scroll-hint" aria-hidden="true">
-            {viewMode === "globe" ? "Scroll = page · Ctrl + scroll = zoom · drag = rotate" : "Scroll = page · drag = pan"}
+            {viewMode === "globe" ? "Scroll = zoom · drag = rotate" : "Scroll = zoom · drag = pan"}
           </div>
         </div>
 

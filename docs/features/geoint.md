@@ -25,9 +25,9 @@ geography (nothing plotted where it was not reported).
   states (global situation, selected event, selected country,
   selected cluster) — metric cards, fact rows, and for events the
   full detail with sources and images.
-- Events drawer below the map on the same filtered set; the whole
-  workspace is an ordinary scrolling page (plain wheel scrolls,
-  Ctrl/Cmd+wheel zooms the globe; hint on the canvas).
+- The map fills the available viewport below the shared header and
+  filters. A plain mouse wheel zooms either map surface without a
+  modifier key; drag rotates the globe or pans the flat map.
 
 ## Implementation
 
@@ -52,9 +52,8 @@ renders local geometry; no third-party map service is called.
 
 ## Known limitations
 
-- The canvas is viewport-sized by design, so total page scroll is
-  modest at any window size (by design — the map owns the first
-  screen).
+- The map is viewport-fitted; smaller screens provide less canvas
+  height after the shared header and filter controls.
 - Country shading reflects stored reporting density, not real-world
   prevalence; unlocated events exist only in lists and coverage
   counters.

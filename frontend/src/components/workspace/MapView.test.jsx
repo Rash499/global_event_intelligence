@@ -233,18 +233,13 @@ describe("MapView", () => {
     expect(globeProps.mock.calls.at(-1)[0].events).toHaveLength(2);
   });
 
-  it("globe hint tells users the page scrolls and Ctrl+wheel zooms", async () => {
+  it("map hint says mouse scroll zooms without a modifier key", async () => {
     render(<MapView mode="events" />);
     await waitFor(() => expect(floodTitleVisible()).toBe(true));
 
-    // Over the canvas the user is told plainly: ordinary wheel scrolls
-    // the page, Ctrl/Cmd+wheel zooms the globe, drag rotates.
-    expect(screen.getByText(/Ctrl \+ scroll/i)).toBeInTheDocument();
-    // The events list below the map lives in the same page flow (no
-    // separately trapped scroll region), next to the expanded canvas.
-    const view = document.querySelector(".ws-map-view");
-    expect(view).toBeTruthy();
-    expect(view.classList.contains("ws-timeline-bar")).toBe(false);
+    expect(screen.getByText("Scroll = zoom · drag = rotate")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Flat map" }));
+    expect(screen.getByText("Scroll = zoom · drag = pan")).toBeInTheDocument();
   });
 
   it("collapses the intelligence panel and reopens it from the canvas", async () => {

@@ -24,12 +24,12 @@ content:
 - **`components/shell/icons.jsx`** — the single stroke-SVG icon set
   used by the rail, header and map controls (no Unicode glyph icons).
 
-The root is a `100dvh` column (`styles/shell.css`). Every workspace,
-the map included, scrolls vertically inside the main column like an
-ordinary web page: the map owns the first screen and the events
-drawer below it is reached by scrolling down. Leaving an
-investigation returns to the previous section because event selection
-never changes the underlying nav page.
+The root is a `100dvh` column (`styles/shell.css`). Standard workspaces
+scroll inside the main column; the Global Map fills the available
+viewport beneath the shared header and filters. Mouse-wheel input zooms
+the map without a modifier key. Leaving an investigation returns to the
+previous section because event selection never changes the underlying
+nav page.
 
 ## Map workspace layout
 
@@ -182,7 +182,7 @@ stays in the `workspaceNav` reducer):
   intelligence panel starts collapsed and any contextual selection
   (event, cluster or country) opens as the bottom sheet (≤860px).
 
-## Refinement pass 4 (webpage scrolling, bigger map, richer panel)
+## Refinement pass 4 (previous webpage scrolling, bigger map, richer panel)
 
 - **Ordinary webpage scrolling**: the GEOINT workspace is no longer
   a locked full-screen map. The shell's main column scrolls for every
@@ -217,6 +217,15 @@ stays in the `workspaceNav` reducer):
   scores still render "not assessed" / "not scored" / "—", never 0.
   New stroke icons (`pin, gauge, flag, trending, shield, newspaper,
   external, calendar, eye, image`) join the single `icons.jsx` set.
+
+## Refinement pass 5 (viewport fit and mouse-wheel zoom)
+
+- The Global Map fills the remaining height beneath the shared header
+  and filters; the map page itself does not scroll.
+- The plain mouse wheel zooms the 3D globe and flat map, with no Ctrl
+  modifier. Drag continues to rotate the globe or pan the flat map.
+- The canvas flexes to the available viewport height at desktop and
+  mobile sizes; toolbar zoom controls remain available.
 
 ## Honesty boundaries (unchanged)
 
