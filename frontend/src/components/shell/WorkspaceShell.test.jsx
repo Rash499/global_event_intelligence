@@ -48,15 +48,18 @@ describe("Workspace shell (header + rail)", () => {
   it("renders every workspace section once in the rail", () => {
     setup();
     for (const section of workspaceSections) {
-      expect(screen.getAllByRole("button", { name: new RegExp(section.label) })).toHaveLength(1);
+      expect(screen.getAllByRole("button", { name: section.label, exact: true })).toHaveLength(1);
     }
   });
 
   it("routes rail sections through onNavigate", async () => {
-    // Overview is no longer a rail item (it is the map dock's Summary tab),
-    // so the rail's job is simply to hand every section id to onNavigate.
-    const { user, onNavigate } = setup();
-    expect(screen.queryByRole("button", { name: /Overview/ })).toBeNull();
+    // The rail hands every section id (including standalone Overview and Analytics)
+    // to the navigation handler.
+    const { user, onNavigate, onOverview } = setup();
+    await user.click(screen.getByRole("button", { name: "Overview", exact: true }));
+    expect(onOverview).toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Analytics Overview", exact: true }));
+    expect(onNavigate).toHaveBeenCalledWith("analytics");
     await user.click(screen.getByRole("button", { name: /Events/ }));
     expect(onNavigate).toHaveBeenCalledWith("events");
     await user.click(screen.getByRole("button", { name: /Providers/ }));
