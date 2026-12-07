@@ -133,3 +133,143 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
   .hx-dashboard .hx-kpi, .hx-dashboard .hx-event { transition: none; }
   .hx-dashboard .hx-kpi:hover { transform: none; }
 }
+
+
+/* Historical Intelligence is a standalone route, not a .ws-view. Keep its
+   own layout inside the workspace viewport instead of relying on the shared
+   dashboard sizing rules (which do not match .hx-dashboard). */
+.hx-dashboard,
+.hx-dashboard *,
+.hx-dashboard *::before,
+.hx-dashboard *::after {
+  box-sizing: border-box;
+}
+.hx-dashboard {
+  width: 100%;
+  min-width: 0;
+  padding: clamp(14px, 1.5vw, 24px) clamp(14px, 2vw, 28px) 36px;
+}
+.hx-dashboard .hx-header,
+.hx-dashboard .hx-title,
+.hx-dashboard .hx-filterbar,
+.hx-dashboard .hx-kpis,
+.hx-dashboard .hx-grid,
+.hx-dashboard .hx-results,
+.hx-dashboard .hx-event-main {
+  min-width: 0;
+}
+.hx-dashboard .hx-kpis {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.hx-dashboard .hx-grid {
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+}
+.hx-dashboard .hx-bars li {
+  grid-template-columns: minmax(0, 1fr) minmax(48px, 2fr) 36px;
+}
+.hx-dashboard .hx-sort {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.hx-dashboard .hx-sort select {
+  min-width: 0;
+  max-width: 100%;
+}
+.hx-dashboard .hx-pagination > span {
+  text-align: center;
+}
+
+@media (min-width: 701px) and (max-height: 900px) {
+  .hx-dashboard {
+    padding-top: 12px;
+    padding-bottom: 24px;
+  }
+  .hx-dashboard .hx-header {
+    gap: 14px;
+    margin-bottom: 12px;
+    padding-bottom: 12px;
+  }
+  .hx-dashboard .hx-filterbar {
+    padding: 10px 12px;
+    margin-bottom: 12px;
+  }
+  .hx-dashboard .hx-row {
+    gap: 8px;
+  }
+  .hx-dashboard .hx-presets button,
+  .hx-dashboard .hx-search button,
+  .hx-dashboard .hx-sort button,
+  .hx-dashboard .hx-filters-toggle {
+    padding: 6px 9px;
+  }
+  .hx-dashboard .hx-kpis {
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .hx-dashboard .hx-kpi {
+    gap: 1px;
+    padding: 10px 12px;
+  }
+  .hx-dashboard .hx-kpi strong {
+    font-size: 1.35rem;
+  }
+  .hx-dashboard .hx-grid {
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .hx-dashboard .hx-grid > *,
+  .hx-dashboard .hx-results {
+    padding: 12px;
+  }
+  .hx-dashboard .hx-trend {
+    height: 128px;
+  }
+  .hx-dashboard .hx-facet-list {
+    max-height: 160px;
+  }
+  .hx-dashboard .hx-event {
+    padding: 10px 8px;
+  }
+  .hx-dashboard .hx-pagination {
+    margin-top: 10px;
+  }
+}
+
+@media (max-width: 1100px) {
+  .hx-dashboard .hx-kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .hx-dashboard .hx-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 700px) {
+  .hx-dashboard .hx-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hx-dashboard .hx-grid,
+  .hx-dashboard .hx-results {
+    min-width: 0;
+  }
+  .hx-dashboard .hx-sort {
+    width: 100%;
+  }
+  .hx-dashboard .hx-sort select {
+    flex: 1 1 120px;
+  }
+  .hx-dashboard .hx-pagination {
+    gap: 8px;
+  }
+  .hx-dashboard .hx-pagination > span {
+    flex: 1 1 100%;
+    order: -1;
+  }
+}
+@media (max-width: 380px) {
+  .hx-dashboard .hx-kpis {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hx-dashboard .hx-presets {
+    flex-wrap: wrap;
+  }
+}
