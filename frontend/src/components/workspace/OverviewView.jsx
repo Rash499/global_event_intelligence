@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 
+import useApiResource from "../../hooks/useApiResource";
 import {
   geojsonUrl,
   getAnomalies,
@@ -10,11 +11,56 @@ import {
 } from "../../services/api.jsx";
 import { formatRelativeTime } from "../../services/dateFormat.jsx";
 import { formatCount, formatNumber, severityColour } from "../../services/format.jsx";
-import useApiResource from "../../hooks/useApiResource";
-import { Badge, ErrorState, Empty, Loading, Meter, Panel, SourceNote, Stat, UpdatedAt } from "./primitives.jsx";
+import { Icon } from "../shell/icons.jsx";
 import EventRow from "./EventRow.jsx";
+import { Badge, Empty, ErrorState, Loading, Panel, SourceNote, Stat, UpdatedAt } from "./primitives.jsx";
 
 const STATE_TONES = { new: "info", developing: "warn", escalating: "danger", stable: "ok" };
+const OVERVIEW_PAGE_SIZE = 5;
+
+function getOverviewPage(items, page) {
+  const pageCount = Math.max(1, Math.ceil(items.length / OVERVIEW_PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const start = (currentPage - 1) * OVERVIEW_PAGE_SIZE;
+  return {
+    items: items.slice(start, start + OVERVIEW_PAGE_SIZE),
+    currentPage,
+    pageCount,
+    start,
+    end: Math.min(start + OVERVIEW_PAGE_SIZE, items.length),
+    total: items.length,
+  };
+}
+
+function OverviewPagination({ label, page, onPageChange }) {
+  if (page.pageCount <= 1) return null;
+
+  return (
+    <nav className="ws-overview-pagination" aria-label={`${label} pagination`}>
+      <button
+        type="button"
+        className="ws-button"
+        aria-label={`Previous ${label} page`}
+        disabled={page.currentPage <= 1}
+        onClick={() => onPageChange(page.currentPage - 1)}
+      >
+        Previous
+      </button>
+      <span role="status">
+        Showing {page.start + 1}–{page.end} of {formatNumber(page.total)}
+      </span>
+      <button
+        type="button"
+        className="ws-button"
+        aria-label={`Next ${label} page`}
+        disabled={page.currentPage >= page.pageCount}
+        onClick={() => onPageChange(page.currentPage + 1)}
+      >
+        Next
+      </button>
+    </nav>
+  );
+}
 
 export default function OverviewView({ onSelectEvent, onNavigate, refreshMs = 60000 }) {
   const overview = useApiResource(() => getDashboardOverview(24), [], { pollMs: refreshMs });
@@ -25,12 +71,20 @@ export default function OverviewView({ onSelectEvent, onNavigate, refreshMs = 60
   const [evidenceQuery, setEvidenceQuery] = useState("");
   const [evidence, setEvidence] = useState(null);
   const [evidenceState, setEvidenceState] = useState("idle");
+  const [countryPage, setCountryPage] = useState(1);
+  const [sourcePage, setSourcePage] = useState(1);
+  const [convergencePage, setConvergencePage] = useState(1);
+  const [priorityPage, setPriorityPage] = useState(1);
+  const [earlyWarningPage, setEarlyWarningPage] = useState(1);
+  const [evidencePage, setEvidencePage] = useState(1);
+  const [anomalyPage, setAnomalyPage] = useState(1);
 
   const runEvidenceSearch = async (event) => {
     event.preventDefault();
     const query = evidenceQuery.trim();
     if (query.length < 3) return;
     setEvidenceState("pending");
+    setEvidencePage(1);
     try {
       setEvidence(await searchEvidence(query));
       setEvidenceState("idle");
@@ -44,6 +98,22 @@ export default function OverviewView({ onSelectEvent, onNavigate, refreshMs = 60
   const totals = data?.totals || {};
   const distribution = (data?.severity_distribution || []).filter((band) => band.count > 0);
   const maxBand = Math.max(1, ...distribution.map((band) => band.count));
+  const countries = data?.countries || [];
+  const maxCountryEvents = Math.max(1, ...countries.map((country) => Number(country.event_count) || 0));
+  const sources = data?.source_mix || [];
+  const totalSourceArticles = sources.reduce((sum, source) => sum + (Number(source.articles) || 0), 0);
+  const countryPageData = getOverviewPage(countries, countryPage);
+  const sourcePageData = getOverviewPage(sources, sourcePage);
+  const convergenceItems = convergence.data?.items || [];
+  const convergencePageData = getOverviewPage(convergenceItems, convergencePage);
+  const priorityEvents = data?.important_events || [];
+  const priorityPageData = getOverviewPage(priorityEvents, priorityPage);
+  const earlyWarnings = earlyWarning.data?.findings || [];
+  const earlyWarningPageData = getOverviewPage(earlyWarnings, earlyWarningPage);
+  const evidenceResults = evidence?.results || [];
+  const evidencePageData = getOverviewPage(evidenceResults, evidencePage);
+  const anomaliesList = anomalies.data?.items || [];
+  const anomalyPageData = getOverviewPage(anomaliesList, anomalyPage);
 
   const handleSelect = useCallback((event) => onSelectEvent?.({ id: event.id, event }), [onSelectEvent]);
 
@@ -54,34 +124,35 @@ export default function OverviewView({ onSelectEvent, onNavigate, refreshMs = 60
 
   return (
     <div className="ws-view ws-overview">
-      <header className="ws-view-head">
+      <header className="ws-view-head ws-overview-head">
         <div className="ws-title-block">
-          <p className="eyebrow">OPERATIONS OVERVIEW</p>
+          <p className="eyebrow"><span className="ws-overview-accent" aria-hidden="true" /> OPERATIONS OVERVIEW</p>
           <h1>Global situation</h1>
           <p className="ws-subtitle">
-            Counts come from stored events and articles. “Last ingestion” shows how fresh the picture is — an empty
-            feed means nothing was collected, not that nothing happened.
+            A current operational picture from collected reporting. Coverage and data freshness shape what this dashboard can show.
           </p>
         </div>
         <div className="ws-head-meta">
           <UpdatedAt value={overview.updatedAt} loading={overview.loading} />
-          <button type="button" className="ws-button" onClick={overview.reload}>Refresh</button>
+          <button type="button" className="ws-button ws-overview-refresh" onClick={overview.reload}>
+            <Icon name="collect" size={14} /> Refresh data
+          </button>
         </div>
       </header>
 
       <div className="ws-stat-grid">
-        <Stat label="Active events" value={totals.active_events} hint="not resolved or archived" />
-        <Stat label="Events last 24h" value={totals.events_24h} hint="by occurrence time" />
-        <Stat label="Critical severity" value={totals.critical_events} hint="≥ 8.5" tone="danger" />
-        <Stat label="High confidence" value={totals.high_confidence_events} hint="≥ 0.75 evidence score" tone="ok" />
-        <Stat label="Developing / escalating" value={totals.developing_events} tone="warn" />
-        <Stat label="Countries affected" value={totals.countries_affected} />
-        <Stat label="Open alerts" value={totals.active_alerts} tone={totals.active_alerts ? "warn" : "default"} />
-        <Stat label="New alerts" value={(anomalies.data?.count ?? null)} hint="anomalies detected" tone="warn" />
+        <Stat icon="events" label="Active events" value={totals.active_events} hint="not resolved or archived" />
+        <Stat icon="clock" label="Events last 24h" value={totals.events_24h} hint="by occurrence time" />
+        <Stat icon="gauge" label="Critical severity" value={totals.critical_events} hint="≥ 8.5" tone="danger" />
+        <Stat icon="shield" label="High confidence" value={totals.high_confidence_events} hint="≥ 0.75 evidence score" tone="ok" />
+        <Stat icon="trending" label="Developing / escalating" value={totals.developing_events} tone="warn" />
+        <Stat icon="countries" label="Countries affected" value={totals.countries_affected} />
+        <Stat icon="alerts" label="Open alerts" value={totals.active_alerts} tone={totals.active_alerts ? "warn" : "default"} />
+        <Stat icon="analytics" label="New alerts" value={(anomalies.data?.count ?? null)} hint="anomalies detected" tone="warn" />
       </div>
 
       <div className="ws-grid-3">
-        <Panel title="Severity mix" eyebrow="ALL STORED EVENTS">
+        <Panel title="Severity mix" eyebrow="ALL STORED EVENTS" className="ws-overview-chart-panel">
           {distribution.length === 0 ? (
             <Empty title="No assessed events yet">
               Events appear here once collection and assessment have run. Nothing is pre-filled.
@@ -106,49 +177,65 @@ export default function OverviewView({ onSelectEvent, onNavigate, refreshMs = 60
           )}
         </Panel>
 
-        <Panel title="Top countries" eyebrow="BY EVENT COUNT">
-          {(data?.countries || []).length === 0 ? (
+        <Panel title="Top countries" eyebrow="BY EVENT COUNT" className="ws-overview-chart-panel">
+          {countries.length === 0 ? (
             <Empty title="No country attribution yet" />
           ) : (
-            <ul className="ws-rank-list">
-              {data.countries.slice(0, 8).map((country) => (
+            <ul className="ws-overview-rank-list">
+              {countryPageData.items.map((country) => (
                 <li key={country.country_code}>
-                  <button type="button" className="ws-link" onClick={() => onNavigate?.("countries", { country: country.country_code })}>
-                    {country.country || country.country_code}
-                  </button>
-                  <span className="ws-muted">{formatCount(country.event_count, "event")}</span>
-                  {country.max_severity != null && (
-                    <Badge colour={severityColour(country.max_severity)}>max {formatNumber(country.max_severity, 1)}</Badge>
-                  )}
+                  <div className="ws-overview-rank-head">
+                    <button type="button" className="ws-link" onClick={() => onNavigate?.("countries", { country: country.country_code })}>
+                      {country.country || country.country_code}
+                    </button>
+                    {country.max_severity != null && (
+                      <Badge colour={severityColour(country.max_severity)}>max {formatNumber(country.max_severity, 1)}</Badge>
+                    )}
+                    <span className="ws-overview-rank-value">{formatCount(country.event_count, "event")}</span>
+                  </div>
+                  <span className="ws-overview-rank-track" aria-hidden="true">
+                    <span style={{ width: `${((Number(country.event_count) || 0) / maxCountryEvents) * 100}%` }} />
+                  </span>
                 </li>
               ))}
             </ul>
           )}
+          <OverviewPagination label="countries" page={countryPageData} onPageChange={setCountryPage} />
         </Panel>
 
-        <Panel title="Source mix" eyebrow="ARTICLES BY PROVIDER">
-          {(data?.source_mix || []).length === 0 ? (
+        <Panel title="Source mix" eyebrow="ARTICLES BY PROVIDER" className="ws-overview-chart-panel">
+          {sources.length === 0 ? (
             <Empty title="No articles collected yet">
               Configure providers in <code>backend/.env</code>, then run a collection.
             </Empty>
           ) : (
-            <ul className="ws-rank-list">
-              {data.source_mix.map((source) => (
+            <ul className="ws-overview-rank-list ws-overview-source-list">
+              {sourcePageData.items.map((source) => (
                 <li key={source.provider}>
-                  <span>{source.provider}</span>
-                  <span className="ws-muted">{formatCount(source.articles, "article")}</span>
+                  <div className="ws-overview-rank-head">
+                    <span className="ws-overview-provider">{source.provider}</span>
+                    <span className="ws-overview-rank-value">{formatCount(source.articles, "article")}</span>
+                  </div>
+                  <span className="ws-overview-rank-track" aria-hidden="true">
+                    <span
+                      style={{
+                        width: `${totalSourceArticles ? ((Number(source.articles) || 0) / totalSourceArticles) * 100 : 0}%`,
+                      }}
+                    />
+                  </span>
                   <span className="ws-muted">{formatCount(source.publishers, "publisher")}</span>
                 </li>
               ))}
             </ul>
           )}
+          <OverviewPagination label="sources" page={sourcePageData} onPageChange={setSourcePage} />
         </Panel>
       </div>
 
-      <Panel title="Convergence" eyebrow="MULTI-CATEGORY ESCALATION BY COUNTRY">
+      <Panel title="Convergence" eyebrow="MULTI-CATEGORY ESCALATION BY COUNTRY" className="ws-overview-convergence">
         {convergence.error ? (
           <p className="ws-error-text">Convergence analysis failed to load.</p>
-        ) : (convergence.data?.items || []).length === 0 ? (
+        ) : convergenceItems.length === 0 ? (
           <Empty title="No converging escalations in the last 7 days">
             No country currently has {convergence.data?.min_groups ?? 3} or more category groups escalating
             at once (rising stored volume, or a critical-severity event). That describes collected
@@ -157,7 +244,7 @@ export default function OverviewView({ onSelectEvent, onNavigate, refreshMs = 60
         ) : (
           <>
             <ul className="ws-convergence-list">
-              {convergence.data.items.map((country) => (
+              {convergencePageData.items.map((country) => (
                 <li key={country.country_code} className="ws-convergence-item">
                   <div className="ws-convergence-head">
                     <button
@@ -208,32 +295,88 @@ export default function OverviewView({ onSelectEvent, onNavigate, refreshMs = 60
                 </li>
               ))}
             </ul>
+            <OverviewPagination
+              label="convergence results"
+              page={convergencePageData}
+              onPageChange={setConvergencePage}
+            />
             <SourceNote>{convergence.data?.definition}</SourceNote>
           </>
         )}
       </Panel>
 
-      <div className="ws-grid-2 ws-grid-wide-left">
-        <Panel
-          title="Priority queue"
-          eyebrow="HIGHEST OPERATIONAL PRIORITY IN THE LAST 24H"
-          actions={<button type="button" className="ws-button" onClick={() => onNavigate?.("events")}>All events</button>}
-        >
-          {(data?.important_events || []).length === 0 ? (
-            <Empty title="No prioritised events in this window">
-              Priority is computed from severity, confidence, corroboration and event state. With no stored events in
-              the last 24 hours this list stays empty rather than showing examples.
-            </Empty>
-          ) : (
-            <div className="ws-event-list">
-              {data.important_events.map((event) => (
-                <EventRow key={event.id} event={event} onSelect={handleSelect} />
-              ))}
-            </div>
-          )}
-        </Panel>
+      <div className="ws-overview-operations-grid">
+        <div className="ws-stack ws-overview-left-stack">
+          <Panel
+            title="Priority queue"
+            eyebrow="HIGHEST OPERATIONAL PRIORITY IN THE LAST 24H"
+            className="ws-overview-priority"
+            actions={<button type="button" className="ws-button" onClick={() => onNavigate?.("events")}>All events</button>}
+          >
+            {priorityEvents.length === 0 ? (
+              <Empty title="No prioritised events in this window">
+                Priority is computed from severity, confidence, corroboration and event state. With no stored events in
+                the last 24 hours this list stays empty rather than showing examples.
+              </Empty>
+            ) : (
+              <>
+                <div className="ws-event-list">
+                  {priorityPageData.items.map((event) => (
+                    <EventRow key={event.id} event={event} onSelect={handleSelect} />
+                  ))}
+                </div>
+                <OverviewPagination label="priority events" page={priorityPageData} onPageChange={setPriorityPage} />
+              </>
+            )}
+          </Panel>
 
-        <div className="ws-stack">
+          <Panel title="Coverage" eyebrow="HOW COMPLETE IS THIS PICTURE" className="ws-overview-coverage">
+            <dl className="ws-facts">
+              <div><dt>Events with coordinates</dt><dd>{formatNumber(data?.coverage?.events_with_coordinates)}</dd></div>
+              <div><dt>Country-level only</dt><dd>{formatNumber(data?.coverage?.events_country_only)}</dd></div>
+              <div><dt>Unknown location</dt><dd>{formatNumber(data?.coverage?.events_unknown_location)}</dd></div>
+              <div><dt>Earliest event</dt><dd>{formatRelativeTime(data?.coverage?.earliest_event_at, "none stored")}</dd></div>
+              <div><dt>Last ingestion</dt><dd>{formatRelativeTime(data?.freshness?.latest_ingestion, "no run recorded")}</dd></div>
+            </dl>
+            <p className="ws-muted ws-small">
+              Collection coverage differs by region and language. Absence of events is not evidence of calm.
+            </p>
+          </Panel>
+
+          <Panel
+            title="Anomalies"
+            eyebrow="STATISTICAL DEVIATIONS"
+            className="ws-overview-anomalies"
+            actions={<button type="button" className="ws-button" onClick={() => onNavigate?.("alerts")}>Alert centre</button>}
+          >
+            {anomalies.error ? (
+              <p className="ws-error-text">{anomalies.error?.response?.data?.detail || "Anomaly detection failed."}</p>
+            ) : anomaliesList.length === 0 ? (
+              <p className="ws-muted ws-small">
+                No anomaly cleared the detection threshold (2σ against a 14-day baseline with at least 3 observed and 3
+                baseline events). This is a coverage-limited baseline, not a guarantee of normality.
+              </p>
+            ) : (
+              <>
+                <ul className="ws-anomaly-list">
+                  {anomalyPageData.items.map((anomaly) => (
+                    <li key={anomaly.id}>
+                      <Badge tone="warn">{anomaly.dimension?.replace(/_/g, " ")}</Badge>
+                      <strong>{String(anomaly.key || "").replace(/_/g, " ")}</strong>
+                      <span className="ws-muted">
+                        {formatNumber(anomaly.observed)} observed vs {formatNumber(anomaly.baseline, 1)} baseline
+                        {anomaly.deviation ? ` · ${formatNumber(anomaly.deviation, 1)}σ` : ""}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <OverviewPagination label="anomalies" page={anomalyPageData} onPageChange={setAnomalyPage} />
+              </>
+            )}
+          </Panel>
+        </div>
+
+        <div className="ws-stack ws-overview-right-stack">
           <Panel
             title="Situations"
             eyebrow="DEVELOPING SITUATIONS"
@@ -248,14 +391,14 @@ export default function OverviewView({ onSelectEvent, onNavigate, refreshMs = 60
           <Panel title="Early warning" eyebrow="TREND ACCELERATION — NOT A FORECAST">
             {earlyWarning.status === "error" ? (
               <p className="ws-muted ws-small">Early-warning trends are unavailable right now.</p>
-            ) : (earlyWarning.data?.findings ?? []).length === 0 ? (
+            ) : earlyWarnings.length === 0 ? (
               <p className="ws-muted ws-small">
                 No country-category trend is accelerating enough to flag. This is not proof of calm —
                 monitoring coverage differs by region and language.</p>
             ) : (
               <>
                 <ul className="ws-stack" aria-label="Early-warning findings">
-                  {earlyWarning.data.findings.map((finding) => (
+                  {earlyWarningPageData.items.map((finding) => (
                     <li key={finding.country_code}>
                       <div className="ws-row-actions">
                         <strong>{finding.country_code}</strong>
@@ -274,6 +417,11 @@ export default function OverviewView({ onSelectEvent, onNavigate, refreshMs = 60
                     </li>
                   ))}
                 </ul>
+                <OverviewPagination
+                  label="early-warning findings"
+                  page={earlyWarningPageData}
+                  onPageChange={setEarlyWarningPage}
+                />
                 <p className="ws-muted ws-small">{earlyWarning.data?.method}</p>
               </>
             )}
@@ -303,8 +451,10 @@ export default function OverviewView({ onSelectEvent, onNavigate, refreshMs = 60
             ) : evidence?.status === "abstained" ? (
               <p className="ws-muted ws-small">{evidence.reason}</p>
             ) : evidence ? (
+              evidenceResults.length > 0 ? (
+                <>
               <ul className="ws-compact-list">
-                {evidence.results.map((result) => (
+                {evidencePageData.items.map((result) => (
                   <li key={result.event_id}>
                     <button
                       type="button"
@@ -321,6 +471,11 @@ export default function OverviewView({ onSelectEvent, onNavigate, refreshMs = 60
                   </li>
                 ))}
               </ul>
+                  <OverviewPagination label="evidence results" page={evidencePageData} onPageChange={setEvidencePage} />
+                </>
+              ) : (
+                <p className="ws-muted ws-small">No matching stored evidence was returned.</p>
+              )
             ) : (
               <p className="ws-muted ws-small">
                 Retrieves matching stored events with their article citations — and says so when nothing matches.</p>
@@ -347,50 +502,10 @@ export default function OverviewView({ onSelectEvent, onNavigate, refreshMs = 60
             </p>
           </Panel>
 
-          <Panel title="Coverage" eyebrow="HOW COMPLETE IS THIS PICTURE">
-            <dl className="ws-facts">
-              <div><dt>Events with coordinates</dt><dd>{formatNumber(data?.coverage?.events_with_coordinates)}</dd></div>
-              <div><dt>Country-level only</dt><dd>{formatNumber(data?.coverage?.events_country_only)}</dd></div>
-              <div><dt>Unknown location</dt><dd>{formatNumber(data?.coverage?.events_unknown_location)}</dd></div>
-              <div><dt>Earliest event</dt><dd>{formatRelativeTime(data?.coverage?.earliest_event_at, "none stored")}</dd></div>
-              <div><dt>Last ingestion</dt><dd>{formatRelativeTime(data?.freshness?.latest_ingestion, "no run recorded")}</dd></div>
-            </dl>
-            <p className="ws-muted ws-small">
-              Collection coverage differs by region and language. Absence of events is not evidence of calm.
-            </p>
-          </Panel>
-
-          <Panel
-            title="Anomalies"
-            eyebrow="STATISTICAL DEVIATIONS"
-            actions={<button type="button" className="ws-button" onClick={() => onNavigate?.("alerts")}>Alert centre</button>}
-          >
-            {anomalies.error ? (
-              <p className="ws-error-text">{anomalies.error?.response?.data?.detail || "Anomaly detection failed."}</p>
-            ) : (anomalies.data?.items || []).length === 0 ? (
-              <p className="ws-muted ws-small">
-                No anomaly cleared the detection threshold (2σ against a 14-day baseline with at least 3 observed and 3
-                baseline events). This is a coverage-limited baseline, not a guarantee of normality.
-              </p>
-            ) : (
-              <ul className="ws-anomaly-list">
-                {anomalies.data.items.slice(0, 5).map((anomaly) => (
-                  <li key={anomaly.id}>
-                    <Badge tone="warn">{anomaly.dimension?.replace(/_/g, " ")}</Badge>
-                    <strong>{String(anomaly.key || "").replace(/_/g, " ")}</strong>
-                    <span className="ws-muted">
-                      {formatNumber(anomaly.observed)} observed vs {formatNumber(anomaly.baseline, 1)} baseline
-                      {anomaly.deviation ? ` · ${formatNumber(anomaly.deviation, 1)}σ` : ""}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Panel>
         </div>
       </div>
 
-      <Panel title="Event state" eyebrow="LIFECYCLE">
+      <Panel title="Event state" eyebrow="LIFECYCLE" className="ws-overview-state">
         {(data?.event_states || []).length === 0 ? (
           <Empty title="No lifecycle data" />
         ) : (

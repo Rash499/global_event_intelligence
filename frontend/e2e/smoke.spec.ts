@@ -69,6 +69,48 @@ async function loginAndOpen(page, request) {
   await page.goto("/");
 }
 
+test("overview dashboard stays readable across desktop and phone widths", async ({ page, request }) => {
+  await loginAndOpen(page, request);
+  await page.getByRole("navigation", { name: "Workspace" }).getByRole("button", { name: /^Overview$/ }).click();
+
+  const dashboard = page.locator(".ws-overview");
+  await expect(page.getByRole("heading", { name: "Global situation" })).toBeVisible();
+  await expect(dashboard.locator(".ws-stat")).toHaveCount(8);
+
+  for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(size);
+    await expect(dashboard).toBeVisible();
+    const dimensions = await dashboard.evaluate((element) => ({
+      width: element.clientWidth,
+      contentWidth: element.scrollWidth,
+    }));
+    expect(
+      dimensions.contentWidth - dimensions.width,
+      `overview horizontal overflow at ${size.width}px`,
+    ).toBeLessThanOrEqual(1);
+
+    const positions = await dashboard.evaluate((element) => {
+      const box = (selector) => {
+        const rect = element.querySelector(selector)?.getBoundingClientRect();
+        return rect ? { x: rect.x, y: rect.y, bottom: rect.bottom } : null;
+      };
+      return {
+        priority: box(".ws-overview-priority"),
+        coverage: box(".ws-overview-coverage"),
+        situations: box(".ws-overview-right-stack"),
+      };
+    });
+    if (!positions.priority || !positions.coverage || !positions.situations) {
+      throw new Error(`Overview panels are not measurable at ${size.width}px`);
+    }
+    expect(Math.abs(positions.coverage.x - positions.priority.x)).toBeLessThanOrEqual(1);
+    expect(positions.coverage.y).toBeGreaterThan(positions.priority.y);
+    if (size.width > 860) {
+      expect(positions.situations.x).toBeGreaterThan(positions.priority.x);
+    }
+  }
+});
+
 test("countries navigation opens the countries page (not overview)", async ({ page, request }) => {
   await loginAndOpen(page, request);
   const navigation = page.getByRole("navigation", { name: "Workspace" });
