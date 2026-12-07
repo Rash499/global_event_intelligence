@@ -1942,9 +1942,6 @@
 .ws-map-aside,
 .ws-map-grid > .ws-map-main > .ws-events-drawer,
 .ws-map-grid > .ws-map-main > .ws-map-canvas > .ws-intel-reopen { display: none !important; }
-<<<<<<< HEAD
-.ws-map-canvas { width: 100%; height: clamp(300px, calc(100dvh - 190px), 1000px); min-height: 0; }
-=======
 .ws-map-canvas { width: 100%; height: clamp(360px, calc(100dvh - 150px), 1200px); min-height: 0; }
 
 /* Keep long navigation usable on short displays and prevent flex children
