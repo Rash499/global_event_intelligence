@@ -1,0 +1,246 @@
+/* ------------------------------------------------------------------ */
+/* Shared dashboard and table finish                                    */
+/* Apply the Overview visual language to the other workspace dashboards */
+/* without changing their markup, data, or interactions.                 */
+/* ------------------------------------------------------------------ */
+.app-page .ws-grid-2,
+.app-page .ws-grid-3,
+.app-page .ws-grid-main-aside,
+.app-page .ws-grid-wide-left {
+  gap: clamp(12px, 1.4vw, 18px);
+  align-items: stretch;
+}
+
+.app-page .ws-panel {
+  border-color: color-mix(in srgb, var(--c-line) 88%, var(--c-accent));
+  border-radius: 14px;
+  background:
+    linear-gradient(150deg, color-mix(in srgb, var(--c-panel) 96%, var(--c-accent)), var(--c-panel) 58%);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.025) inset, 0 10px 28px rgba(0, 0, 0, 0.16);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.app-page .ws-panel:hover {
+  border-color: color-mix(in srgb, var(--c-line-strong) 76%, var(--c-accent));
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 14px 32px rgba(0, 0, 0, 0.2);
+}
+.app-page .ws-panel-head { padding: 15px 17px 0; }
+.app-page .ws-panel-head .eyebrow { color: color-mix(in srgb, var(--c-accent) 78%, var(--c-text-tertiary)); }
+.app-page .ws-panel-body { gap: 13px; padding: 13px 17px 17px; }
+
+/* Shared KPI treatment for dashboards beyond Overview. */
+.app-page .ws-stat-grid { gap: 11px; }
+.app-page .ws-stat-grid .ws-stat {
+  position: relative;
+  min-height: 100px;
+  gap: 7px;
+  overflow: hidden;
+  padding: 14px 16px;
+  border-color: var(--c-line);
+  border-radius: 13px;
+  background:
+    radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--c-accent) 7%, transparent), transparent 64%),
+    var(--c-panel);
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.025), 0 7px 20px rgba(0, 0, 0, 0.12);
+  transition: transform 150ms ease, border-color 150ms ease, background 150ms ease;
+}
+.app-page .ws-stat-grid .ws-stat::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 2px;
+  background: color-mix(in srgb, var(--c-accent) 60%, transparent);
+  content: "";
+}
+.app-page .ws-stat-grid .ws-stat:hover {
+  transform: translateY(-1px);
+  border-color: var(--c-line-strong);
+  background-color: var(--c-raised);
+}
+.app-page .ws-stat-grid .ws-stat-label { gap: 7px; letter-spacing: 0.08em; }
+.app-page .ws-stat-grid .ws-stat-label svg { color: var(--c-accent); }
+.app-page .ws-stat-grid .ws-stat-value { font-size: clamp(23px, 2vw, 30px); }
+.app-page .ws-stat-grid .tone-danger::before { background: var(--sev-critical); }
+.app-page .ws-stat-grid .tone-warn::before { background: var(--sev-high); }
+.app-page .ws-stat-grid .tone-ok::before { background: var(--state-ok); }
+
+/* Reusable table frame and rows used by Events, Countries, Providers,
+   Reports, Entities and Evaluation. Keep the horizontal scroll affordance
+   on narrow screens instead of squeezing numeric columns beyond legibility. */
+.app-page .ws-table-wrap {
+  max-width: 100%;
+  overflow: auto;
+  margin: 0;
+  border: 1px solid var(--c-line);
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--c-panel) 88%, transparent);
+  scrollbar-width: thin;
+  scrollbar-color: var(--c-line-strong) transparent;
+}
+.app-page .ws-table {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: separate;
+  border-spacing: 0;
+  color: var(--c-text-secondary);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+.app-page .ws-table caption {
+  padding: 11px 14px;
+  color: var(--c-text-tertiary);
+  font-size: 10px;
+  letter-spacing: 0.02em;
+}
+.app-page .ws-table thead { background: rgba(14, 34, 51, 0.96); }
+.app-page .ws-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 10px 13px;
+  border-bottom: 1px solid var(--c-line-strong);
+  color: var(--c-text-tertiary);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  white-space: nowrap;
+}
+.app-page .ws-table td {
+  padding: 10px 13px;
+  border-bottom: 1px solid color-mix(in srgb, var(--c-line) 62%, transparent);
+  color: var(--c-text-secondary);
+  vertical-align: middle;
+}
+.app-page .ws-table tbody tr:last-child td { border-bottom: 0; }
+.app-page .ws-table tbody tr:nth-child(even) td { background: rgba(20, 42, 62, 0.18); }
+.app-page .ws-table tr.is-clickable { transition: background 140ms ease, color 140ms ease; }
+.app-page .ws-table tr.is-clickable:hover td { background: rgba(66, 201, 255, 0.09); color: var(--c-text-primary); }
+.app-page .ws-table tr.is-clickable:focus-within td { background: rgba(66, 201, 255, 0.1); }
+.app-page .ws-table .align-right { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.app-page .ws-table a,
+.app-page .ws-table .ws-link { color: var(--c-text-primary); }
+.app-page .ws-table a:hover,
+.app-page .ws-table .ws-link:hover { color: var(--c-accent); }
+
+/* Ranked rows and inline summaries share the same card rhythm as tables. */
+.app-page .ws-rank-list li,
+.app-page .ws-compact-list li {
+  padding: 8px 9px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+.app-page .ws-rank-list li:hover,
+.app-page .ws-compact-list li:hover {
+  border-color: color-mix(in srgb, var(--c-line) 72%, transparent);
+  background: rgba(66, 201, 255, 0.055);
+}
+.app-page .ws-bars { gap: 10px; }
+.app-page .ws-bar-track { height: 8px; border-radius: 999px; background: var(--c-raised); }
+.app-page .ws-bar-fill { border-radius: inherit; }
+
+@media (max-width: 860px) {
+  .app-page .ws-panel-head { padding: 13px 14px 0; }
+  .app-page .ws-panel-body { padding: 11px 14px 14px; }
+  .app-page .ws-table { min-width: 520px; }
+}
+@media (max-width: 560px) {
+  .app-page .ws-grid-2,
+  .app-page .ws-grid-3,
+  .app-page .ws-grid-main-aside,
+  .app-page .ws-grid-wide-left { grid-template-columns: minmax(0, 1fr); }
+  .app-page .ws-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .app-page .ws-stat-grid .ws-stat { min-height: 90px; padding: 11px 12px; }
+  .app-page .ws-stat-grid .ws-stat-value { font-size: 22px; }
+  .app-page .ws-table { min-width: 500px; }
+  .app-page .ws-table th,
+  .app-page .ws-table td { padding: 9px 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-page .ws-panel,
+  .app-page .ws-stat-grid .ws-stat,
+  .app-page .ws-rank-list li,
+  .app-page .ws-compact-list li,
+  .app-page .ws-table tr.is-clickable { transition: none; }
+  .app-page .ws-stat-grid .ws-stat:hover { transform: none; }
+}
+
+/* Extend the same surface system to the real shared list primitives used
+   throughout workspace views (not only Overview-specific rank components). */
+.app-page .ws-list,
+.app-page .ws-view-list,
+.app-page .ws-alert-list,
+.app-page .ws-event-list,
+.app-page .ws-entity-list,
+.app-page .ws-source-list,
+.app-page .ws-saved-list,
+.app-page .ws-relationship-list,
+.app-page .ws-rule-list,
+.app-page .ws-convergence-list,
+.app-page .ws-anomaly-list,
+.app-page .ws-compact-list,
+.app-page .ws-heat-list,
+.app-page .ws-dimension-list {
+  gap: 7px;
+}
+.app-page .ws-list-row,
+.app-page .ws-alert-list > li,
+.app-page .ws-event-list > li,
+.app-page .ws-entity-list > li,
+.app-page .ws-source-list > li,
+.app-page .ws-saved-list > li,
+.app-page .ws-relationship-list > li,
+.app-page .ws-rule-list > li,
+.app-page .ws-convergence-list > li,
+.app-page .ws-anomaly-list > li,
+.app-page .ws-heat-list > li,
+.app-page .ws-dimension-list > li {
+  border: 1px solid color-mix(in srgb, var(--c-line) 65%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--c-panel) 82%, transparent);
+  transition: border-color 150ms ease, background 150ms ease, transform 150ms ease;
+}
+.app-page .ws-list-row:hover,
+.app-page .ws-alert-list > li:hover,
+.app-page .ws-event-list > li:hover,
+.app-page .ws-entity-list > li:hover,
+.app-page .ws-source-list > li:hover,
+.app-page .ws-saved-list > li:hover,
+.app-page .ws-relationship-list > li:hover,
+.app-page .ws-rule-list > li:hover,
+.app-page .ws-convergence-list > li:hover,
+.app-page .ws-anomaly-list > li:hover,
+.app-page .ws-heat-list > li:hover,
+.app-page .ws-dimension-list > li:hover {
+  border-color: var(--c-line-strong);
+  background: color-mix(in srgb, var(--c-raised) 78%, var(--c-accent) 4%);
+}
+.app-page .ws-toolbar {
+  padding: 10px 12px;
+  border: 1px solid var(--c-line);
+  border-radius: 12px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--c-panel) 95%, var(--c-accent) 5%), var(--c-panel));
+}
+.app-page .ws-badge { letter-spacing: 0.025em; box-shadow: 0 1px 0 rgba(255,255,255,.03) inset; }
+.app-page .ws-empty,
+.app-page .ws-error,
+.app-page .ws-loading {
+  border-color: var(--c-line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--c-panel) 88%, transparent);
+}
+.app-page .ws-button { border-radius: 9px; font-weight: 600; }
+.app-page .ws-meter-track { height: 8px; border-radius: 999px; background: var(--c-raised); }
+.app-page .ws-meter-fill { border-radius: inherit; }
+@media (prefers-reduced-motion: reduce) {
+  .app-page .ws-list-row,
+  .app-page .ws-alert-list > li,
+  .app-page .ws-event-list > li,
+  .app-page .ws-entity-list > li,
+  .app-page .ws-source-list > li,
+  .app-page .ws-saved-list > li,
+  .app-page .ws-relationship-list > li,
+  .app-page .ws-rule-list > li,
+  .app-page .ws-convergence-list > li,
+  .app-page .ws-anomaly-list > li,
+  .app-page .ws-heat-list > li,
+  .app-page .ws-dimension-list > li { transition: none; }
+}

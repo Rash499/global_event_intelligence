@@ -1,0 +1,117 @@
+/* ------------------------------------------------------------------ */
+/* Fields & forms                                                      */
+/* ------------------------------------------------------------------ */
+.ws-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.ws-field { display: flex; flex-direction: column; gap: 4px; min-width: 130px; }
+.ws-field > span {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.ws-field-grow { flex: 1 1 240px; min-width: 200px; }
+.ws-field-narrow { min-width: 92px; max-width: 130px; }
+.ws-field input,
+.ws-field select,
+.ws-inline-form input {
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: rgba(3, 12, 22, 0.8);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  width: 100%;
+}
+.ws-field input:focus-visible,
+.ws-field select:focus-visible,
+.ws-inline-form input:focus-visible,
+.ws-button:focus-visible,
+.ws-link:focus-visible,
+.ws-icon-button:focus-visible,
+.ws-palette input:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 1px;
+}
+
+.ws-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+  padding-bottom: 6px;
+}
+
+.ws-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: var(--space-3);
+  align-items: end;
+  padding-top: var(--space-3);
+  border-top: 1px dashed var(--line);
+}
+
+.ws-inline-form { display: flex; gap: 8px; align-items: center; }
+.ws-inline-form input { flex: 1; }
+
+.ws-segmented {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  padding: 3px;
+  gap: 2px;
+  border-color: var(--line);
+}
+.ws-segmented legend {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding: 0 4px;
+}
+.ws-segmented button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  padding: 6px 11px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ws-segmented button.is-active { background: rgba(66, 201, 255, 0.16); color: var(--cyan-soft); }
+.ws-segmented-small button { padding: 4px 9px; font-size: 10px; }
+/* Segmented groups inside the wrapping map bars must never force
+   horizontal overflow on narrow screens (a 362px group overflowed
+   375px phones by 8px): their buttons wrap to a second row instead,
+   keeping every label fully readable. */
+.ws-filter-bar .ws-segmented { min-width: 0; max-width: 100%; flex-wrap: wrap; }
+
+/* ------------------------------------------------------------------ */
+/* Chips                                                               */
+/* ------------------------------------------------------------------ */
+.ws-chip-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+.ws-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: rgba(66, 201, 255, 0.08);
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+.ws-filter-chip:hover { border-color: var(--line-strong); }
+

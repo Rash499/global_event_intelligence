@@ -1,0 +1,175 @@
+/* ------------------------------------------------------------------ */
+/* Panels                                                              */
+/* ------------------------------------------------------------------ */
+.ws-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.22);
+  overflow: hidden;
+}
+
+.ws-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-4) 0;
+}
+
+/* The map intelligence panel is denser than content-page panels:
+   tighter padding and headings so the key facts fit without
+   excessive scrolling (panel-only override, other pages unchanged). */
+.ws-map-aside .ws-panel-head { padding: var(--space-3) var(--space-3) 0; }
+.ws-map-aside .ws-panel-body { padding: var(--space-3); }
+.ws-map-aside .ws-panel h2 { font-size: 15px; line-height: 1.3; }
+.ws-map-aside .ws-definition-list { gap: 5px 10px; }
+.ws-intel-context { color: var(--cyan-soft); font-weight: 700; letter-spacing: 0.02em; text-transform: none; }
+.ws-panel-head h2 {
+  margin: 2px 0 0;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+}
+.ws-panel-head .eyebrow { margin: 0; font-size: 9px; }
+.ws-panel-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ws-panel-body { padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.ws-panel-foot { padding: 0 var(--space-4) var(--space-4); color: var(--muted); font-size: 12px; }
+
+/* ------------------------------------------------------------------ */
+/* Stats                                                               */
+/* ------------------------------------------------------------------ */
+.ws-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--space-3);
+}
+.ws-stat-grid-compact { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+.ws-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: linear-gradient(160deg, rgba(20, 42, 66, 0.5), rgba(6, 17, 30, 0.65));
+  min-width: 0;
+}
+.ws-stat-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.ws-stat-value {
+  font-size: 1.6rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.ws-stat-hint { font-size: 12px; color: var(--muted); }
+.ws-stat-spark { width: 64px; height: 20px; display: block; }
+.ws-stat-change {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: fit-content;
+  padding: 2px 8px;
+  border: 1px solid var(--c-line-strong);
+  border-radius: 999px;
+  color: var(--state-info);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.ws-stat-change.is-none { color: var(--c-text-tertiary); }
+.ws-stat.tone-danger .ws-stat-value { color: var(--danger); }
+.ws-stat.tone-warn .ws-stat-value { color: #ffd166; }
+.ws-stat.tone-ok .ws-stat-value { color: var(--green); }
+
+/* ------------------------------------------------------------------ */
+/* Badges, buttons, meters                                             */
+/* ------------------------------------------------------------------ */
+.ws-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--badge-colour, var(--line));
+  background: color-mix(in srgb, var(--badge-colour, #4b5f73) 16%, transparent);
+  color: var(--badge-colour, var(--muted));
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.ws-badge.tone-ok { --badge-colour: var(--green); }
+.ws-badge.tone-warn { --badge-colour: #ffd166; }
+.ws-badge.tone-danger { --badge-colour: var(--danger); }
+.ws-badge.tone-info { --badge-colour: var(--cyan); }
+
+.ws-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line-strong);
+  background: rgba(66, 201, 255, 0.1);
+  color: var(--cyan-soft);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+.ws-button:hover:not(:disabled) { background: rgba(66, 201, 255, 0.18); }
+.ws-button:disabled { opacity: 0.45; cursor: not-allowed; }
+.ws-button-quiet { border-color: var(--line); background: transparent; color: var(--muted); }
+.ws-button-quiet:hover:not(:disabled) { color: var(--text); }
+
+.ws-link {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: none;
+}
+.ws-link:hover { color: var(--cyan-soft); text-decoration: underline; text-underline-offset: 3px; }
+
+.ws-icon-button {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  width: 24px; height: 24px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  flex: none;
+}
+.ws-icon-button:hover { color: var(--danger); border-color: var(--danger); }
+
+.ws-meter { display: flex; flex-direction: column; gap: 3px; min-width: 60px; }
+.ws-meter-track {
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+.ws-meter-fill { display: block; height: 100%; border-radius: inherit; transition: width var(--dur-base) var(--ease-out); }
+.ws-meter-caption { font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
+

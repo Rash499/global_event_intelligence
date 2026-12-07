@@ -1,0 +1,139 @@
+/* Focused Global Map filters: a clear heading, grouped controls and a
+   distinct status readout make the filter card easier to scan. */
+.ws-filter-bar {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border-color: var(--line-strong);
+  background: linear-gradient(135deg, rgba(15, 33, 49, 0.98), rgba(7, 19, 31, 0.96));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+}
+.ws-filter-heading,
+.ws-filter-heading > div {
+  display: flex;
+  align-items: center;
+}
+.ws-filter-heading {
+  justify-content: space-between;
+  gap: 12px;
+}
+.ws-filter-heading > div {
+  gap: 8px;
+}
+.ws-filter-kicker {
+  color: var(--cyan-soft);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+.ws-filter-heading strong {
+  color: var(--text);
+  font-size: 12px;
+}
+.ws-filter-status {
+  flex: 0 0 auto;
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: rgba(3, 12, 21, 0.5);
+  color: var(--muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.ws-filter-controls {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.ws-filter-bar .ws-segmented {
+  min-width: 0;
+  padding: 4px;
+  border-color: var(--line);
+  border-radius: 10px;
+  background: rgba(3, 12, 21, 0.38);
+}
+.ws-filter-bar .ws-segmented legend {
+  margin-left: 4px;
+  color: var(--muted);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+}
+.ws-filter-bar .ws-segmented button {
+  padding: 5px 9px;
+  border-radius: 7px;
+  color: var(--c-text-secondary);
+  font-size: 10px;
+}
+.ws-filter-bar .ws-segmented button.is-active {
+  background: rgba(66, 201, 255, 0.18);
+  color: var(--c-text);
+}
+.ws-filter-category select {
+  min-width: 172px;
+}
+.ws-filter-actions {
+  display: flex;
+  gap: 6px;
+  align-items: flex-end;
+}
+.ws-filter-bar .ws-button {
+  min-height: 32px;
+  padding: 6px 10px;
+  border-color: var(--line);
+  border-radius: 8px;
+}
+.ws-map-active-filters {
+  margin-top: 8px;
+}
+@media (max-width: 600px) {
+  .ws-filter-bar { padding: 10px; }
+  .ws-filter-heading { align-items: flex-start; }
+  .ws-filter-heading > div { align-items: flex-start; flex-direction: column; gap: 2px; }
+  .ws-filter-controls { align-items: stretch; }
+  .ws-filter-controls > *,
+  .ws-filter-actions { width: 100%; }
+  .ws-filter-category select { width: 100%; min-width: 0; }
+  .ws-filter-actions .ws-button { flex: 1; justify-content: center; }
+}
+
+/* The Global Map owns the remaining viewport below the shared header.
+   The map canvas flexes into the space left by its title and filters. */
+.app-root.is-map .app-body,
+.app-root.is-map .app-main {
+  min-height: 0;
+  overflow: hidden;
+}
+.app-root.is-map .app-main > .app-page {
+  display: flex;
+  flex: 1 1 0;
+  height: 100%;
+  min-height: 0;
+  padding: 6px;
+}
+.app-root.is-map .ws-map-view {
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.app-root.is-map .ws-map-grid {
+  flex: 1 1 0;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+}
+.app-root.is-map .ws-map-main {
+  min-height: 0;
+}
+.app-root.is-map .ws-map-canvas {
+  flex: 1 1 0;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+}
+
+@media (max-width: 600px) {
+  .app-root.is-map .app-main > .app-page { padding: 4px; }
+}
+
