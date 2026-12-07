@@ -1,0 +1,108 @@
+/* The Events queue uses a compact filter grid and a predictable page height. */
+.ws-events { min-width: 0; }
+.ws-events > .ws-filter-panel .ws-toolbar {
+  display: grid;
+  grid-template-columns: minmax(220px, 2fr) repeat(3, minmax(125px, 1fr));
+  align-items: end;
+  gap: 11px;
+}
+.ws-events > .ws-filter-panel .ws-field { min-width: 0; }
+.ws-events > .ws-filter-panel .ws-field > span {
+  color: #8faec5;
+  font-size: 9px;
+  letter-spacing: 0.09em;
+}
+.ws-events > .ws-filter-panel .ws-field input,
+.ws-events > .ws-filter-panel .ws-field select {
+  min-height: 38px;
+  border-color: rgba(111, 164, 205, 0.2);
+  border-radius: 9px;
+  background: rgba(3, 12, 22, 0.78);
+}
+.ws-events > .ws-filter-panel .ws-chip-row { padding-top: 2px; }
+.ws-events > .ws-grid-main-aside {
+  grid-template-columns: minmax(0, 1fr) minmax(250px, 290px);
+  gap: clamp(12px, 1.4vw, 18px);
+  align-items: start;
+}
+.ws-events > .ws-grid-main-aside > .ws-panel { min-width: 0; }
+.ws-events .ws-event-list { gap: 8px; }
+.ws-events .ws-event-list > * {
+  border-color: rgba(124, 164, 196, 0.15);
+  border-radius: 11px;
+  background: rgba(10, 25, 40, 0.62);
+}
+.ws-events-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-top: 14px;
+  padding: 11px 2px 0;
+  border-top: 1px solid rgba(124, 164, 196, 0.14);
+  color: #91a9bd;
+  font-size: 11px;
+}
+.ws-events-page-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.ws-events-page-controls > span {
+  min-width: 92px;
+  color: #d2e4f3;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.ws-events-page-controls .ws-button {
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: 11px;
+}
+.ws-events .ws-saved-list > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ws-events .ws-inline-form { min-width: 0; }
+.ws-events .ws-inline-form input { min-width: 0; }
+
+@media (max-width: 1050px) {
+  .ws-events > .ws-grid-main-aside { grid-template-columns: minmax(0, 1fr); }
+  .ws-events > .ws-grid-main-aside > .ws-stack {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+@media (max-width: 760px) {
+  .app-page > .ws-view:not(.ws-overview) {
+    gap: 15px;
+    padding: 14px;
+    border-radius: 15px;
+  }
+  .app-page > .ws-view:not(.ws-overview) > .ws-view-head {
+    align-items: flex-start;
+  }
+  .app-page > .ws-view:not(.ws-overview) > .ws-view-head .ws-head-meta {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .ws-events > .ws-filter-panel .ws-toolbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ws-events > .ws-filter-panel .ws-field-grow { grid-column: 1 / -1; }
+  .ws-events > .ws-grid-main-aside > .ws-stack { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 460px) {
+  .ws-events > .ws-filter-panel .ws-toolbar { grid-template-columns: minmax(0, 1fr); }
+  .ws-events > .ws-filter-panel .ws-field-grow { grid-column: auto; }
+  .ws-events-pagination { align-items: flex-start; flex-direction: column; }
+  .ws-events-page-controls { width: 100%; justify-content: space-between; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ws-events .ws-event-list > * { transition: none; }
+}
