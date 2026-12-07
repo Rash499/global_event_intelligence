@@ -186,7 +186,7 @@ describe("MapView", () => {
     expect(await screen.findByTestId("globe")).toBeInTheDocument();
   });
 
-  it("has no playback timeline under the map, only window presets", async () => {
+  it("keeps the window presets without playback controls", async () => {
     render(<MapView mode="events" />);
     await waitFor(() => expect(floodTitleVisible()).toBe(true));
 
@@ -196,6 +196,7 @@ describe("MapView", () => {
     expect(screen.queryByRole("button", { name: /Pause/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Back to live/ })).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Time replay position/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Speed")).not.toBeInTheDocument();
     expect(screen.queryByText(/Time replay:/)).not.toBeInTheDocument();
 
     // What remains is the plain time window: clicking a preset reloads
@@ -270,18 +271,19 @@ describe("MapView", () => {
     expect(screen.getByText("Global situation")).toBeInTheDocument();
   });
 
-  it("advanced importance filter narrows markers, list and counts together", async () => {
+  it("keeps the Global map filters focused and category selection queries the map", async () => {
     render(<MapView mode="events" />);
     await waitFor(() => expect(floodTitleVisible()).toBe(true));
     expect(screen.getByText(/2 events in view/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Category")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Advanced filters/ })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Min severity|Min importance|Min confidence/)).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /Advanced filters/ }));
-    fireEvent.change(screen.getByLabelText(/Min importance/), { target: { value: "8" } });
-
-    // Only the importance-9 earthquake remains, everywhere at once.
-    await waitFor(() => expect(screen.getByText(/1 event in view/)).toBeInTheDocument());
-    expect(globeProps.mock.calls.at(-1)[0].events).toHaveLength(1);
-    expect(screen.getByText(/Importance ≥ 8/)).toBeInTheDocument();
+    getMapEvents.mockClear();
+    fireEvent.change(screen.getByLabelText("Category"), { target: { value: "armed_conflict" } });
+    await waitFor(() =>
+      expect(getMapEvents.mock.calls.at(-1)[0].category).toBe("armed_conflict")
+    );
   });
 
   it("events drawer shows importance and priority as separate canonical fields", async () => {
@@ -472,13 +474,29 @@ describe("MapView Phase 5 real-time behaviour", () => {
         .filter((params) => params.start && params.end);
       expect(windows.length).toBeGreaterThan(0);
     });
-    expect(screen.getByText(/Historical view — live updates paused/)).toBeInTheDocument();
+    expect(screen.getByText(/Historical view — events in the selected window before this time/)).toBeInTheDocument();
+    expect(screen.getByLabelText("As of (local time)")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Play|Pause|Return to live/ })).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("As of (local time)"), {
+      target: { value: "2026-04-04T12:30" },
+    });
+    const expectedEnd = new Date("2026-04-04T12:30").toISOString();
+    await waitFor(() => {
+      const historicalCalls = getMapEvents.mock.calls
+        .map(([params]) => params)
+        .filter((params) => params.start && params.end);
+      expect(historicalCalls.at(-1).end).toBe(expectedEnd);
+      expect(new Date(historicalCalls.at(-1).start).getTime()).toBe(
+        new Date(expectedEnd).getTime() - 7 * 24 * 60 * 60 * 1000
+      );
+    });
 
     act(() => __applyRealtimeMessageForTests(liveMessage(100, 2)));
     const idsWhileHistorical = globeProps.mock.calls.at(-1)[0].events.map((e) => e.id);
     expect(idsWhileHistorical).not.toContain(100);
 
-    fireEvent.click(screen.getByRole("button", { name: "Return to live" }));
+    fireEvent.click(screen.getByRole("button", { name: "Live" }));
     await waitFor(() => {
       const ids = globeProps.mock.calls.at(-1)[0].events.map((event) => event.id);
       expect(ids).toContain(100);

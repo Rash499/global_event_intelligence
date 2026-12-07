@@ -12,9 +12,10 @@ geography (nothing plotted where it was not reported).
 ## User-facing functionality
 
 - 3D globe and flat 2D map (same data, same click routing).
-- Filters: scope (all/major), precision, category, min severity,
-  window presets (24h/7d/30d + custom 1–90d), advanced min
-  importance/confidence/country, provider layers.
+- Focused filters: scope (all/major), location precision, category,
+  and window presets (24h/7d/30d). Historical view uses an as-of date
+  and the selected window; live updates pause until returning to Live.
+  Additional provider layers remain available in the map toolbar.
 - Colour = severity, size = importance, pulsing ring = importance ≥ 7.
   Cluster markers group nearby low-importance pins; the heatmap
   layer shows reporting density (labelled as counts, not severity).
