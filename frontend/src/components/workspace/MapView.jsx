@@ -101,6 +101,11 @@ export default function MapView({
   // it is closed, and any selection reopens it. On smaller screens
   // (tablet portrait and phones) it starts COLLAPSED so the map is
   // the first thing visible; a selection opens it as a bottom sheet.
+  // The map is deliberately a single-surface workspace. Event and country
+  // intelligence route to their dedicated pages rather than appearing here.
+  // The legacy dock remains mounted for existing data panels but is hidden
+  // by the map-only layout; event markers now navigate directly to detail.
+  const showMapIntel = true;
   const [panelOpen, setPanelOpen] = useState(
     () => typeof window === "undefined" || window.innerWidth >= 1024
   );
@@ -987,7 +992,7 @@ export default function MapView({
             onToggleLayer={toggleLayer}
             layerStats={layerStats}
           />
-          {!panelOpen && (
+          {showMapIntel && !panelOpen && (
             <button
               type="button"
               className="ws-intel-reopen"
@@ -1063,7 +1068,7 @@ export default function MapView({
           </div>
         </div>
 
-        {mode === "events" && visibleItems.length > 0 && dockTab !== "events" && (
+        {showMapIntel && mode === "events" && visibleItems.length > 0 && dockTab !== "events" && (
           <div className="ws-events-drawer">
             <button
               type="button"
@@ -1105,7 +1110,7 @@ export default function MapView({
         )}
         </div>
 
-{panelOpen && (
+{showMapIntel && panelOpen && (
         <MapDock
           className={selected || selectedCluster || selectedCountryLocal ? "is-sheet" : undefined}
           open={panelOpen}
