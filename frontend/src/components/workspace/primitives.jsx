@@ -167,7 +167,7 @@ export function Loading({ label = "Loading data" }) {
   );
 }
 
-export function DataTable({ columns, rows, rowKey, onRowClick, caption, empty = "No rows", pageSize = 10 }) {
+export function DataTable({ columns, rows, rowKey, onRowClick, rowClassName, caption, empty = "No rows", pageSize = 10 }) {
   const [page, setPage] = useState(1);
   const safeRows = rows || [];
   const pageCount = Math.max(1, Math.ceil(safeRows.length / pageSize));
@@ -199,7 +199,7 @@ export function DataTable({ columns, rows, rowKey, onRowClick, caption, empty = 
             <tr
               key={rowKey ? rowKey(row) : index}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
-              className={onRowClick ? "is-clickable" : undefined}
+              className={[onRowClick && "is-clickable", rowClassName?.(row)].filter(Boolean).join(" ") || undefined}
             >
               {columns.map((column) => (
                 <td key={column.key} className={column.align ? `align-${column.align}` : undefined}>
