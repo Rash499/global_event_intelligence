@@ -106,3 +106,100 @@
 @media (prefers-reduced-motion: reduce) {
   .ws-events .ws-event-list > * { transition: none; }
 }
+
+
+/* Keep the Event Queue's main controls and pagination in view on laptop
+   screens. The event list and optional sidebar scroll independently. */
+.ws-events > .ws-grid-main-aside {
+  min-width: 0;
+  align-items: stretch;
+}
+.ws-events > .ws-grid-main-aside > .ws-panel,
+.ws-events > .ws-grid-main-aside > .ws-stack {
+  min-width: 0;
+  min-height: 0;
+}
+.ws-events .ws-event-list {
+  max-height: min(58vh, 620px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(104, 154, 188, 0.35) transparent;
+}
+.ws-events .ws-event-row {
+  min-width: 0;
+  padding: 8px 9px;
+  gap: 10px;
+}
+.ws-events .ws-event-scores {
+  gap: clamp(7px, 1vw, 13px);
+}
+.ws-events .ws-score { min-width: 54px; }
+.ws-events .ws-score strong { font-size: 13px; }
+.ws-events > .ws-grid-main-aside > .ws-stack {
+  max-height: min(58vh, 620px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 3px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(104, 154, 188, 0.35) transparent;
+}
+.ws-events .ws-saved-list {
+  max-height: 150px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.ws-events .ws-filter-panel .ws-panel-body { gap: 8px; }
+.ws-events-pagination {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: linear-gradient(180deg, rgba(8, 21, 35, 0.94), rgba(8, 21, 35, 1));
+}
+@media (min-width: 861px) and (max-height: 900px) {
+  .ws-events { gap: 12px; }
+  .ws-events > .ws-view-head { padding-bottom: 10px; }
+  .ws-events > .ws-view-head .ws-subtitle {
+    margin-top: 5px;
+    font-size: 11px;
+    line-height: 1.4;
+  }
+  .ws-events > .ws-filter-panel .ws-toolbar {
+    gap: 8px;
+    padding: 8px 10px;
+  }
+  .ws-events > .ws-filter-panel .ws-field > span { font-size: 8.5px; }
+  .ws-events > .ws-filter-panel .ws-field input,
+  .ws-events > .ws-filter-panel .ws-field select { min-height: 33px; }
+  .ws-events .ws-event-list { max-height: max(210px, calc(100dvh - 475px)); }
+  .ws-events > .ws-grid-main-aside > .ws-stack { max-height: max(210px, calc(100dvh - 475px)); }
+  .ws-events .ws-event-row { padding-block: 6px; }
+  .ws-events .ws-event-meta { gap: 3px 8px; font-size: 10px; }
+  .ws-events .ws-score-label { font-size: 8px; }
+  .ws-events .ws-score-sub { font-size: 9px; }
+  .ws-events-pagination { margin-top: 9px; padding-top: 8px; }
+}
+@media (max-width: 1050px) {
+  .ws-events > .ws-grid-main-aside > .ws-stack {
+    max-height: none;
+    overflow: visible;
+    padding-right: 0;
+  }
+}
+@media (max-width: 760px) {
+  .ws-events .ws-event-list { max-height: 56vh; }
+  .ws-events .ws-event-row {
+    grid-template-columns: 3px minmax(0, 1fr);
+    align-items: start;
+  }
+  .ws-events .ws-event-scores {
+    grid-column: 2;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+}
+@media (max-width: 460px) {
+  .ws-events .ws-event-list { max-height: 52vh; }
+}
