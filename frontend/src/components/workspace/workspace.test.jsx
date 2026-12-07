@@ -81,9 +81,10 @@ describe("CommandPalette", () => {
   it("lists navigation commands before any query", async () => {
     render(<CommandPalette open onClose={() => {}} onNavigate={() => {}} onOpenEvent={() => {}} onOpenCountry={() => {}} />);
     expect(screen.getByRole("dialog", { name: "Search and commands" })).toBeInTheDocument();
-    // Overview is no longer a rail destination; the palette mirrors the rail.
+    // The palette exposes the same primary destinations as the sidebar.
     expect(screen.getByRole("option", { name: /Go to Global Map/ })).toBeInTheDocument();
-    expect(screen.queryByRole("option", { name: /Go to Overview/ })).toBeNull();
+    expect(screen.getByRole("option", { name: /Go to Overview/ })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: /Go to Analytics Overview/ })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByLabelText("Search query")).toHaveFocus());
   });
 
