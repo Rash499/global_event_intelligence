@@ -195,14 +195,9 @@ describe("EventsView filters, paging and saved views", () => {
     expect(screen.getByText(/Showing 1–8 of 8 loaded/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(screen.getByText("Queue event 8")).toBeInTheDocument();
-    expect(screen.queryByText("Queue event 1")).not.toBeInTheDocument();
-    expect(screen.getByText("Page 2 of 1")).toBeInTheDocument();
-    expect(api.getEventsPage).toHaveBeenCalledTimes(1);
-
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
     expect(await screen.findByText("Queue event 9")).toBeInTheDocument();
     expect(screen.getByText("Queue event 10")).toBeInTheDocument();
+    expect(screen.queryByText("Queue event 1")).not.toBeInTheDocument();
     expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
     expect(api.getEventsPage).toHaveBeenCalledTimes(2);
 
