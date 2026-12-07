@@ -273,3 +273,136 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
     flex-wrap: wrap;
   }
 }
+
+
+/* Historical Intelligence typography: align with the compact Overview scale.
+   Keep hierarchy clear without allowing browser/default heading sizes to
+   dominate the analytical content. All rules remain page-scoped. */
+.hx-dashboard {
+  font-size: 12px;
+  line-height: 1.5;
+}
+.hx-dashboard h1 {
+  font-size: 26px;
+  line-height: 1.15;
+  font-weight: 650;
+  letter-spacing: -0.04em;
+}
+.hx-dashboard h2 {
+  font-size: 14px;
+  line-height: 1.35;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.hx-dashboard h3,
+.hx-dashboard .hx-facet legend {
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 600;
+}
+.hx-dashboard p,
+.hx-dashboard li,
+.hx-dashboard label,
+.hx-dashboard input,
+.hx-dashboard select,
+.hx-dashboard button,
+.hx-dashboard span {
+  line-height: 1.45;
+}
+.hx-dashboard .hx-title h1 {
+  margin: 0 0 5px;
+  font-size: 26px;
+  line-height: 1.15;
+}
+.hx-dashboard .hx-subtitle {
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.hx-dashboard .hx-back,
+.hx-dashboard .hx-presets button,
+.hx-dashboard .hx-search button,
+.hx-dashboard .hx-sort button,
+.hx-dashboard .hx-filters-toggle,
+.hx-dashboard .hx-custom button,
+.hx-dashboard .hx-pagination button {
+  font-size: 11px;
+  line-height: 1.35;
+}
+.hx-dashboard .hx-search input,
+.hx-dashboard .hx-sort select,
+.hx-dashboard .hx-field select,
+.hx-dashboard .hx-field input,
+.hx-dashboard .hx-custom input,
+.hx-dashboard .hx-facet-search {
+  font-size: 11px;
+  line-height: 1.4;
+}
+.hx-dashboard .hx-custom label,
+.hx-dashboard .hx-field {
+  font-size: 11px;
+}
+.hx-dashboard .hx-kpi span:first-child {
+  font-size: 9px;
+  line-height: 1.35;
+  letter-spacing: 0.1em;
+}
+.hx-dashboard .hx-kpi strong {
+  font-size: 22px;
+  line-height: 1.1;
+  font-weight: 650;
+  letter-spacing: -0.04em;
+}
+.hx-dashboard .hx-kpi-hint {
+  font-size: 10px;
+  line-height: 1.35;
+}
+.hx-dashboard .hx-grid > * h2,
+.hx-dashboard .hx-results > h2,
+.hx-dashboard .hx-results h2 {
+  font-size: 14px;
+}
+.hx-dashboard .hx-trend-axis,
+.hx-dashboard .hx-legend,
+.hx-dashboard .hx-event-meta,
+.hx-dashboard .hx-event-sources,
+.hx-dashboard .hx-event-scores,
+.hx-dashboard .hx-facet-count,
+.hx-dashboard .hx-muted,
+.hx-dashboard .hx-scope-line {
+  font-size: 10.5px;
+  line-height: 1.45;
+}
+.hx-dashboard .hx-change strong {
+  font-size: 26px;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+.hx-dashboard .hx-change span {
+  font-size: 11px;
+}
+.hx-dashboard .hx-list li,
+.hx-dashboard .hx-bars li,
+.hx-dashboard .hx-check {
+  font-size: 11px;
+  line-height: 1.4;
+}
+.hx-dashboard .hx-event-title,
+.hx-dashboard .hx-event-title-static {
+  font-size: 12px;
+  line-height: 1.4;
+}
+.hx-dashboard .hx-event-summary {
+  font-size: 11px;
+  line-height: 1.45;
+}
+.hx-dashboard .hx-pagination {
+  font-size: 11px;
+}
+.hx-dashboard .hx-chip {
+  font-size: 10px;
+  line-height: 1.3;
+}
+@media (max-width: 700px) {
+  .hx-dashboard .hx-title h1 { font-size: 23px; }
+  .hx-dashboard .hx-kpi strong { font-size: 20px; }
+}
