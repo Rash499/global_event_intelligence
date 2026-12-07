@@ -34,7 +34,8 @@ test("login, map loads, alerts view is accessible", async ({ page, request }) =>
   await navigation.getByRole("button", { name: "Analytics Overview" }).click();
   await expect(page.getByRole("heading", { name: /Analytics Overview/ })).toBeVisible();
   await navigation.getByRole("button", { name: /Map/ }).click();
-  await expect(page.getByText("Spatial convergence", { exact: true })).toBeVisible();
+  await expect(page.locator(".ws-map-aside")).toBeHidden();
+  await expect(page.locator(".ws-events-drawer")).toBeHidden();
   // Map layers live in the floating toolbar's "More" popover.
   await page.getByRole("button", { name: /More/ }).click();
   await expect(page.getByText(/Map layers/).first()).toBeVisible();
@@ -92,101 +93,37 @@ test("country intelligence: clicking a country renders its detail; switching wor
   await expect(page.getByRole("heading", { name: "Japan" })).toHaveCount(0);
 });
 
-test("geoint workspace: mouse wheel over the map scrolls the page", async ({ page, request }) => {
-  test.setTimeout(150_000);
-  await page.setViewportSize({ width: 1366, height: 560 });
-  await loginAndOpen(page, request);
-
-  // The GEOINT workspace is an ordinary vertically scrolling page whose
-  // scroll region is the shell main column.
-  const main = page.locator(".app-main");
-  await expect(page.locator(".ws-map-canvas")).toBeVisible();
-  const scrollable = await main.evaluate(
-    (el) => getComputedStyle(el).overflowY === "auto" || getComputedStyle(el).overflowY === "scroll"
-  );
-  expect(scrollable).toBeTruthy();
-
-  // The replay/timeline "play line" is gone from under the map.
-  await expect(page.locator(".ws-timeline-bar")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /Back to live/ })).toHaveCount(0);
-
-  // Wheel downward with the cursor OVER the map canvas: the page must
-  // scroll (the globe must not trap the wheel).
-  const canvas = page.locator(".ws-map-canvas");
-  const box = await canvas.boundingBox();
-  expect(box).not.toBeNull();
-  const mainTop = () => main.evaluate((el) => el.scrollTop);
-  const before = await mainTop();
-  await page.mouse.move(box.x + box.width / 2, Math.min(box.y + box.height / 2, 540));
-  // Wheel downward over the canvas. Note the expected magnitude: the
-  // canvas is viewport-sized by design, so the page's total scroll
-  // range here is only a few hundred pixels - a firm, sustained
-  // movement (not thousands of pixels) is what proves the wheel is
-  // not trapped by the globe. Chromium also applies each discrete
-  // wheel event in small increments, hence repeated wheels + a
-  // patient poll instead of hammering evaluate().
-  for (let i = 0; i < 8; i += 1) await page.mouse.wheel(0, 300);
-  await expect
-    .poll(mainTop, { timeout: 20_000, intervals: [500, 1000, 2000] })
-    .toBeGreaterThan(before + 120);
-
-  // Content below the map (the events drawer head) entered the
-  // viewport by ordinary wheel scrolling.
-  const drawerTop = await page
-    .getByRole("button", { name: /Events in this view/ })
-    .evaluate((el) => el.getBoundingClientRect().top);
-  expect(drawerTop).toBeLessThan(560);
-
-  // And scrolling back up works over the canvas too.
-  for (let i = 0; i < 8; i += 1) await page.mouse.wheel(0, -300);
-  await expect
-    .poll(mainTop, { timeout: 20_000, intervals: [500, 1000, 2000] })
-    .toBeLessThan(80);
-
-  // The intelligence panel keeps its own independent scroll.
-  const aside = page.locator(".ws-map-aside");
-  if ((await aside.count()) > 0) {
-    const panelScrollable = await aside.evaluate(
-      (el) => getComputedStyle(el).overflowY === "auto" || getComputedStyle(el).overflowY === "scroll"
-    );
-    expect(panelScrollable).toBeTruthy();
-  }
-});
-
-test("geoint workspace: clicking an event shows full details with sources", async ({ page, request }) => {
+test("global map is a map-only, responsive workspace", async ({ page, request }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await loginAndOpen(page, request);
-
   await expect(page.locator(".ws-map-canvas")).toBeVisible();
-  // Widen the window so seeded demo events are in range, then open the
-  // events drawer and pick one, like a user would from the list.
-  await page.getByRole("button", { name: /Advanced filters/ }).click();
-  await page.getByLabel(/Window \(days\)/).fill("90");
-  const drawerHead = page.getByRole("button", { name: /Events in this view/ });
-  await drawerHead.scrollIntoViewIfNeeded();
-  await drawerHead.click();
-  const firstEvent = page.locator(".ws-view-list li button").first();
-  await expect(firstEvent).toBeVisible();
-  await firstEvent.click();
-
-  // The intelligence panel switches to the selected event with its
-  // score metrics and (from the detail endpoint) sources / summary.
-  await expect(page.getByRole("button", { name: /Back to global situation/ })).toBeVisible();
-  await expect(page.getByText("Priority (ranking)")).toBeVisible();
-  const aside = page.locator(".ws-map-aside");
-  await expect(aside).toBeVisible();
-  const detail = await aside.evaluate((el) => el.textContent || "");
-  expect(detail).toMatch(/Summary|Sources|No source articles|source list/i);
+  await expect(page.locator(".ws-map-aside")).toBeHidden();
+  await expect(page.locator(".ws-events-drawer")).toBeHidden();
+  const mapGrid = page.locator(".ws-map-grid");
+  await expect(mapGrid).toBeVisible();
+  const columns = await mapGrid.evaluate((el) => getComputedStyle(el).gridTemplateColumns);
+  expect(columns.trim().split(/\s+/)).toHaveLength(1);
 });
 
-test("mobile: intelligence panel starts collapsed so the map is visible first", async ({ page, request }) => {
+test("event queue opens the dedicated event investigation page", async ({ page, request }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await loginAndOpen(page, request);
+  const navigation = page.getByRole("navigation", { name: "Workspace" });
+  await navigation.getByRole("button", { name: /Events/ }).click();
+  await expect(page.getByRole("heading", { name: "Events" })).toBeVisible();
+  const eventLink = page.locator(".ws-event-row .ws-event-title button").first();
+  await expect(eventLink).toBeVisible();
+  const title = (await eventLink.textContent())?.trim();
+  await eventLink.click();
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+});
+
+test("mobile map stays clear of intelligence overlays", async ({ page, request }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await loginAndOpen(page, request);
-
   await expect(page.locator(".ws-map-canvas")).toBeVisible();
-  // Nothing selected yet: no panel over the map, just the reopen button.
-  await expect(page.locator(".ws-map-aside")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Intelligence", exact: true })).toBeVisible();
+  await expect(page.locator(".ws-map-aside")).toBeHidden();
+  await expect(page.locator(".ws-events-drawer")).toBeHidden();
 });
 
 test("responsive sweep: no horizontal overflow and the map stays usable", async ({ page, request }) => {
@@ -248,91 +185,16 @@ test("responsive sweep: no horizontal overflow and the map stays usable", async 
   }
 });
 
-test("dock: tabs are reachable and switch panels at desktop and tablet widths", async ({ page, request }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+test("map remains full-width at desktop and tablet sizes", async ({ page, request }) => {
   await loginAndOpen(page, request);
-
-  const dock = page.getByRole("complementary", { name: /Intelligence dock/ });
-  await expect(dock).toBeVisible();
-
-  // Tab strip is a real tablist with the three panels the reorganization
-  // consolidated: Summary (Overview), Events (the in-view list), Intel.
-  const tablist = dock.getByRole("tablist");
-  await expect(tablist).toBeVisible();
-  const summary = dock.getByRole("tab", { name: /Summary/ });
-  const events = dock.getByRole("tab", { name: /Events/ });
-  const intel = dock.getByRole("tab", { name: /Intel/ });
-  await expect(summary).toBeVisible();
-  await expect(intel).toBeVisible();
-
-  // Keyboard-operable: arrow keys move selection and the panel follows.
-  // Tab order is Summary, Events, Intel, so ArrowLeft from Intel reaches
-  // Events, and Home jumps to the first tab.
-  await intel.focus();
-  await page.keyboard.press("ArrowLeft");
-  await expect(events).toHaveAttribute("aria-selected", "true");
-  await page.keyboard.press("Home");
-  await expect(summary).toHaveAttribute("aria-selected", "true");
-  await expect(dock.getByRole("tabpanel")).toHaveAttribute("aria-labelledby", await summary.getAttribute("id"));
-
-  await intel.click();
-  await expect(intel).toHaveAttribute("aria-selected", "true");
-
-  // Tablet: the dock overlays rather than stacking below the canvas.
-  await page.setViewportSize({ width: 1024, height: 768 });
-  await expect(dock).toBeVisible();
-  const style = await dock.evaluate((el) => getComputedStyle(el).position);
-  expect(style).toBe("absolute");
-});
-
-test("map dominates the workspace and expands when the panel collapses", async ({ page, request }) => {
-  await page.setViewportSize({ width: 1366, height: 768 });
-  await loginAndOpen(page, request);
-
   const canvas = page.locator(".ws-map-canvas");
-  await expect(canvas).toBeVisible();
-  const viewport = page.viewportSize();
-  const withPanel = await canvas.boundingBox();
-  expect(withPanel).not.toBeNull();
-  // The map is the dominant element: most of the width and height.
-  expect(withPanel.width).toBeGreaterThan(viewport.width * 0.55);
-  expect(withPanel.height).toBeGreaterThan(viewport.height * 0.45);
-
-  await page.getByRole("button", { name: "Collapse intelligence panel" }).click();
-  await expect(page.getByRole("button", { name: "Intelligence", exact: true })).toBeVisible();
-  const collapsed = await canvas.boundingBox();
-  expect(collapsed.width).toBeGreaterThan(withPanel.width + 200);
-});
-
-test("mobile: selecting an event opens a bottom sheet, not a top panel", async ({ page, request }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await loginAndOpen(page, request);
-
-  const canvas = page.locator(".ws-map-canvas");
-  await expect(canvas).toBeVisible();
-
-  // Widen the window so seeded demo events are in range, then expand
-  // the (default-collapsed) events drawer and pick an event.
-  await page.getByRole("button", { name: /Advanced filters/ }).click();
-  await page.getByLabel(/Window \(days\)/).fill("90");
-  await page.getByRole("button", { name: /Events in this view/ }).click();
-  const firstEvent = page.locator(".ws-view-list li button").first();
-  await expect(firstEvent).toBeVisible();
-  await firstEvent.click();
-
-  const sheet = page.locator(".ws-map-aside.is-sheet");
-  await expect(sheet).toBeVisible();
-  // getBoundingClientRect: true viewport coordinates for a fixed
-  // element (boundingBox() is offset by the shell's document scroll).
-  const rect = await sheet.evaluate((el) => {
-    const r = el.getBoundingClientRect();
-    return { top: r.top, bottom: r.bottom, height: r.height, position: getComputedStyle(el).position };
-  });
-  expect(rect.position, `sheet rect=${JSON.stringify(rect)}`).toBe("fixed");
-  // Bottom sheet: anchored to the bottom of the viewport, not the top.
-  expect(Math.abs(rect.bottom - 844), `sheet rect=${JSON.stringify(rect)}`).toBeLessThan(24);
-  expect(rect.top).toBeGreaterThan(200);
-  expect(rect.height).toBeLessThan(844 * 0.75);
+  for (const size of [{ width: 1440, height: 900 }, { width: 1024, height: 768 }]) {
+    await page.setViewportSize(size);
+    await expect(canvas).toBeVisible();
+    await expect(page.locator(".ws-map-aside")).toBeHidden();
+    const box = await canvas.boundingBox();
+    expect(box.width).toBeGreaterThan(size.width * 0.65);
+  }
 });
 
 test("realtime: live status, notifications, historical hold and return to live", async ({ page, request }) => {

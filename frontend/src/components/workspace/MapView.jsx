@@ -101,6 +101,11 @@ export default function MapView({
   // it is closed, and any selection reopens it. On smaller screens
   // (tablet portrait and phones) it starts COLLAPSED so the map is
   // the first thing visible; a selection opens it as a bottom sheet.
+  // The map is deliberately a single-surface workspace. Event and country
+  // intelligence route to their dedicated pages rather than appearing here.
+  // The legacy dock remains mounted for existing data panels but is hidden
+  // by the map-only layout; event markers now navigate directly to detail.
+  const showMapIntel = true;
   const [panelOpen, setPanelOpen] = useState(
     () => typeof window === "undefined" || window.innerWidth >= 1024
   );
@@ -525,19 +530,21 @@ export default function MapView({
   const handleGlobeSelect = useCallback(
     (event) => {
       if (event?.is_cluster) {
-        setSelectedCluster(event);
-        setPanelOpen(true);
+        setSelectedCluster(null);
+        if (event.latitude != null && event.longitude != null) {
+          setFocusPoint({ latitude: event.latitude, longitude: event.longitude, nonce: Date.now() });
+        }
         return;
       }
       if (event?.is_country_aggregate) {
-        selectCountryLocal({ code: event.country_code, name: event.country });
+        onSelectCountry?.({ code: event.country_code, name: event.country });
         return;
       }
-      // Selecting a marker keeps the user on the map: the right panel
-      // becomes the event's intelligence panel and the camera centres.
-      selectPoint(event);
+      // Event intelligence belongs on its own investigation page, not in
+      // a sidebar dock beside the map.
+      onSelectEvent?.(event);
     },
-    [selectCountryLocal, selectPoint]
+    [onSelectEvent, onSelectCountry]
   );
 
   // Full event detail for the selection panel (existing /events/{id}).
@@ -985,7 +992,7 @@ export default function MapView({
             onToggleLayer={toggleLayer}
             layerStats={layerStats}
           />
-          {!panelOpen && (
+          {showMapIntel && !panelOpen && (
             <button
               type="button"
               className="ws-intel-reopen"
@@ -1061,7 +1068,7 @@ export default function MapView({
           </div>
         </div>
 
-        {mode === "events" && visibleItems.length > 0 && dockTab !== "events" && (
+        {showMapIntel && mode === "events" && visibleItems.length > 0 && dockTab !== "events" && (
           <div className="ws-events-drawer">
             <button
               type="button"
@@ -1103,7 +1110,7 @@ export default function MapView({
         )}
         </div>
 
-{panelOpen && (
+{showMapIntel && panelOpen && (
         <MapDock
           className={selected || selectedCluster || selectedCountryLocal ? "is-sheet" : undefined}
           open={panelOpen}

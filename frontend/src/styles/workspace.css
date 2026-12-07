@@ -1917,3 +1917,51 @@
   }
 }
 .ws-graph { width: 100%; height: auto; display: block; }
+
+/* Global Map is intentionally a map-only surface. Event intelligence and
+   event lists have dedicated pages; selecting a marker opens Event Investigation. */
+.ws-map-grid { grid-template-columns: minmax(0, 1fr) !important; }
+.ws-map-aside,
+.ws-map-grid > .ws-map-main > .ws-events-drawer,
+.ws-map-grid > .ws-map-main > .ws-map-canvas > .ws-intel-reopen { display: none !important; }
+.ws-map-canvas { width: 100%; height: clamp(300px, calc(100dvh - 190px), 1000px); min-height: 0; }
+
+/* Keep long navigation usable on short displays and prevent flex children
+   from compressing the menu items into an unusable stack. */
+.ws-rail { min-height: 0; overscroll-behavior: contain; }
+.ws-rail-groups { flex: 0 0 auto; }
+.ws-rail-group, .ws-rail-link { flex-shrink: 0; }
+.ws-rail-toggle { flex: 0 0 auto; position: sticky; bottom: 0; background: rgba(4, 14, 25, .98); }
+
+/* Shared fluid sizing: let workspace cards and controls wrap instead of
+   forcing a wider-than-viewport layout. */
+.app-root, .app-body, .app-main, .ws-view, .ws-page-frame, .ws-map-main { min-width: 0; }
+.ws-view, .ws-page-frame { max-width: 100%; }
+.ws-card, .ws-panel, .ws-table-wrap { min-width: 0; max-width: 100%; }
+.ws-table-wrap { overflow-x: auto; }
+img, svg, canvas { max-width: 100%; }
+
+@media (max-width: 900px) {
+  .ws-map-canvas { height: clamp(280px, calc(100dvh - 220px), 650px); }
+  .ws-map-view .ws-view-head { flex-wrap: wrap; }
+  .ws-filter-bar, .ws-live-timeline { max-width: 100%; }
+  .ws-filter-bar > *, .ws-live-timeline > * { max-width: 100%; }
+  .ws-view-head, .ws-toolbar { gap: 8px; }
+}
+
+@media (max-width: 600px) {
+  .ws-map-canvas { height: clamp(250px, calc(100dvh - 215px), 480px); }
+  .app-root.is-map .app-page { padding: 4px; }
+  .ws-view-head { align-items: flex-start; }
+  .ws-filter-bar { gap: 6px; padding: 6px; }
+  .ws-segmented { max-width: 100%; overflow-x: auto; }
+  .ws-segmented button { white-space: nowrap; }
+  .ws-grid, .ws-stats-grid, .ws-provider-grid { grid-template-columns: minmax(0, 1fr) !important; }
+}
+
+@media (max-height: 700px) and (min-width: 901px) {
+  .ws-rail { padding-top: 5px; padding-bottom: 5px; }
+  .ws-rail-groups { gap: 5px; }
+  .ws-rail-link { padding-top: 6px; padding-bottom: 6px; }
+  .ws-rail-group-label { padding-top: 3px; padding-bottom: 2px; }
+}
