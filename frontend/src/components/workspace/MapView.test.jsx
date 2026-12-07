@@ -208,28 +208,14 @@ describe("MapView", () => {
     await waitFor(() => expect(getMapEvents.mock.calls.at(-1)[0].days).toBe(30));
   });
 
-  it("selecting an event in the list opens its intelligence panel on the map", async () => {
+  it("selecting a map marker opens its event investigation page", async () => {
     const onSelectEvent = vi.fn();
     render(<MapView mode="events" onSelectEvent={onSelectEvent} />);
     await waitFor(() => expect(floodTitleVisible()).toBe(true));
 
-    // Unselected: the context panel shows the global situation.
-    expect(screen.getByText("Global situation")).toBeInTheDocument();
-
-    fireEvent.click(screen.getAllByRole("button", { name: /Magnitude 7.2 earthquake/ })[0]);
-
-    // The right panel becomes the event intelligence panel; the user
-    // stays on the map (no navigation yet).
-    await waitFor(() =>
-      expect(screen.getByText("SELECTED EVENT")).toBeInTheDocument()
-    );
-    expect(screen.queryByText("Global situation")).not.toBeInTheDocument();
-    expect(onSelectEvent).not.toHaveBeenCalled();
-
-    // The full investigation is one explicit click away.
-    fireEvent.click(screen.getByRole("button", { name: /Open full investigation/ }));
-    expect(onSelectEvent).toHaveBeenCalledTimes(1);
-    expect(onSelectEvent.mock.calls[0][0].id).toBe(8);
+    const mapSelection = globeProps.mock.calls.at(-1)[0].onSelectEvent;
+    act(() => mapSelection({ id: 8, title: "Magnitude 7.2 earthquake near Tokyo" }));
+    expect(onSelectEvent).toHaveBeenCalledWith({ id: 8, title: "Magnitude 7.2 earthquake near Tokyo" });
   });
 
   it("heatmap toggle switches the globe into density mode with the same events", async () => {

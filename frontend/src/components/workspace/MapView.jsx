@@ -525,19 +525,21 @@ export default function MapView({
   const handleGlobeSelect = useCallback(
     (event) => {
       if (event?.is_cluster) {
-        setSelectedCluster(event);
-        setPanelOpen(true);
+        setSelectedCluster(null);
+        if (event.latitude != null && event.longitude != null) {
+          setFocusPoint({ latitude: event.latitude, longitude: event.longitude, nonce: Date.now() });
+        }
         return;
       }
       if (event?.is_country_aggregate) {
-        selectCountryLocal({ code: event.country_code, name: event.country });
+        onSelectCountry?.({ code: event.country_code, name: event.country });
         return;
       }
-      // Selecting a marker keeps the user on the map: the right panel
-      // becomes the event's intelligence panel and the camera centres.
-      selectPoint(event);
+      // Event intelligence belongs on its own investigation page, not in
+      // a sidebar dock beside the map.
+      onSelectEvent?.(event);
     },
-    [selectCountryLocal, selectPoint]
+    [onSelectEvent, onSelectCountry]
   );
 
   // Full event detail for the selection panel (existing /events/{id}).

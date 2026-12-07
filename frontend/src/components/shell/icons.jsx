@@ -8,6 +8,13 @@
  */
 
 const PATHS = {
+  analytics: (
+    <>
+      <path d="M4 19V5M4 19h16" />
+      <path d="m7 15 3-4 3 2 5-7" />
+      <circle cx="18" cy="6" r="1" />
+    </>
+  ),
   map: (
     <>
       <circle cx="12" cy="12" r="9" />
@@ -271,6 +278,7 @@ export function Icon({ name, size = 20 }) {
 export const SECTION_ICONS = {
   map: "map",
   overview: "overview",
+  analytics: "analytics",
   events: "events",
   alerts: "alerts",
   situations: "cluster",

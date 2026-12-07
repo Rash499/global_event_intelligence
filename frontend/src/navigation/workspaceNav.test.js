@@ -27,22 +27,20 @@ describe("workspaceNav", () => {
     );
   });
 
-  it("keeps the rail to a single-digit number of destinations", () => {
-    // 11 top-level items competed with the map. The consolidation target is
-    // 6-7 groups-worth of destinations; this asserts the ceiling so the rail
-    // cannot quietly grow back.
-    expect(workspaceSections.length).toBeLessThanOrEqual(10);
+  it("keeps the rail to a manageable number of destinations", () => {
+    // Keep the three primary work areas and their destinations discoverable.
+    expect(workspaceSections.length).toBeLessThanOrEqual(12);
     const groups = new Set(workspaceSections.map((section) => section.group));
     expect(groups.size).toBeLessThanOrEqual(3);
   });
 
-  it("does not expose overview as a rail destination, but keeps its route", () => {
-    // Overview is now the map dock's Summary tab. The route must survive
-    // because the History page's back action dispatches it.
-    expect(workspaceSections.map((section) => section.id)).not.toContain("overview");
-    const state = navReducer(initialNavState, { type: "overview" });
-    expect(state.page).toBe("overview");
-    expect(deriveScreen(state)).toBe("overview");
+  it("exposes Overview and Analytics as direct rail destinations", () => {
+    for (const page of ["overview", "analytics"]) {
+      expect(workspaceSections.map((section) => section.id)).toContain(page);
+      const state = navReducer(initialNavState, { type: "navigate", page });
+      expect(deriveScreen(state)).toBe(page);
+      expect(deriveActiveView(state)).toBe(page);
+    }
   });
 
   it("navigates to every section and marks it active", () => {
