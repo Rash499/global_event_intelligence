@@ -174,16 +174,40 @@ describe("EventsView filters, paging and saved views", () => {
     });
   });
 
-  it("appends the next page on Load more", async () => {
+  it("paginates the visible queue and fetches the next cursor batch when needed", async () => {
+    const firstBatch = Array.from({ length: 8 }, (_, index) =>
+      makeEvent({ id: index + 1, title: `Queue event ${index + 1}` }),
+    );
     api.getEventsPage
-      .mockResolvedValueOnce({ items: [makeEvent({ id: 1, title: "Page one event" })], next_cursor: "c2", has_more: true })
-      .mockResolvedValue({ items: [makeEvent({ id: 2, title: "Page two event" })], next_cursor: null, has_more: false });
+      .mockResolvedValueOnce({ items: firstBatch, next_cursor: "c2", has_more: true })
+      .mockResolvedValueOnce({
+        items: [
+          makeEvent({ id: 9, title: "Queue event 9" }),
+          makeEvent({ id: 10, title: "Queue event 10" }),
+        ],
+        next_cursor: null,
+        has_more: false,
+      });
     render(<EventsView onSelectEvent={vi.fn()} />);
-    await screen.findByText("Page one event");
-    fireEvent.click(screen.getByRole("button", { name: "Load more" }));
-    expect(await screen.findByText("Page two event")).toBeInTheDocument();
-    expect(screen.getByText("Page one event")).toBeInTheDocument();
-    expect(screen.getByText(/End of results/)).toBeInTheDocument();
+    expect(await screen.findByText("Queue event 1")).toBeInTheDocument();
+    expect(screen.getByText("Queue event 8")).toBeInTheDocument();
+    expect(screen.queryByText("Queue event 9")).not.toBeInTheDocument();
+    expect(screen.getByText(/Showing 1–8 of 8 loaded/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByText("Queue event 8")).toBeInTheDocument();
+    expect(screen.queryByText("Queue event 1")).not.toBeInTheDocument();
+    expect(screen.getByText("Page 2 of 1")).toBeInTheDocument();
+    expect(api.getEventsPage).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("Queue event 9")).toBeInTheDocument();
+    expect(screen.getByText("Queue event 10")).toBeInTheDocument();
+    expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
+    expect(api.getEventsPage).toHaveBeenCalledTimes(2);
+
+    fireEvent.click(screen.getByRole("button", { name: "Previous" }));
+    expect(screen.getByText("Queue event 1")).toBeInTheDocument();
   });
 
   it("saves, applies and deletes a saved view", async () => {

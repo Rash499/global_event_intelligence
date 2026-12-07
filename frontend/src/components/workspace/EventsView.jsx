@@ -14,6 +14,7 @@ const SORTS = [
 ];
 
 const STATES = ["developing", "escalating", "stable", "de_escalating", "resolved", "archived"];
+const EVENTS_PAGE_SIZE = 8;
 
 const FILTER_LABELS = {
   category: "Category",
@@ -50,6 +51,7 @@ export default function EventsView({ initialFilters, onSelectEvent, onNavigate }
   const [items, setItems] = useState([]);
   const [cursor, setCursor] = useState(null);
   const [hasMore, setHasMore] = useState(false);
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [saved, setSaved] = useState([]);
@@ -79,14 +81,17 @@ export default function EventsView({ initialFilters, onSelectEvent, onNavigate }
       setItems((current) => (replace ? data.items : [...current, ...data.items]));
       setCursor(data.next_cursor);
       setHasMore(data.has_more);
+      return data;
     } catch (caught) {
       setError(caught);
+      return null;
     } finally {
       setLoading(false);
     }
   }, [params]);
 
   useEffect(() => {
+    setPage(1);
     load(null, true);
   }, [load]);
 
@@ -188,6 +193,22 @@ export default function EventsView({ initialFilters, onSelectEvent, onNavigate }
   };
 
   const categories = taxonomy?.categories || [];
+  const pageCount = Math.max(1, Math.ceil(items.length / EVENTS_PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const visibleItems = items.slice((currentPage - 1) * EVENTS_PAGE_SIZE, currentPage * EVENTS_PAGE_SIZE);
+  const firstVisible = items.length ? (currentPage - 1) * EVENTS_PAGE_SIZE + 1 : 0;
+  const lastVisible = Math.min(currentPage * EVENTS_PAGE_SIZE, items.length);
+
+  const goToNextPage = async () => {
+    if (currentPage < pageCount) {
+      setPage(currentPage + 1);
+      return;
+    }
+    if (hasMore && !loading) {
+      const nextBatch = await load(cursor, false);
+      if (nextBatch?.items?.length) setPage((value) => value + 1);
+    }
+  };
 
   return (
     <div className="ws-view ws-events">
@@ -308,19 +329,35 @@ export default function EventsView({ initialFilters, onSelectEvent, onNavigate }
           ) : (
             <>
               <div className="ws-event-list">
-                {items.map((event) => (
+                {visibleItems.map((event) => (
                   <EventRow key={event.id} event={event} onSelect={onSelectEvent} />
                 ))}
               </div>
-              <div className="ws-pager">
-                {hasMore ? (
-                  <button type="button" className="ws-button" onClick={() => load(cursor, false)} disabled={loading}>
-                    {loading ? "Loading…" : "Load more"}
+              <nav className="ws-events-pagination" aria-label="Event queue pagination">
+                <span className="ws-events-page-status" role="status" aria-live="polite">
+                  Showing {formatNumber(firstVisible)}–{formatNumber(lastVisible)} of {formatNumber(items.length)} loaded
+                  {hasMore ? " · more available" : " · all results loaded"}
+                </span>
+                <div className="ws-events-page-controls">
+                  <button
+                    type="button"
+                    className="ws-button ws-button-quiet"
+                    onClick={() => setPage((value) => Math.max(1, value - 1))}
+                    disabled={currentPage <= 1 || loading}
+                  >
+                    Previous
                   </button>
-                ) : (
-                  <span className="ws-muted">End of results for these filters.</span>
-                )}
-              </div>
+                  <span aria-current="page">Page {formatNumber(currentPage)} of {formatNumber(pageCount)}</span>
+                  <button
+                    type="button"
+                    className="ws-button ws-button-quiet"
+                    onClick={goToNextPage}
+                    disabled={loading || (currentPage >= pageCount && !hasMore)}
+                  >
+                    {loading ? "Loading…" : "Next"}
+                  </button>
+                </div>
+              </nav>
             </>
           )}
         </Panel>
