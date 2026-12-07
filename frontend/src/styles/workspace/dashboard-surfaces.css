@@ -266,3 +266,33 @@
   .ws-table-pagination { align-items: flex-start; flex-direction: column; }
   .ws-table-page-controls { width: 100%; justify-content: space-between; }
 }
+
+/* Dense data views: keep tables visually subordinate to their dashboard
+   cards, avoid forcing wide panels, and show fewer rows before pagination. */
+.app-page .ws-data-table .ws-table {
+  min-width: 0;
+  table-layout: fixed;
+  font-size: 10.5px;
+  line-height: 1.35;
+}
+.app-page .ws-data-table .ws-table th {
+  padding: 7px 9px;
+  font-size: 8px;
+  letter-spacing: 0.08em;
+}
+.app-page .ws-data-table .ws-table td {
+  padding: 7px 9px;
+  overflow-wrap: anywhere;
+}
+.app-page .ws-data-table .ws-table td .ws-link,
+.app-page .ws-data-table .ws-table td .ws-button { font-size: 10px; }
+.ws-table-pagination { gap: 8px; font-size: 10px; }
+.ws-table-page-controls { gap: 6px; }
+.ws-table-page-controls > span { min-width: 68px; font-size: 10px; }
+.ws-table-page-controls .ws-button { min-height: 27px; padding: 4px 8px; }
+.ws-evaluation .ws-panel-body { gap: 10px; }
+.ws-evaluation .ws-stat-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+@media (max-width: 560px) {
+  .app-page .ws-data-table .ws-table th,
+  .app-page .ws-data-table .ws-table td { padding: 6px 7px; }
+}

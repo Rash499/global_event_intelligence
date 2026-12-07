@@ -167,7 +167,7 @@ export function Loading({ label = "Loading data" }) {
   );
 }
 
-export function DataTable({ columns, rows, rowKey, onRowClick, rowClassName, caption, empty = "No rows", pageSize = 10 }) {
+export function DataTable({ columns, rows, rowKey, onRowClick, rowClassName, caption, empty = "No rows", pageSize = 6 }) {
   const [page, setPage] = useState(1);
   const safeRows = rows || [];
   const pageCount = Math.max(1, Math.ceil(safeRows.length / pageSize));
