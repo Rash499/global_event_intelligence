@@ -299,8 +299,8 @@ function IntelligenceWorkspace({ user, onLogout }) {
   const selectedEvent = nav.selectedEvent;
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  // The map workspace is a full-viewport surface: no footer, no page
-  // scroll - the map, timeline and panels own the height.
+  // The map workspace fills the available viewport: no footer or page
+  // scroll, and the canvas uses the space below the map controls.
   const isMapWorkspace = screen === "map";
 
   const chrome = (content) => (

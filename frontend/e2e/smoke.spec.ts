@@ -69,6 +69,48 @@ async function loginAndOpen(page, request) {
   await page.goto("/");
 }
 
+test("overview dashboard stays readable across desktop and phone widths", async ({ page, request }) => {
+  await loginAndOpen(page, request);
+  await page.getByRole("navigation", { name: "Workspace" }).getByRole("button", { name: /^Overview$/ }).click();
+
+  const dashboard = page.locator(".ws-overview");
+  await expect(page.getByRole("heading", { name: "Global situation" })).toBeVisible();
+  await expect(dashboard.locator(".ws-stat")).toHaveCount(8);
+
+  for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(size);
+    await expect(dashboard).toBeVisible();
+    const dimensions = await dashboard.evaluate((element) => ({
+      width: element.clientWidth,
+      contentWidth: element.scrollWidth,
+    }));
+    expect(
+      dimensions.contentWidth - dimensions.width,
+      `overview horizontal overflow at ${size.width}px`,
+    ).toBeLessThanOrEqual(1);
+
+    const positions = await dashboard.evaluate((element) => {
+      const box = (selector) => {
+        const rect = element.querySelector(selector)?.getBoundingClientRect();
+        return rect ? { x: rect.x, y: rect.y, bottom: rect.bottom } : null;
+      };
+      return {
+        priority: box(".ws-overview-priority"),
+        coverage: box(".ws-overview-coverage"),
+        situations: box(".ws-overview-right-stack"),
+      };
+    });
+    if (!positions.priority || !positions.coverage || !positions.situations) {
+      throw new Error(`Overview panels are not measurable at ${size.width}px`);
+    }
+    expect(Math.abs(positions.coverage.x - positions.priority.x)).toBeLessThanOrEqual(1);
+    expect(positions.coverage.y).toBeGreaterThan(positions.priority.y);
+    if (size.width > 860) {
+      expect(positions.situations.x).toBeGreaterThan(positions.priority.x);
+    }
+  }
+});
+
 test("countries navigation opens the countries page (not overview)", async ({ page, request }) => {
   await loginAndOpen(page, request);
   const navigation = page.getByRole("navigation", { name: "Workspace" });
@@ -180,9 +222,57 @@ test("responsive sweep: no horizontal overflow and the map stays usable", async 
       .boundingBox({ timeout: 15_000 })
       .catch(() => null);
     expect(box, `canvas box measurable at ${size.width}x${size.height}`).not.toBeNull();
+    if (!box) throw new Error(`Map canvas box unavailable at ${size.width}x${size.height}`);
     expect(box.width, `map width at ${size.width}x${size.height}`).toBeGreaterThan(size.width * 0.4);
     expect(box.height, `map height at ${size.width}x${size.height}`).toBeGreaterThan(240);
+    // On phone sizes the shared header and wrapped filters consume a
+    // larger share of the viewport, so measure against the whole screen.
+    expect(box.height, `map height at ${size.width}x${size.height}`).toBeGreaterThan(size.height * 0.35);
+    expect(box.y + box.height, `map fits in viewport at ${size.width}x${size.height}`).toBeLessThanOrEqual(size.height + 1);
   }
+});
+
+test("plain mouse wheel zooms the flat map", async ({ page, request }) => {
+  await loginAndOpen(page, request);
+  await page.getByRole("button", { name: "Flat map" }).click();
+
+  const map = page.locator(".flatmap-svg");
+  await expect(map).toBeVisible();
+  const transformedGroup = map.locator("g[transform]");
+  await expect(transformedGroup).toHaveAttribute("transform", /scale\(1\)/);
+
+  const box = await map.boundingBox();
+  expect(box).not.toBeNull();
+  if (!box) throw new Error("Flat map bounding box unavailable");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, -100);
+  await expect(transformedGroup).toHaveAttribute("transform", /scale\(1\.15\)/);
+});
+
+test("plain mouse wheel zooms the globe in and out", async ({ page, request }) => {
+  await loginAndOpen(page, request);
+
+  const globeCanvas = page.locator(".globe canvas");
+  await expect(globeCanvas).toBeVisible();
+  const box = await globeCanvas.boundingBox();
+  expect(box).not.toBeNull();
+  if (!box) throw new Error("Globe canvas bounding box unavailable");
+
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.up();
+  await page.waitForTimeout(150);
+  const initialView = await globeCanvas.screenshot();
+
+  await page.mouse.wheel(0, -100);
+  await page.waitForTimeout(150);
+  const zoomedInView = await globeCanvas.screenshot();
+  expect(zoomedInView.equals(initialView)).toBe(false);
+
+  await page.mouse.wheel(0, 100);
+  await page.waitForTimeout(150);
+  const zoomedOutView = await globeCanvas.screenshot();
+  expect(zoomedOutView.equals(zoomedInView)).toBe(false);
 });
 
 test("map remains full-width at desktop and tablet sizes", async ({ page, request }) => {
@@ -197,7 +287,7 @@ test("map remains full-width at desktop and tablet sizes", async ({ page, reques
   }
 });
 
-test("realtime: live status, notifications, historical hold and return to live", async ({ page, request }) => {
+test("realtime: live status and notifications", async ({ page, request }) => {
   // Best-effort seed only: earlier scenarios in this suite already
   // seeded the shared e2e database, and the demo-seed route has a
   // small write budget, so a 429 here must not fail this scenario.
@@ -231,14 +321,6 @@ test("realtime: live status, notifications, historical hold and return to live",
   await page.getByRole("button", { name: /Notifications/ }).click();
   await expect(page.getByRole("region", { name: "Notifications" })).toBeVisible();
   await page.keyboard.press("Escape");
-
-  // Historical mode must hold live updates and label itself; Live resumes.
-  const navigation = page.getByRole("navigation", { name: "Workspace" });
-  await navigation.getByRole("button", { name: /Map/ }).click();
-  await page.getByRole("button", { name: "Historical", exact: true }).click();
-  await expect(page.getByText(/Historical view — live updates paused/)).toBeVisible();
-  await page.getByRole("button", { name: "Return to live" }).click();
-  await expect(page.getByText(/Live — the globe and feed update/)).toBeVisible();
 });
 
 test("historical explorer: filters, KPIs and results stay in sync", async ({ page, request }) => {

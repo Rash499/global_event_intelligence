@@ -186,16 +186,19 @@ describe("MapView", () => {
     expect(await screen.findByTestId("globe")).toBeInTheDocument();
   });
 
-  it("has no playback timeline under the map, only window presets", async () => {
+  it("keeps the window presets without playback controls", async () => {
     render(<MapView mode="events" />);
     await waitFor(() => expect(floodTitleVisible()).toBe(true));
 
-    // The replay bar was removed: no Play/Pause controls, no scrub
-    // slider, no "Back to live" reset anywhere on the map workspace.
+    // The whole timeline tab is omitted; only rolling window presets remain.
+    expect(screen.queryByRole("group", { name: "Timeline mode" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Historical" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("As of (local time)")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Play/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Pause/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Back to live/ })).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Time replay position/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Speed")).not.toBeInTheDocument();
     expect(screen.queryByText(/Time replay:/)).not.toBeInTheDocument();
 
     // What remains is the plain time window: clicking a preset reloads
@@ -206,6 +209,7 @@ describe("MapView", () => {
     expect(globeProps.mock.calls.at(-1)[0].events).toHaveLength(2);
     fireEvent.click(screen.getByRole("button", { name: "30d" }));
     await waitFor(() => expect(getMapEvents.mock.calls.at(-1)[0].days).toBe(30));
+    expect(getMapEvents.mock.calls.every(([params]) => !params.start && !params.end)).toBe(true);
   });
 
   it("selecting a map marker opens its event investigation page", async () => {
@@ -229,18 +233,13 @@ describe("MapView", () => {
     expect(globeProps.mock.calls.at(-1)[0].events).toHaveLength(2);
   });
 
-  it("globe hint tells users the page scrolls and Ctrl+wheel zooms", async () => {
+  it("map hint says mouse scroll zooms without a modifier key", async () => {
     render(<MapView mode="events" />);
     await waitFor(() => expect(floodTitleVisible()).toBe(true));
 
-    // Over the canvas the user is told plainly: ordinary wheel scrolls
-    // the page, Ctrl/Cmd+wheel zooms the globe, drag rotates.
-    expect(screen.getByText(/Ctrl \+ scroll/i)).toBeInTheDocument();
-    // The events list below the map lives in the same page flow (no
-    // separately trapped scroll region), next to the expanded canvas.
-    const view = document.querySelector(".ws-map-view");
-    expect(view).toBeTruthy();
-    expect(view.classList.contains("ws-timeline-bar")).toBe(false);
+    expect(screen.getByText("Scroll = zoom · drag = rotate")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Flat map" }));
+    expect(screen.getByText("Scroll = zoom · drag = pan")).toBeInTheDocument();
   });
 
   it("collapses the intelligence panel and reopens it from the canvas", async () => {
@@ -270,18 +269,19 @@ describe("MapView", () => {
     expect(screen.getByText("Global situation")).toBeInTheDocument();
   });
 
-  it("advanced importance filter narrows markers, list and counts together", async () => {
+  it("keeps the Global map filters focused and category selection queries the map", async () => {
     render(<MapView mode="events" />);
     await waitFor(() => expect(floodTitleVisible()).toBe(true));
     expect(screen.getByText(/2 events in view/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Category")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Advanced filters/ })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Min severity|Min importance|Min confidence/)).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /Advanced filters/ }));
-    fireEvent.change(screen.getByLabelText(/Min importance/), { target: { value: "8" } });
-
-    // Only the importance-9 earthquake remains, everywhere at once.
-    await waitFor(() => expect(screen.getByText(/1 event in view/)).toBeInTheDocument());
-    expect(globeProps.mock.calls.at(-1)[0].events).toHaveLength(1);
-    expect(screen.getByText(/Importance ≥ 8/)).toBeInTheDocument();
+    getMapEvents.mockClear();
+    fireEvent.change(screen.getByLabelText("Category"), { target: { value: "armed_conflict" } });
+    await waitFor(() =>
+      expect(getMapEvents.mock.calls.at(-1)[0].category).toBe("armed_conflict")
+    );
   });
 
   it("events drawer shows importance and priority as separate canonical fields", async () => {
@@ -457,32 +457,6 @@ describe("MapView Phase 5 real-time behaviour", () => {
       expect(ids).toContain(99);
     });
     expect(getMapEvents.mock.calls.length).toBe(callsBefore);
-  });
-
-  it("historical mode queries a stored window and holds live updates", async () => {
-    __resetRealtimeStateForTests();
-    render(<MapView mode="events" />);
-    await waitFor(() => expect(floodTitleVisible()).toBe(true));
-    getMapEvents.mockClear();
-
-    fireEvent.click(screen.getByRole("button", { name: "Historical" }));
-    await waitFor(() => {
-      const windows = getMapEvents.mock.calls
-        .map(([params]) => params)
-        .filter((params) => params.start && params.end);
-      expect(windows.length).toBeGreaterThan(0);
-    });
-    expect(screen.getByText(/Historical view — live updates paused/)).toBeInTheDocument();
-
-    act(() => __applyRealtimeMessageForTests(liveMessage(100, 2)));
-    const idsWhileHistorical = globeProps.mock.calls.at(-1)[0].events.map((e) => e.id);
-    expect(idsWhileHistorical).not.toContain(100);
-
-    fireEvent.click(screen.getByRole("button", { name: "Return to live" }));
-    await waitFor(() => {
-      const ids = globeProps.mock.calls.at(-1)[0].events.map((event) => event.id);
-      expect(ids).toContain(100);
-    });
   });
 
   it("heatmap panel shows weighted country scores from the API", async () => {

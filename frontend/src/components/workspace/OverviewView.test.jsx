@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -116,6 +116,120 @@ const { default: OverviewView } = await import("./OverviewView.jsx");
 const api = await import("../../services/api.jsx");
 
 describe("OverviewView convergence panel", () => {
+  it("shows country and provider bars derived from stored totals", async () => {
+    api.getDashboardOverview.mockResolvedValueOnce({
+      totals: { active_events: 12 },
+      severity_distribution: [],
+      countries: [
+        { country_code: "JP", country: "Japan", event_count: 8, max_severity: 8 },
+        { country_code: "KE", country: "Kenya", event_count: 4, max_severity: 6 },
+      ],
+      source_mix: [
+        { provider: "gdelt", articles: 9, publishers: 3 },
+        { provider: "rss", articles: 3, publishers: 2 },
+      ],
+      important_events: [],
+      coverage: {},
+      freshness: {},
+      event_states: [],
+    });
+
+    render(<OverviewView onSelectEvent={vi.fn()} onNavigate={vi.fn()} />);
+
+    const countriesHeading = await screen.findByRole("heading", { name: "Top countries" });
+    const countriesPanel = within(countriesHeading.closest("section"));
+    const sourcePanel = within(screen.getByRole("heading", { name: "Source mix" }).closest("section"));
+    const japanRow = (await countriesPanel.findByRole("button", { name: "Japan" })).closest("li");
+    const kenyaRow = countriesPanel.getByRole("button", { name: "Kenya" }).closest("li");
+    const gdeltRow = sourcePanel.getByText("gdelt").closest("li");
+    const rssRow = sourcePanel.getByText("rss").closest("li");
+
+    expect(japanRow.querySelector(".ws-overview-rank-track > span")).toHaveStyle({ width: "100%" });
+    expect(kenyaRow.querySelector(".ws-overview-rank-track > span")).toHaveStyle({ width: "50%" });
+    expect(gdeltRow.querySelector(".ws-overview-rank-track > span")).toHaveStyle({ width: "75%" });
+    expect(rssRow.querySelector(".ws-overview-rank-track > span")).toHaveStyle({ width: "25%" });
+  });
+
+  it("paginates long country and provider lists and returns to the previous page", async () => {
+    const user = userEvent.setup();
+    api.getDashboardOverview.mockResolvedValueOnce({
+      totals: {},
+      severity_distribution: [],
+      countries: Array.from({ length: 7 }, (_, index) => ({
+        country_code: `C${index + 1}`,
+        country: `Country ${index + 1}`,
+        event_count: 7 - index,
+      })),
+      source_mix: Array.from({ length: 7 }, (_, index) => ({
+        provider: `provider-${index + 1}`,
+        articles: 7 - index,
+        publishers: 1,
+      })),
+      important_events: [],
+      coverage: {},
+      freshness: {},
+      event_states: [],
+    });
+
+    render(<OverviewView onSelectEvent={vi.fn()} onNavigate={vi.fn()} />);
+
+    const countriesHeading = await screen.findByRole("heading", { name: "Top countries" });
+    const countriesPanel = within(countriesHeading.closest("section"));
+    const sourcePanel = within(screen.getByRole("heading", { name: "Source mix" }).closest("section"));
+    expect(countriesPanel.getByRole("button", { name: "Country 1" })).toBeInTheDocument();
+    expect(countriesPanel.queryByRole("button", { name: "Country 6" })).not.toBeInTheDocument();
+
+    await user.click(countriesPanel.getByRole("button", { name: "Next countries page" }));
+    expect(countriesPanel.getByRole("button", { name: "Country 6" })).toBeInTheDocument();
+    expect(countriesPanel.getByRole("status")).toHaveTextContent("Showing 6–7 of 7");
+    await user.click(countriesPanel.getByRole("button", { name: "Previous countries page" }));
+    expect(countriesPanel.getByRole("button", { name: "Country 1" })).toBeInTheDocument();
+
+    expect(sourcePanel.getByText("provider-1")).toBeInTheDocument();
+    expect(sourcePanel.queryByText("provider-6")).not.toBeInTheDocument();
+    await user.click(sourcePanel.getByRole("button", { name: "Next sources page" }));
+    expect(sourcePanel.getByText("provider-6")).toBeInTheDocument();
+    expect(sourcePanel.getByRole("status")).toHaveTextContent("Showing 6–7 of 7");
+  });
+
+  it("keeps the priority queue compact and stacks coverage beneath it", async () => {
+    api.getDashboardOverview.mockResolvedValueOnce({
+      totals: {},
+      severity_distribution: [],
+      countries: [],
+      source_mix: [],
+      important_events: Array.from({ length: 7 }, (_, index) => ({
+        id: index + 1,
+        title: `Priority event ${index + 1}`,
+        category: "natural_disaster",
+        country: "Japan",
+        severity: 7,
+        confidence: 0.8,
+        priority_score: 8,
+        event_state: "developing",
+        occurred_at: "2026-12-07T10:00:00Z",
+        independent_source_count: 2,
+      })),
+      coverage: {},
+      freshness: {},
+      event_states: [],
+    });
+
+    render(<OverviewView onSelectEvent={vi.fn()} onNavigate={vi.fn()} />);
+
+    const priorityHeading = await screen.findByRole("heading", { name: "Priority queue" });
+    const priorityPanel = priorityHeading.closest("section");
+    const leftStack = priorityPanel.parentElement;
+    const rightStack = screen.getByRole("heading", { name: "Situations" }).closest("section").parentElement;
+
+    expect(leftStack).toHaveClass("ws-overview-left-stack");
+    expect(within(leftStack).getByRole("heading", { name: "Coverage" })).toBeInTheDocument();
+    expect(within(leftStack).getByRole("heading", { name: "Anomalies" })).toBeInTheDocument();
+    expect(rightStack).toHaveClass("ws-overview-right-stack");
+    expect(priorityPanel.querySelectorAll(".ws-event-row")).toHaveLength(5);
+    expect(within(priorityPanel).getByRole("button", { name: "Next priority events page" })).toBeInTheDocument();
+  });
+
   it("lists converging countries with group chips and clickable evidence", async () => {
     const onSelectEvent = vi.fn();
     render(<OverviewView onSelectEvent={onSelectEvent} onNavigate={vi.fn()} />);

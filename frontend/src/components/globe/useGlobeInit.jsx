@@ -53,6 +53,7 @@ export function useGlobeInit(containerRef, globeRef) {
     controls.dampingFactor = 0.08;
     controls.autoRotate = true;
     controls.autoRotateSpeed = 0.32;
+    controls.zoomSpeed = 1.15;
     controls.minDistance = 160;
     controls.maxDistance = 520;
 
@@ -73,20 +74,6 @@ export function useGlobeInit(containerRef, globeRef) {
 
     container.addEventListener("pointerdown", pauseRotation);
     container.addEventListener("wheel", pauseRotation, { passive: true });
-
-    // Wheel policy: a plain mouse wheel scrolls the PAGE (the GEOINT
-    // workspace is a scrolling page and the globe fills most of it, so
-    // wheel-zoom-by-default made the page feel unscrollable). Zooming
-    // the globe is Ctrl/Cmd+wheel, the toolbar buttons, or pinch.
-    // Capture-phase stopPropagation keeps OrbitControls from
-    // consuming plain wheel events before they can scroll; the event
-    // is never preventDefaulted, so the browser's own scroll chaining
-    // (and scrollbars/keyboard) works exactly as on any other page.
-    const wheelPolicy = (event) => {
-      if (event.ctrlKey || event.metaKey) return;
-      event.stopPropagation();
-    };
-    container.addEventListener("wheel", wheelPolicy, { capture: true, passive: true });
 
     const resizeGlobe = () => {
       if (!container || !container.isConnected) {
@@ -111,7 +98,6 @@ export function useGlobeInit(containerRef, globeRef) {
       window.clearTimeout(resumeTimer);
       container.removeEventListener("pointerdown", pauseRotation);
       container.removeEventListener("wheel", pauseRotation);
-      container.removeEventListener("wheel", wheelPolicy, { capture: true });
 
       globe.pointsData([]);
       globe.ringsData([]);

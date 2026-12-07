@@ -2,8 +2,8 @@
 /* Application shell: compact header + navigation rail + main column   */
 /*                                                                     */
 /* The root is a 100dvh column: 52px header, then a row of rail +      */
-/* main. The main column scrolls for every workspace, the map          */
-/* included: the map owns the first screen, the page scrolls below it. */
+/* main. The main column scrolls for workspaces; Global Map is        */
+/* viewport-fitted so its canvas fills the remaining space.             */
 /* ------------------------------------------------------------------ */
 
 .app-root {
@@ -28,10 +28,8 @@
 }
 .app-main .app { flex: 1 0 auto; width: 100%; }
 
-/* The map workspace is a scrolling page like every other workspace:
-   the map takes the first, dominant screen and the timeline-free
-   content below it (events drawer) is reached by scrolling. Only the
-   page chrome differs (no max-width, minimal padding). */
+/* The map workspace is viewport-fitted; its canvas fills the area below
+   the shared header and filters. Other workspaces keep normal scrolling. */
 .app-root.is-map .app-page {
   min-height: 100%;
   max-width: none;

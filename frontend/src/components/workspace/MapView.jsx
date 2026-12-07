@@ -14,7 +14,7 @@ import { Icon } from "../shell/icons.jsx";
 import WeatherModeToggle from "../weather/WeatherModeToggle.jsx";
 import useApiResource from "../../hooks/useApiResource";
 import { getEvent, getMapEvents, getRealtimeHeatmap, getSpatialConvergence } from "../../services/api.jsx";
-import { resyncRealtime, useRealtimeFeed } from "../../realtime/useRealtimeFeed";
+import { useRealtimeFeed } from "../../realtime/useRealtimeFeed";
 import { SEVERITY_BANDS, formatCount, formatNumber, isPlottable } from "../../services/format.jsx";
 import { PALETTE } from "../../services/palette.jsx";
 import { formatDateTime } from "../../services/dateFormat.jsx";
@@ -43,14 +43,6 @@ const SCOPES = [
   { id: "major", label: "Major events" },
   { id: "all", label: "All events" },
 ];
-
-/** Convert an ISO instant to the local value a datetime-local input uses. */
-function toLocalInputValue(iso) {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
-  return local.toISOString().slice(0, 16);
-}
 
 /**
  * Map workspace.
@@ -83,7 +75,6 @@ export default function MapView({
   const [scope, setScope] = useState("all");
   const [days, setDays] = useState(7);
   const [category, setCategory] = useState(initialFilters?.category || "");
-  const [minSeverity, setMinSeverity] = useState("");
   // Map layers (registry in ../globe/mapLayers.jsx): all on by default. The
   // selection is sent to the backend as a taxonomy `categories` filter so
   // pins, country shading and coverage figures all agree.
@@ -112,12 +103,6 @@ export default function MapView({
   // Which dock panel is showing. Separate from panelOpen so collapsing and
   // reopening the dock returns the analyst to the tab they were reading.
   const [dockTab, setDockTab] = useState("intel");
-  // Advanced filters (client-side over the fetched rows, so markers,
-  // list, clusters, heatmap and statistics always agree).
-  const [showAdvanced, setShowAdvanced] = useState(false);
-  const [minImportance, setMinImportance] = useState("");
-  const [minConfidence, setMinConfidence] = useState("");
-  const [countryFilter, setCountryFilter] = useState("");
   // Map-local geographic selection (right panel's third state). The
   // full country page stays one click away via onSelectCountry.
   const [selectedCountryLocal, setSelectedCountryLocal] = useState(null);
@@ -135,15 +120,6 @@ export default function MapView({
   // map cleanly to a rectangle, so the globe always loads the window.
   const [mapViewport, setMapViewport] = useState(null);
   const activeBounds = viewMode === "flat" ? mapViewport : null;
-  // Phase 5: live vs historical timeline. In historical mode the map
-  // shows a stored start/end window and live socket updates are held
-  // (never merged over history); returning to live resyncs via the
-  // missed-update recovery endpoint before resuming live merges.
-  const [timelineMode, setTimelineMode] = useState("live");
-  const [historicalEnd, setHistoricalEnd] = useState(() => new Date().toISOString());
-  const [playing, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState(1);
-  const heldVersionRef = useRef(0);
   // Ids that arrived live recently: only these get the arrival ring.
   const [arrivals, setArrivals] = useState({});
   const feed = useRealtimeFeed();
@@ -165,17 +141,6 @@ export default function MapView({
 
   const spatial = useApiResource(() => getSpatialConvergence(), []);
 
-  // Historical window: the chosen end minus the selected window
-  // length. Sent as explicit start/end so the backend serves stored
-  // events as they were, not a rolling window ending now.
-  const histWindow = useMemo(() => {
-    if (timelineMode !== "historical") return null;
-    const end = new Date(historicalEnd);
-    if (Number.isNaN(end.getTime())) return null;
-    const start = new Date(end.getTime() - days * 24 * 3600 * 1000);
-    return { start: start.toISOString(), end: end.toISOString() };
-  }, [timelineMode, historicalEnd, days]);
-
   const layer = useApiResource(
     (signal) =>
       getMapEvents(
@@ -183,16 +148,14 @@ export default function MapView({
           days,
           precision,
           limit: 2000,
-          ...(histWindow ? { start: histWindow.start, end: histWindow.end } : {}),
           ...(scope === "major" ? { major_only: true } : {}),
           ...(categoriesParam !== null ? { categories: categoriesParam } : {}),
           ...(category ? { category } : {}),
-          ...(minSeverity !== "" ? { min_severity: Number(minSeverity) } : {}),
           ...(activeBounds ? activeBounds : {}),
         },
         signal
       ),
-    [days, precision, category, minSeverity, scope, categoriesParam, histWindow, activeBounds]
+    [days, precision, category, scope, categoriesParam, activeBounds]
   );
 
   const items = layer.data?.items || [];
@@ -209,27 +172,23 @@ export default function MapView({
           days,
           precision,
           limit: 500,
-          ...(histWindow ? { start: histWindow.start, end: histWindow.end } : {}),
           ...(categoriesParam !== null ? { categories: categoriesParam } : {}),
           ...(category ? { category } : {}),
-          ...(minSeverity !== "" ? { min_severity: Number(minSeverity) } : {}),
         },
         signal
       ),
-    [days, precision, category, minSeverity, categoriesParam, histWindow],
+    [days, precision, category, categoriesParam],
     { enabled: majorEmpty }
   );
   const fallbackActive = majorEmpty && (fallbackLayer.data?.items || []).length > 0;
   const displayItems = fallbackActive ? fallbackLayer.data.items : items;
   const displayData = fallbackActive ? fallbackLayer.data : layer.data;
 
-  // Phase 5 live merge: socket updates are layered over the fetched
+  // Live merge: socket updates are layered over the fetched
   // window without refetching it. Updates replace rows in place,
   // creations prepend (subject to the same server-side filter
-  // context), withdrawals remove. In historical mode nothing is
-  // merged — history is never overwritten by live traffic.
+  // context), withdrawals remove.
   const mergedItems = useMemo(() => {
-    if (timelineMode !== "live") return displayItems;
     const withdrawn = new Set(feed.withdrawnIds);
     let rows = displayItems.filter((row) => !withdrawn.has(row.id));
     const liveById = new Map(feed.liveEvents.map((event) => [event.id, event]));
@@ -243,8 +202,7 @@ export default function MapView({
         !known.has(event.id) &&
         !withdrawn.has(event.id) &&
         (!category || event.category === category) &&
-        (layerCategories === null || layerCategories.includes(event.category)) &&
-        (minSeverity === "" || (event.severity ?? -1) >= Number(minSeverity))
+        (layerCategories === null || layerCategories.includes(event.category))
     );
     return [
       ...fresh.slice(0, 100).map((event) => ({
@@ -253,12 +211,11 @@ export default function MapView({
       })),
       ...rows,
     ];
-  }, [displayItems, feed.liveEvents, feed.withdrawnIds, timelineMode, category, categoriesParam, enabledLayers, minSeverity, arrivals]);
+  }, [displayItems, feed.liveEvents, feed.withdrawnIds, category, categoriesParam, enabledLayers, arrivals]);
 
   // Track fresh arrivals (they alone get the one-shot arrival ring)
   // and prune the marks after ~20 seconds.
   useEffect(() => {
-    if (timelineMode !== "live") return;
     const fetchedIds = new Set(displayItems.map((row) => row.id));
     setArrivals((current) => {
       const next = { ...current };
@@ -271,7 +228,7 @@ export default function MapView({
       }
       return changed ? next : current;
     });
-  }, [feed.liveEvents, displayItems, timelineMode]);
+  }, [feed.liveEvents, displayItems]);
 
   useEffect(() => {
     if (!Object.keys(arrivals).length) return undefined;
@@ -287,22 +244,6 @@ export default function MapView({
     return () => clearInterval(timer);
   }, [arrivals]);
 
-  // Historical playback: advance the window end in 6-hour steps.
-  useEffect(() => {
-    if (!playing || timelineMode !== "historical") return undefined;
-    const timer = setInterval(() => {
-      setHistoricalEnd((current) => {
-        const next = new Date(new Date(current).getTime() + 6 * 3600 * 1000 * speed);
-        if (next >= new Date()) {
-          setPlaying(false);
-          return new Date().toISOString();
-        }
-        return next.toISOString();
-      });
-    }, 1500);
-    return () => clearInterval(timer);
-  }, [playing, timelineMode, speed]);
-
   // Country heat (weighted scores from persisted records) is fetched
   // only while the heatmap is on.
   const heat = useApiResource(
@@ -311,65 +252,7 @@ export default function MapView({
     { enabled: heatmap && mode === "events" && typeof getRealtimeHeatmap === "function" }
   );
 
-  const enterHistorical = useCallback(() => {
-    heldVersionRef.current = feed.liveVersion;
-    setPlaying(false);
-    setTimelineMode("historical");
-    setHistoricalEnd(new Date().toISOString());
-  }, [feed.liveVersion]);
-
-  const returnToLive = useCallback(async () => {
-    setPlaying(false);
-    setTimelineMode("live");
-    await resyncRealtime();
-    layer.reload();
-  }, [layer]);
-
-  const stepHistorical = useCallback((hours) => {
-    setHistoricalEnd((current) => {
-      const next = new Date(new Date(current).getTime() + hours * 3600 * 1000);
-      return (next > new Date() ? new Date() : next).toISOString();
-    });
-  }, []);
-
-  const visibleItems = useMemo(() => {
-    let rows = mergedItems;
-    // Advanced filters apply to the same fetched rows the markers use.
-    if (minImportance !== "") {
-      const floor = Number(minImportance);
-      // Canonical importance only. This filter previously read
-      // priority_score first, so "minimum importance" actually
-      // filtered by operational priority. An event with no importance
-      // score cannot be shown to meet the floor, so it is excluded -
-      // deliberately, never by borrowing priority or severity.
-      rows = rows.filter((event) => {
-        const importance = pointImportanceScore(event);
-        return importance !== null && importance >= floor;
-      });
-    }
-    if (minConfidence !== "") {
-      const floor = Number(minConfidence);
-      rows = rows.filter((event) => (event.confidence ?? -1) >= floor);
-    }
-    if (countryFilter) {
-      rows = rows.filter((event) => event.country_code === countryFilter);
-    }
-    return rows;
-  }, [mergedItems, minImportance, minConfidence, countryFilter]);
-
-  // Country options for the advanced filter come from the fetched set
-  // (before the country filter itself is applied).
-  const countryOptions = useMemo(() => {
-    const byCode = new Map();
-    for (const event of displayItems) {
-      if (event.country_code && !byCode.has(event.country_code)) {
-        byCode.set(event.country_code, event.country || event.country_code);
-      }
-    }
-    return [...byCode.entries()]
-      .map(([code, name]) => ({ code, name }))
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, [displayItems]);
+  const visibleItems = mergedItems;
 
   // This is the honesty rule: a pin requires coordinates *and* a precision that
   // supports a point. Country-level rows are never given a synthetic position.
@@ -584,10 +467,6 @@ export default function MapView({
     setScope("all");
     setPrecision("all");
     setCategory("");
-    setMinSeverity("");
-    setMinImportance("");
-    setMinConfidence("");
-    setCountryFilter("");
     setEnabledLayers(ALL_LAYER_IDS);
     setDays(7);
   }, []);
@@ -597,13 +476,9 @@ export default function MapView({
     if (scope === "major") chips.push({ id: "scope", label: "Major events only", clear: () => setScope("all") });
     if (precision !== "all") chips.push({ id: "precision", label: precision === "coordinates" ? "Mapped locations only" : "Country-level only", clear: () => setPrecision("all") });
     if (category) chips.push({ id: "category", label: `Category: ${category}`, clear: () => setCategory("") });
-    if (minSeverity !== "") chips.push({ id: "severity", label: `Severity ≥ ${minSeverity}`, clear: () => setMinSeverity("") });
-    if (minImportance !== "") chips.push({ id: "importance", label: `Importance ≥ ${minImportance}`, clear: () => setMinImportance("") });
-    if (minConfidence !== "") chips.push({ id: "confidence", label: `Confidence ≥ ${minConfidence}`, clear: () => setMinConfidence("") });
-    if (countryFilter) chips.push({ id: "country", label: `Country: ${countryOptions.find((option) => option.code === countryFilter)?.name || countryFilter}`, clear: () => setCountryFilter("") });
     if (!allLayersOn) chips.push({ id: "layers", label: `${enabledLayers.length}/${MAP_LAYERS.length} layers`, clear: () => setEnabledLayers(ALL_LAYER_IDS) });
     return chips;
-  }, [scope, precision, category, minSeverity, minImportance, minConfidence, countryFilter, countryOptions, allLayersOn, enabledLayers.length]);
+  }, [scope, precision, category, allLayersOn, enabledLayers.length]);
 
   const handleCountry = useCallback(
     (country) => {
@@ -711,128 +586,94 @@ export default function MapView({
 
       {mode === "events" && (
         <div>
-          <div className="ws-filter-bar" aria-label="Map filters">
-            <fieldset className="ws-segmented">
-              <legend>Event scope</legend>
-              {SCOPES.map((option) => (
-                <button
-                  key={option.id}
-                  type="button"
-                  aria-pressed={scope === option.id}
-                  className={scope === option.id ? "is-active" : ""}
-                  onClick={() => setScope(option.id)}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </fieldset>
-            <fieldset className="ws-segmented">
-              <legend>Location precision</legend>
-              {PRECISION_MODES.map((option) => (
-                <button
-                  key={option.id}
-                  type="button"
-                  aria-pressed={precision === option.id}
-                  className={precision === option.id ? "is-active" : ""}
-                  onClick={() => setPrecision(option.id)}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </fieldset>
-            <fieldset className="ws-segmented">
-              <legend>Window</legend>
-              {[1, 7, 30].map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  aria-pressed={days === preset}
-                  className={days === preset ? "is-active" : ""}
-                  onClick={() => setDays(preset)}
-                >
-                  {preset === 1 ? "24h" : `${preset}d`}
-                </button>
-              ))}
-            </fieldset>
-            <label className="ws-field ws-field-narrow">
-              <span>Min severity</span>
-              <input
-                type="number" min="0" max="10" step="0.5" value={minSeverity}
-                onChange={(event) => setMinSeverity(event.target.value)}
-              />
-            </label>
-            <label className="ws-field">
-              <span>Category</span>
-              <input value={category} onChange={(event) => setCategory(event.target.value)} placeholder="e.g. armed_conflict" />
-            </label>
-            <button
-              type="button"
-              className="ws-button"
-              aria-expanded={showAdvanced}
-              onClick={() => setShowAdvanced((value) => !value)}
-            >
-              <Icon name="sliders" size={14} /> Advanced filters
-            </button>
-            <span className="ws-muted ws-small" role="status">
-              {formatCount(visibleItems.length, "event")} in view · {formatNumber(plottable.length)} pins ·{" "}
-              {formatNumber(countryPoints.length)} country dots · {formatNumber(unknownLocation.length)} unlocated
-            </span>
-            {onNavigate && (
-              <button
-                type="button"
-                className="ws-button"
-                onClick={() => onNavigate("events", { category: category || "", min_severity: minSeverity === "" ? "" : Number(minSeverity) })}
-              >
-                Open in Event Explorer
-              </button>
-            )}
-            <button type="button" className="ws-button" onClick={layer.reload}>Refresh</button>
-          </div>
-
-          {showAdvanced && (
-            <div className="ws-filter-popover" aria-label="Advanced filters">
-              <label className="ws-field ws-field-narrow">
-                <span>Window (days)</span>
-                <input
-                  type="number" min="1" max="90" value={days}
-                  onChange={(event) => {
-                    setDays(Math.max(1, Math.min(90, Number(event.target.value) || 1)));
-                  }}
-                />
-              </label>
-              <label className="ws-field ws-field-narrow">
-                <span>Min importance</span>
-                <input
-                  type="number" min="0" max="10" step="0.5" value={minImportance}
-                  onChange={(event) => setMinImportance(event.target.value)}
-                />
-              </label>
-              <label className="ws-field ws-field-narrow">
-                <span>Min confidence (0–1)</span>
-                <input
-                  type="number" min="0" max="1" step="0.05" value={minConfidence}
-                  onChange={(event) => setMinConfidence(event.target.value)}
-                />
-              </label>
-              <label className="ws-field">
-                <span>Country</span>
-                <select value={countryFilter} onChange={(event) => setCountryFilter(event.target.value)}>
-                  <option value="">All countries</option>
-                  {countryOptions.map((option) => (
-                    <option key={option.code} value={option.code}>{option.name}</option>
+          <div className="ws-filter-bar" role="group" aria-label="Map filters">
+            <div className="ws-filter-heading">
+              <div>
+                <span className="ws-filter-kicker">GLOBAL VIEW</span>
+                <strong>Refine the map</strong>
+              </div>
+              <span className="ws-filter-status" role="status">
+                {formatCount(visibleItems.length, "event")} in view · {formatNumber(plottable.length)} pins
+              </span>
+            </div>
+            <div className="ws-filter-controls">
+              <fieldset className="ws-segmented">
+                <legend>Event scope</legend>
+                {SCOPES.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    aria-pressed={scope === option.id}
+                    className={scope === option.id ? "is-active" : ""}
+                    onClick={() => setScope(option.id)}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </fieldset>
+              <fieldset className="ws-segmented">
+                <legend>Location precision</legend>
+                {PRECISION_MODES.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    aria-pressed={precision === option.id}
+                    className={precision === option.id ? "is-active" : ""}
+                    onClick={() => setPrecision(option.id)}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </fieldset>
+              <fieldset className="ws-segmented">
+                <legend>Window</legend>
+                {[1, 7, 30].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    aria-pressed={days === preset}
+                    className={days === preset ? "is-active" : ""}
+                    onClick={() => setDays(preset)}
+                  >
+                    {preset === 1 ? "24h" : `${preset}d`}
+                  </button>
+                ))}
+              </fieldset>
+              <label className="ws-field ws-filter-category">
+                <span>Category</span>
+                <select value={category} onChange={(event) => setCategory(event.target.value)}>
+                  <option value="">All categories</option>
+                  {category && !MAP_LAYERS.some((mapLayer) => mapLayer.categories.includes(category)) && (
+                    <option value={category}>{category.replace(/_/g, " ")}</option>
+                  )}
+                  {MAP_LAYERS.map((mapLayer) => (
+                    <optgroup key={mapLayer.id} label={mapLayer.label}>
+                      {mapLayer.categories.map((mapCategory) => (
+                        <option key={mapCategory} value={mapCategory}>
+                          {mapCategory.replace(/_/g, " ")}
+                        </option>
+                      ))}
+                    </optgroup>
                   ))}
                 </select>
               </label>
-              <p className="ws-muted ws-small">
-                Importance, confidence and country apply to the fetched window and update
-                markers, clusters, heatmap, shading, the event list and panel statistics
-                together. Scope, precision, severity, category and window query the backend.
-              </p>
+              <div className="ws-filter-actions">
+                {onNavigate && (
+                  <button
+                    type="button"
+                    className="ws-button"
+                    onClick={() => onNavigate("events", { category: category || "" })}
+                  >
+                    Open in Event Explorer
+                  </button>
+                )}
+                <button type="button" className="ws-button" onClick={layer.reload}>Refresh</button>
+              </div>
             </div>
-          )}
+          </div>
 
           {activeFilterChips.length > 0 && (
-            <div className="ws-filter-head" style={{ marginTop: 8 }}>
+            <div className="ws-filter-head ws-map-active-filters">
               <span className="ws-chip-row" aria-label="Active filters">
                 {activeFilterChips.map((chip) => (
                   <button key={chip.id} type="button" className="ws-chip" onClick={chip.clear} title="Remove this filter">
@@ -844,75 +685,6 @@ export default function MapView({
             </div>
           )}
 
-          <div className="ws-live-timeline" aria-label="Timeline mode">
-            <fieldset className="ws-segmented">
-              <legend>Timeline</legend>
-              <button
-                type="button"
-                aria-pressed={timelineMode === "live"}
-                className={timelineMode === "live" ? "is-active" : ""}
-                onClick={returnToLive}
-              >
-                Live
-              </button>
-              <button
-                type="button"
-                aria-pressed={timelineMode === "historical"}
-                className={timelineMode === "historical" ? "is-active" : ""}
-                onClick={enterHistorical}
-              >
-                Historical
-              </button>
-            </fieldset>
-            {timelineMode === "historical" ? (
-              <>
-                <label className="ws-field">
-                  <span>As of (local time)</span>
-                  <input
-                    type="datetime-local"
-                    value={toLocalInputValue(historicalEnd)}
-                    onChange={(event) => {
-                      const next = new Date(event.target.value);
-                      if (!Number.isNaN(next.getTime())) setHistoricalEnd(next.toISOString());
-                    }}
-                  />
-                </label>
-                <button type="button" className="ws-button" onClick={() => stepHistorical(-6)}>−6h</button>
-                <button
-                  type="button"
-                  className="ws-button"
-                  aria-pressed={playing}
-                  onClick={() => setPlaying((value) => !value)}
-                >
-                  {playing ? "Pause" : "Play"}
-                </button>
-                <button type="button" className="ws-button" onClick={() => stepHistorical(6)}>+6h</button>
-                <label className="ws-field ws-field-narrow">
-                  <span>Speed</span>
-                  <select value={speed} onChange={(event) => setSpeed(Number(event.target.value))}>
-                    <option value={1}>1×</option>
-                    <option value={2}>2×</option>
-                    <option value={4}>4×</option>
-                  </select>
-                </label>
-                <span className="ws-muted ws-small" role="status">
-                  Historical view — live updates paused
-                  {feed.liveVersion > heldVersionRef.current
-                    ? ` (${feed.liveVersion - heldVersionRef.current} held)`
-                    : ""}
-                </span>
-                <button type="button" className="ws-button" onClick={returnToLive}>
-                  Return to live
-                </button>
-              </>
-            ) : (
-              <span className="ws-muted ws-small" role="status">
-                {feed.status === "live"
-                  ? "Live — the globe and feed update as events are processed"
-                  : `Real-time feed: ${feed.status}`}
-              </span>
-            )}
-          </div>
         </div>
       )}
 
@@ -1064,7 +836,7 @@ export default function MapView({
             </div>
           )}
           <div className="ws-map-scroll-hint" aria-hidden="true">
-            {viewMode === "globe" ? "Scroll = page · Ctrl + scroll = zoom · drag = rotate" : "Scroll = page · drag = pan"}
+            {viewMode === "globe" ? "Scroll = zoom · drag = rotate" : "Scroll = zoom · drag = pan"}
           </div>
         </div>
 
