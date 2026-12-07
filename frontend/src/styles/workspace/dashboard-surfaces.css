@@ -244,3 +244,25 @@
   .app-page .ws-heat-list > li,
   .app-page .ws-dimension-list > li { transition: none; }
 }
+
+/* Client-side paging for shared DataTable instances. Small tables stay clean;
+   controls appear automatically once a result set spans multiple pages. */
+.ws-data-table { display: grid; gap: 10px; min-width: 0; }
+.ws-data-table .ws-table-wrap { margin: 0; }
+.ws-table-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  padding: 0 2px;
+  color: var(--c-text-tertiary);
+  font-size: 11px;
+}
+.ws-table-page-controls { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.ws-table-page-controls > span { min-width: 78px; text-align: center; color: var(--c-text-secondary); font-variant-numeric: tabular-nums; }
+.ws-table-page-controls .ws-button { min-height: 30px; padding: 5px 9px; font-size: 10px; }
+@media (max-width: 560px) {
+  .ws-table-pagination { align-items: flex-start; flex-direction: column; }
+  .ws-table-page-controls { width: 100%; justify-content: space-between; }
+}
