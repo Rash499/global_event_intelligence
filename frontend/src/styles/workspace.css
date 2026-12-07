@@ -1918,13 +1918,34 @@
 }
 .ws-graph { width: 100%; height: auto; display: block; }
 
+/* Give the Global Map the available viewport and keep its filter controls
+   compact so the map stays dominant. */
+.ws-filter-bar {
+  gap: 5px;
+  padding: 4px 7px;
+}
+.ws-filter-bar .ws-segmented { padding: 2px; gap: 1px; }
+.ws-filter-bar .ws-segmented legend { font-size: 8px; line-height: 1.1; }
+.ws-filter-bar .ws-segmented button { padding: 3px 7px; font-size: 9px; line-height: 1.2; }
+.ws-filter-bar .ws-field { gap: 2px; font-size: 9px; }
+.ws-filter-bar .ws-field input,
+.ws-filter-bar .ws-field select { min-height: 26px; padding: 3px 6px; font-size: 10px; }
+.ws-filter-bar .ws-button { min-height: 26px; padding: 4px 7px; font-size: 9px; }
+.ws-filter-bar .ws-muted { font-size: 9px; }
+.ws-live-timeline { gap: 5px; margin-top: 2px; }
+.ws-live-timeline .ws-segmented { padding: 2px; }
+.ws-live-timeline .ws-segmented button { padding: 3px 7px; font-size: 9px; }
+
 /* Global Map is intentionally a map-only surface. Event intelligence and
    event lists have dedicated pages; selecting a marker opens Event Investigation. */
 .ws-map-grid { grid-template-columns: minmax(0, 1fr) !important; }
 .ws-map-aside,
 .ws-map-grid > .ws-map-main > .ws-events-drawer,
 .ws-map-grid > .ws-map-main > .ws-map-canvas > .ws-intel-reopen { display: none !important; }
+<<<<<<< HEAD
 .ws-map-canvas { width: 100%; height: clamp(300px, calc(100dvh - 190px), 1000px); min-height: 0; }
+=======
+.ws-map-canvas { width: 100%; height: clamp(360px, calc(100dvh - 150px), 1200px); min-height: 0; }
 
 /* Keep long navigation usable on short displays and prevent flex children
    from compressing the menu items into an unusable stack. */
