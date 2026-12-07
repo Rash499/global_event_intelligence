@@ -2919,3 +2919,85 @@ img, svg, canvas { max-width: 100%; }
   .app-page .ws-table tr.is-clickable { transition: none; }
   .app-page .ws-stat-grid .ws-stat:hover { transform: none; }
 }
+
+/* Extend the same surface system to the real shared list primitives used
+   throughout workspace views (not only Overview-specific rank components). */
+.app-page .ws-list,
+.app-page .ws-view-list,
+.app-page .ws-alert-list,
+.app-page .ws-event-list,
+.app-page .ws-entity-list,
+.app-page .ws-source-list,
+.app-page .ws-saved-list,
+.app-page .ws-relationship-list,
+.app-page .ws-rule-list,
+.app-page .ws-convergence-list,
+.app-page .ws-anomaly-list,
+.app-page .ws-compact-list,
+.app-page .ws-heat-list,
+.app-page .ws-dimension-list {
+  gap: 7px;
+}
+.app-page .ws-list-row,
+.app-page .ws-alert-list > li,
+.app-page .ws-event-list > li,
+.app-page .ws-entity-list > li,
+.app-page .ws-source-list > li,
+.app-page .ws-saved-list > li,
+.app-page .ws-relationship-list > li,
+.app-page .ws-rule-list > li,
+.app-page .ws-convergence-list > li,
+.app-page .ws-anomaly-list > li,
+.app-page .ws-heat-list > li,
+.app-page .ws-dimension-list > li {
+  border: 1px solid color-mix(in srgb, var(--c-line) 65%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--c-panel) 82%, transparent);
+  transition: border-color 150ms ease, background 150ms ease, transform 150ms ease;
+}
+.app-page .ws-list-row:hover,
+.app-page .ws-alert-list > li:hover,
+.app-page .ws-event-list > li:hover,
+.app-page .ws-entity-list > li:hover,
+.app-page .ws-source-list > li:hover,
+.app-page .ws-saved-list > li:hover,
+.app-page .ws-relationship-list > li:hover,
+.app-page .ws-rule-list > li:hover,
+.app-page .ws-convergence-list > li:hover,
+.app-page .ws-anomaly-list > li:hover,
+.app-page .ws-heat-list > li:hover,
+.app-page .ws-dimension-list > li:hover {
+  border-color: var(--c-line-strong);
+  background: color-mix(in srgb, var(--c-raised) 78%, var(--c-accent) 4%);
+}
+.app-page .ws-toolbar {
+  padding: 10px 12px;
+  border: 1px solid var(--c-line);
+  border-radius: 12px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--c-panel) 95%, var(--c-accent) 5%), var(--c-panel));
+}
+.app-page .ws-badge { letter-spacing: 0.025em; box-shadow: 0 1px 0 rgba(255,255,255,.03) inset; }
+.app-page .ws-empty,
+.app-page .ws-error,
+.app-page .ws-loading {
+  border-color: var(--c-line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--c-panel) 88%, transparent);
+}
+.app-page .ws-button { border-radius: 9px; font-weight: 600; }
+.app-page .ws-meter-track { height: 8px; border-radius: 999px; background: var(--c-raised); }
+.app-page .ws-meter-fill { border-radius: inherit; }
+@media (prefers-reduced-motion: reduce) {
+  .app-page .ws-list-row,
+  .app-page .ws-alert-list > li,
+  .app-page .ws-event-list > li,
+  .app-page .ws-entity-list > li,
+  .app-page .ws-source-list > li,
+  .app-page .ws-saved-list > li,
+  .app-page .ws-relationship-list > li,
+  .app-page .ws-rule-list > li,
+  .app-page .ws-convergence-list > li,
+  .app-page .ws-anomaly-list > li,
+  .app-page .ws-heat-list > li,
+  .app-page .ws-dimension-list > li { transition: none; }
+}
