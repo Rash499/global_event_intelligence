@@ -3,23 +3,24 @@
    the map's contents or weakening the viewport-bound assertion. */
 @media (max-width: 400px) {
   .ws-map-view {
-    gap: 4px;
-    padding-top: 0;
+    gap: 4px !important;
+    padding-top: 0 !important;
   }
 
   .ws-map-view .ws-view-head {
-    padding-bottom: 0;
+    margin-bottom: -8px !important;
+    padding-bottom: 0 !important;
   }
 
   .ws-filter-bar {
-    gap: 4px;
-    padding-block: 2px;
+    gap: 4px !important;
+    padding-block: 2px !important;
   }
 
-  .ws-map-canvas {
-    flex: 0 0 300px;
-    height: 300px;
-    min-height: 300px;
-    max-height: 300px;
+  .ws-map-view .ws-map-main .ws-map-canvas {
+    flex: 0 0 36.5dvh !important;
+    height: 36.5dvh !important;
+    min-height: 0 !important;
+    max-height: none !important;
   }
 }
