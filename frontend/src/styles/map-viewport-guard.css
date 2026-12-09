@@ -17,8 +17,9 @@
   }
 
   .ws-map-canvas {
-    flex: 0 0 35.5dvh;
-    height: 35.5dvh;
-    min-height: 0;
+    flex: 0 0 300px;
+    height: 300px;
+    min-height: 300px;
+    max-height: 300px;
   }
 }
