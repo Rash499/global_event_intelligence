@@ -35,14 +35,17 @@ export default function AlertsView({ onSelectEvent }) {
   const anomalies = useApiResource(() => getAnomalies(), []);
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
   const [draft, setDraft] = useState(blankRule);
 
   const mutateAlert = async (id, next) => {
     setBusy(id);
     setError("");
+    setSuccess("");
     try {
       await updateAlertStatus(id, next);
       await alerts.reload();
+      setSuccess(`Alert ${next}.`);
     } catch (caught) {
       setError(caught?.response?.data?.detail || "Updating the alert failed.");
     } finally {
@@ -126,6 +129,7 @@ export default function AlertsView({ onSelectEvent }) {
       </header>
 
       {error && <p className="ws-error-text" role="alert">{error}</p>}
+      {success && <p className="ws-source-note tone-ok" role="status" aria-live="polite">{success}</p>}
 
       <Panel title="Alert sensitivity" eyebrow="ACCOUNT SETTING">
         <p className="ws-muted ws-small">Noise controls suppress repeats, stale events, low-importance items and sustained or fading stories.</p>

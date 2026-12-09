@@ -83,6 +83,7 @@ describe("AlertsView", () => {
     await waitFor(() => {
       expect(api.updateAlertStatus).toHaveBeenCalledWith(9, "acknowledged");
     });
+    expect(await screen.findByRole("status")).toHaveTextContent("Alert acknowledged.");
   });
 
   it("alert load failure renders an error state with retry, not a blank panel", async () => {

@@ -20,14 +20,27 @@ def _parse_time(value):
         return None
 
 
+def _event_activity_time(event: dict) -> datetime | None:
+    """Choose the newest available activity field by contract priority.
+
+    Invalid timestamps are ignored so a malformed preferred field does not
+    hide a valid fallback timestamp.
+    """
+    for field in ("last_seen_at", "occurred_at", "event_time", "created_at"):
+        parsed = _parse_time(event.get(field))
+        if parsed is not None:
+            return parsed
+    return None
+
+
 def alert_gate_decision(event: dict, *, now: datetime, last_event_alert_at: datetime | None = None,
                         last_global_alert_at: datetime | None = None, last_global_severity: float | None = None,
                         sensitivity: str = "critical_and_high", source_tier="undeclared",
                         has_news_source: bool = False, story_phase: str | None = None) -> tuple[bool, str]:
     """Return (allowed, reason); injectable times make each gate hermetic."""
-    now = now.astimezone(timezone.utc)
-    occurred = _parse_time(event.get("occurred_at") or event.get("event_time") or event.get("created_at"))
-    if occurred is not None and now - occurred > timedelta(minutes=15):
+    now = now.replace(tzinfo=timezone.utc) if now.tzinfo is None else now.astimezone(timezone.utc)
+    activity = _event_activity_time(event)
+    if activity is not None and now - activity > timedelta(minutes=15):
         return False, "recency_gate"
     importance = event.get("importance_score")
     if importance is None:
@@ -107,21 +120,40 @@ def _matches(rule: dict, event: dict) -> tuple[bool, list[str]]:
 def evaluate_all_rules(limit: int = 400, *, now: datetime | None = None) -> int:
     """Evaluate enabled rules against recent, eligible events."""
     now_dt = now or datetime.now(timezone.utc)
-    now_dt = now_dt.astimezone(timezone.utc)
+    now_dt = now_dt.replace(tzinfo=timezone.utc) if now_dt.tzinfo is None else now_dt.astimezone(timezone.utc)
     now_iso = now_dt.isoformat()
     created = 0
+    metrics = {"events_considered": 0, "rules_evaluated": 0, "freshness_rejected": 0,
+               "rule_rejected": 0, "dedup_suppressed": 0, "cooldown_suppressed": 0}
+    logger.info("[ALERTS] evaluation started limit=%s", limit)
     with write_connection() as conn:
         rules = [dict(r) for r in conn.execute("SELECT * FROM alert_rules WHERE enabled = 1").fetchall()]
         events = [dict(r) for r in conn.execute("""
             SELECT id, title, summary, category, subcategory, country_code, severity,
                    confidence, event_state, escalation_trend, classification_method,
                    classification_confidence, priority_score, importance_score, importance,
-                   data_sources, occurred_at, event_time, created_at,
+                   data_sources, last_seen_at, occurred_at, event_time, created_at,
                    (SELECT COUNT(*) FROM event_articles ea WHERE ea.event_id=e.id) AS news_source_count,
                    (SELECT MIN(a.source_tier) FROM event_articles ea JOIN articles a ON a.id=ea.article_id WHERE ea.event_id=e.id) AS lowest_source_tier
             FROM events e
-            WHERE julianday(COALESCE(occurred_at, event_time, created_at)) >= julianday(?)
-            ORDER BY COALESCE(occurred_at, event_time) DESC LIMIT ?
+            WHERE COALESCE(
+                    CASE WHEN julianday(last_seen_at) IS NOT NULL THEN last_seen_at END,
+                    CASE WHEN julianday(occurred_at) IS NOT NULL THEN occurred_at END,
+                    CASE WHEN julianday(event_time) IS NOT NULL THEN event_time END,
+                    CASE WHEN julianday(created_at) IS NOT NULL THEN created_at END
+                  ) IS NULL
+               OR julianday(COALESCE(
+                    CASE WHEN julianday(last_seen_at) IS NOT NULL THEN last_seen_at END,
+                    CASE WHEN julianday(occurred_at) IS NOT NULL THEN occurred_at END,
+                    CASE WHEN julianday(event_time) IS NOT NULL THEN event_time END,
+                    CASE WHEN julianday(created_at) IS NOT NULL THEN created_at END
+                  )) >= julianday(?)
+            ORDER BY julianday(COALESCE(
+                    CASE WHEN julianday(last_seen_at) IS NOT NULL THEN last_seen_at END,
+                    CASE WHEN julianday(occurred_at) IS NOT NULL THEN occurred_at END,
+                    CASE WHEN julianday(event_time) IS NOT NULL THEN event_time END,
+                    CASE WHEN julianday(created_at) IS NOT NULL THEN created_at END
+                  )) DESC LIMIT ?
             """, ((now_dt - timedelta(days=7)).isoformat(), limit)).fetchall()]
         entity_map: dict[int, list[str]] = {}
         for row in conn.execute("SELECT m.event_id, e.name FROM event_entity_mentions m JOIN entities e ON e.id=m.entity_id").fetchall():
@@ -134,7 +166,9 @@ def evaluate_all_rules(limit: int = 400, *, now: datetime | None = None) -> int:
         for row in conn.execute("SELECT situation_id, event_id FROM situation_events").fetchall():
             situation_members.setdefault(row["situation_id"], set()).add(row["event_id"])
 
+        metrics["events_considered"] = len(events)
         for rule in rules:
+            metrics["rules_evaluated"] += 1
             # Quiet period: after this rule fires, it stays silent for
             # quiet_hours so a developing story produces one alert,
             # not a stream. The gate state is the rule's own history.
@@ -154,19 +188,44 @@ def evaluate_all_rules(limit: int = 400, *, now: datetime | None = None) -> int:
                 if rule.get("situation_id") and event["id"] not in situation_members.get(rule["situation_id"], set()):
                     continue
                 event["_entity_names"] = " ".join(entity_map.get(event["id"], []))
-                matched, reasons = _matches(rule, event)
+                try:
+                    matched, reasons = _matches(rule, event)
+                except (TypeError, ValueError, json.JSONDecodeError):
+                    logger.warning(
+                        "[ALERTS] invalid rule/event data skipped rule_id=%s event_id=%s",
+                        rule.get("id"), event.get("id"),
+                    )
+                    metrics["rule_rejected"] += 1
+                    continue
                 if not matched:
+                    metrics["rule_rejected"] += 1
                     continue
                 suppression = conn.execute("SELECT suppressed_until FROM alert_event_suppressions WHERE event_id=?", (event["id"],)).fetchone()
+                if suppression:
+                    suppressed_until = _parse_time(suppression["suppressed_until"])
+                    if suppressed_until and suppressed_until > now_dt:
+                        metrics["dedup_suppressed"] += 1
+                        continue
                 event_alert_at = _parse_time(suppression["suppressed_until"]) - timedelta(minutes=30) if suppression else None
-                allowed, gate = alert_gate_decision(
-                    event, now=now_dt, last_event_alert_at=event_alert_at,
-                    last_global_alert_at=last_global_at, last_global_severity=last_global_severity,
-                    sensitivity=sensitivity, source_tier=event.get("lowest_source_tier", "undeclared"),
-                    has_news_source=bool(event.get("news_source_count")),
-                    story_phase=event.get("escalation_trend"),
-                )
+                try:
+                    allowed, gate = alert_gate_decision(
+                        event, now=now_dt, last_event_alert_at=event_alert_at,
+                        last_global_alert_at=last_global_at, last_global_severity=last_global_severity,
+                        sensitivity=sensitivity, source_tier=event.get("lowest_source_tier", "undeclared"),
+                        has_news_source=bool(event.get("news_source_count")),
+                        story_phase=event.get("escalation_trend"),
+                    )
+                except (TypeError, ValueError):
+                    logger.warning("[ALERTS] invalid gate data skipped event_id=%s", event.get("id"))
+                    metrics["rule_rejected"] += 1
+                    continue
                 if not allowed:
+                    if gate == "recency_gate":
+                        metrics["freshness_rejected"] += 1
+                    elif gate in {"event_dedup", "global_cooldown"}:
+                        metrics["dedup_suppressed" if gate == "event_dedup" else "cooldown_suppressed"] += 1
+                    else:
+                        metrics["rule_rejected"] += 1
                     continue
                 reasons.append(f"Noise gate result: {gate}")
                 cursor = conn.execute("""
@@ -191,6 +250,12 @@ def evaluate_all_rules(limit: int = 400, *, now: datetime | None = None) -> int:
             gate_event = {**representative, "severity": 9 if cell["severity"] == "critical" else 7, "importance_score": max(float(representative.get("importance_score") or 0), float(cell["score"]))}
             allowed, gate = alert_gate_decision(gate_event, now=now_dt, last_event_alert_at=event_alert_at, last_global_alert_at=last_global_at, last_global_severity=last_global_severity, source_tier=source["tier"] or "undeclared", has_news_source=bool(source["n"]))
             if not allowed:
+                if gate == "recency_gate":
+                    metrics["freshness_rejected"] += 1
+                elif gate in {"event_dedup", "global_cooldown"}:
+                    metrics["dedup_suppressed" if gate == "event_dedup" else "cooldown_suppressed"] += 1
+                else:
+                    metrics["rule_rejected"] += 1
                 continue
             country_name = (cell.get("nearest_country") or {}).get("name") or "unknown region"
             title = f"Spatial convergence near {country_name}"
@@ -201,4 +266,11 @@ def evaluate_all_rules(limit: int = 400, *, now: datetime | None = None) -> int:
             conn.execute("INSERT INTO alert_event_suppressions(event_id,suppressed_until,severity,created_at) VALUES(?,?,?,?) ON CONFLICT(event_id) DO UPDATE SET suppressed_until=excluded.suppressed_until,severity=excluded.severity,created_at=excluded.created_at", (event_id, (now_dt+timedelta(minutes=30)).isoformat(), cell["severity"], now_iso))
             created += 1
             last_global_at, last_global_severity = now_dt, gate_event["severity"]
+    logger.info(
+        "[ALERTS] evaluation completed created=%s events_considered=%s rules_evaluated=%s "
+        "freshness_rejected=%s rule_rejected=%s dedup_suppressed=%s cooldown_suppressed=%s",
+        created, metrics["events_considered"], metrics["rules_evaluated"],
+        metrics["freshness_rejected"], metrics["rule_rejected"],
+        metrics["dedup_suppressed"], metrics["cooldown_suppressed"],
+    )
     return created

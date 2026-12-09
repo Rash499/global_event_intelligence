@@ -1301,8 +1301,8 @@ def update_alert_status(
         cursor = conn.execute(
             """
             UPDATE alerts SET status = ?,
-                acknowledged_at = CASE WHEN ? = 'acknowledged' THEN ? ELSE acknowledged_at END,
-                resolved_at = CASE WHEN ? IN ('resolved','dismissed') THEN ? ELSE resolved_at END
+                acknowledged_at = CASE WHEN ? = 'acknowledged' THEN COALESCE(acknowledged_at, ?) ELSE acknowledged_at END,
+                resolved_at = CASE WHEN ? IN ('resolved','dismissed') THEN COALESCE(resolved_at, ?) ELSE resolved_at END
             WHERE id = ?
             """,
             (status, status, now, status, now, alert_id),

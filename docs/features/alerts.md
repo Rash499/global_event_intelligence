@@ -29,6 +29,17 @@ or stale stories.
 - Gates, in order: recency window, importance floor, severity vs
   per-user sensitivity, source tier, story phase, per-event
   deduplication (`alert_event_suppressions`), global cooldown.
+- Freshness uses the event's latest known activity timestamp, falling
+  back in order through `last_seen_at`, `occurred_at`, `event_time`,
+  and `created_at`. Invalid preferred timestamps fall through to the
+  next valid value; naive values are interpreted as UTC. The SQL
+  candidate window uses the same field priority and ignores invalid
+  timestamp strings rather than allowing them to mask valid fallbacks.
+- Evaluator emits structured summary logs for start/completion and
+  counts for candidate events, enabled rules, freshness/rule rejects,
+  event deduplication and global cooldown exclusions. Rule/event values
+  that fail numeric/data parsing are skipped and logged without ending
+  the whole batch.
   Full spec: [../alert-gates.md](../alert-gates.md).
 - API: `GET/POST /api/alert-rules`, `DELETE /api/alert-rules/{id}`,
   `GET /api/alerts`, `POST /api/alerts/{id}/status`,

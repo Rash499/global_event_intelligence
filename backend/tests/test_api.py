@@ -334,9 +334,39 @@ def test_unknown_country_code_is_404(client):
 def _refresh_alert_fixture(seeded):
     """Alert gate integration cases use events inside the 15-minute window."""
     seeded.execute(
-        "UPDATE events SET occurred_at=?, event_time=?, importance_score=80",
-        (_iso(), _iso()),
+        "UPDATE events SET occurred_at=?, event_time=?, last_seen_at=?, importance_score=80",
+        (_iso(), _iso(), _iso()),
     )
+
+
+def test_alert_freshness_prefers_latest_activity_over_old_occurrence(client, seeded):
+    now = datetime.now(timezone.utc)
+    old = (now - timedelta(days=20)).isoformat()
+    recent = (now - timedelta(minutes=4)).isoformat()
+    seeded.execute(
+        "UPDATE events SET occurred_at=?, event_time=?, created_at=?, last_seen_at=?, importance_score=80 WHERE category='natural_disaster' AND country_code='JP'",
+        (old, old, old, recent),
+    )
+    client.post("/api/alert-rules", json={"name": "Recent Japan activity", "country_code": "JP", "category": "natural_disaster"})
+    from app.alerts.evaluator import evaluate_all_rules
+
+    assert evaluate_all_rules(now=now) == 1
+    alert = client.get("/api/alerts").json()["items"][0]
+    assert alert["event_title"] == "Magnitude 7.2 earthquake strikes Japan"
+
+
+def test_alert_freshness_excludes_stale_latest_activity(client, seeded):
+    now = datetime.now(timezone.utc)
+    old = (now - timedelta(days=20)).isoformat()
+    stale = (now - timedelta(minutes=30)).isoformat()
+    seeded.execute(
+        "UPDATE events SET occurred_at=?, event_time=?, created_at=?, last_seen_at=?, importance_score=80 WHERE category='natural_disaster' AND country_code='JP'",
+        (old, old, old, stale),
+    )
+    client.post("/api/alert-rules", json={"name": "Stale Japan", "country_code": "JP", "category": "natural_disaster"})
+    from app.alerts.evaluator import evaluate_all_rules
+
+    assert evaluate_all_rules(now=now) == 0
 
 
 def test_alert_sensitivity_preference_persists_per_account(client):
@@ -393,7 +423,12 @@ def test_alert_status_transitions(client, seeded):
 
     response = client.post(f"/api/alerts/{alert_id}/status", json={"status": "acknowledged"})
     assert response.status_code == 200
-    assert client.get("/api/alerts?status=acknowledged").json()["items"][0]["id"] == alert_id
+    alert = client.get("/api/alerts?status=acknowledged").json()["items"][0]
+    assert alert["id"] == alert_id
+    acknowledged_at = alert["acknowledged_at"]
+    assert client.post(f"/api/alerts/{alert_id}/status", json={"status": "acknowledged"}).status_code == 200
+    repeated = client.get("/api/alerts?status=acknowledged").json()["items"][0]
+    assert repeated["acknowledged_at"] == acknowledged_at
 
 
 def test_invalid_alert_status_is_rejected(client, seeded):

@@ -92,6 +92,20 @@ def test_alert_recency_gate_uses_fake_clock():
     assert (ok, reason) == (False, "recency_gate")
 
 
+def test_alert_freshness_uses_recent_activity_before_old_occurrence():
+    now = datetime(2026, 2, 1, tzinfo=timezone.utc)
+    event = _alert_event(now - timedelta(days=30), last_seen_at=(now - timedelta(minutes=5)).isoformat())
+    assert alert_gate_decision(event, now=now) == (True, "allowed")
+
+
+def test_alert_freshness_fallback_handles_naive_and_invalid_timestamps():
+    now = datetime(2026, 2, 1, tzinfo=timezone.utc)
+    event = _alert_event(now - timedelta(days=2), last_seen_at="not-a-timestamp", occurred_at="invalid", event_time="2026-02-01T00:00:00")
+    assert alert_gate_decision(event, now=now) == (True, "allowed")
+    stale = _alert_event(now - timedelta(days=2), last_seen_at="bad", event_time=(now - timedelta(minutes=20)).isoformat())
+    assert alert_gate_decision(stale, now=now)[1] == "recency_gate"
+
+
 def test_alert_importance_floor_and_severity_sensitivity():
     now = datetime(2026, 2, 1, tzinfo=timezone.utc)
     assert alert_gate_decision(_alert_event(now, importance_score=29), now=now)[1] == "importance_floor"
