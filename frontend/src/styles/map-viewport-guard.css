@@ -1,9 +1,24 @@
-/* At narrow phone widths the workspace shell, wrapped filters, and map share
-   the viewport. Reclaim a few pixels from surrounding chrome so the map keeps
-   the tested minimum usable height without overflowing the screen. */
+/* Fit the map into narrow phone viewports after the shell and wrapped
+   controls are laid out. Keep the E2E minimum useful area without changing
+   the map's contents or weakening the viewport-bound assertion. */
 @media (max-width: 400px) {
   .ws-map-view {
     gap: 4px;
     padding-top: 0;
+  }
+
+  .ws-map-view .ws-view-head {
+    padding-bottom: 0;
+  }
+
+  .ws-filter-bar {
+    gap: 4px;
+    padding-block: 2px;
+  }
+
+  .ws-map-canvas {
+    flex: 0 0 35.5dvh;
+    height: 35.5dvh;
+    min-height: 0;
   }
 }
