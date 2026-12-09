@@ -334,8 +334,8 @@ def test_unknown_country_code_is_404(client):
 def _refresh_alert_fixture(seeded):
     """Alert gate integration cases use events inside the 15-minute window."""
     seeded.execute(
-        "UPDATE events SET occurred_at=?, event_time=?, importance_score=80",
-        (_iso(), _iso()),
+        "UPDATE events SET occurred_at=?, event_time=?, last_seen_at=?, importance_score=80",
+        (_iso(), _iso(), _iso()),
     )
 
 
