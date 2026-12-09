@@ -26,8 +26,16 @@ def alert_gate_decision(event: dict, *, now: datetime, last_event_alert_at: date
                         has_news_source: bool = False, story_phase: str | None = None) -> tuple[bool, str]:
     """Return (allowed, reason); injectable times make each gate hermetic."""
     now = now.astimezone(timezone.utc)
-    occurred = _parse_time(event.get("occurred_at") or event.get("event_time") or event.get("created_at"))
-    if occurred is not None and now - occurred > timedelta(minutes=15):
+    # Alert freshness is about newly observed reporting, not when the
+    # underlying incident originally happened. A fresh report can describe
+    # an older event; ingestion maintains last_seen_at for that activity.
+    activity_at = _parse_time(
+        event.get("last_seen_at")
+        or event.get("occurred_at")
+        or event.get("event_time")
+        or event.get("created_at")
+    )
+    if activity_at is not None and now - activity_at > timedelta(minutes=15):
         return False, "recency_gate"
     importance = event.get("importance_score")
     if importance is None:
@@ -116,12 +124,12 @@ def evaluate_all_rules(limit: int = 400, *, now: datetime | None = None) -> int:
             SELECT id, title, summary, category, subcategory, country_code, severity,
                    confidence, event_state, escalation_trend, classification_method,
                    classification_confidence, priority_score, importance_score, importance,
-                   data_sources, occurred_at, event_time, created_at,
+                   data_sources, occurred_at, event_time, last_seen_at, created_at,
                    (SELECT COUNT(*) FROM event_articles ea WHERE ea.event_id=e.id) AS news_source_count,
                    (SELECT MIN(a.source_tier) FROM event_articles ea JOIN articles a ON a.id=ea.article_id WHERE ea.event_id=e.id) AS lowest_source_tier
             FROM events e
-            WHERE julianday(COALESCE(occurred_at, event_time, created_at)) >= julianday(?)
-            ORDER BY COALESCE(occurred_at, event_time) DESC LIMIT ?
+            WHERE julianday(COALESCE(last_seen_at, occurred_at, event_time, created_at)) >= julianday(?)
+            ORDER BY COALESCE(last_seen_at, occurred_at, event_time, created_at) DESC LIMIT ?
             """, ((now_dt - timedelta(days=7)).isoformat(), limit)).fetchall()]
         entity_map: dict[int, list[str]] = {}
         for row in conn.execute("SELECT m.event_id, e.name FROM event_entity_mentions m JOIN entities e ON e.id=m.entity_id").fetchall():
