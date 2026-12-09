@@ -134,3 +134,26 @@
 .country-filters button:hover span {
   color: #8edcff;
 }
+
+/* Keep the map controls available without letting them consume the map on
+   short phone viewports: use two columns for filter groups and tighten the
+   gaps around the map. The existing full-width stacking left <35% for canvas. */
+@media (max-width: 600px) {
+  .app-root.is-map .ws-map-view {
+    gap: 4px;
+  }
+
+  .app-root.is-map .ws-filter-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+  }
+
+  .app-root.is-map .ws-filter-controls > * {
+    min-width: 0;
+  }
+
+  .app-root.is-map .ws-filter-controls > .ws-filter-actions {
+    grid-column: 1 / -1;
+  }
+}
