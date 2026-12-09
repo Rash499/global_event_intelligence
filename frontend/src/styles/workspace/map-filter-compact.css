@@ -8,8 +8,8 @@
 .ws-filter-status { padding: 3px 7px; font-size: 9px; }
 .ws-filter-category select { min-height: 28px; padding-top: 4px; padding-bottom: 4px; }
 @media (max-width: 600px) {
-  /* Recover a little vertical room for the map on phone-sized viewports. */
-  .app-root.is-map .ws-map-view { gap: 4px; }
+  /* Recover vertical space from the actual title/filter/canvas stack. */
+  .app-root.is-map .ws-map-main { gap: 4px; }
   .ws-filter-bar { padding: 9px; }
   .ws-filter-controls { gap: 6px; }
   .ws-filter-bar .ws-segmented button { min-height: 30px; }
