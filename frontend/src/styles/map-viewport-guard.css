@@ -1,0 +1,9 @@
+/* At narrow phone widths the workspace shell, wrapped filters, and map share
+   the viewport. Reclaim a few pixels from surrounding chrome so the map keeps
+   the tested minimum usable height without overflowing the screen. */
+@media (max-width: 400px) {
+  .ws-map-view {
+    gap: 4px;
+    padding-top: 0;
+  }
+}
