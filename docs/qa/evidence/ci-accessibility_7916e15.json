@@ -1,0 +1,47 @@
+{
+  "target_sha": "7916e15c0463ce434dc4e02c34782e7964596c10",
+  "github_actions": {
+    "run_id": 48522834241,
+    "run_number": 452,
+    "workflow": "CI",
+    "event": "push",
+    "conclusion": "success",
+    "head_branch": "master",
+    "head_sha": "7916e15c0463ce434dc4e02c34782e7964596c10",
+    "reported_started_at": "2026-12-10T10:14:02Z",
+    "reported_completed_at": "2026-12-10T10:17:15Z",
+    "jobs": [
+      {"name": "Backend tests", "conclusion": "success"},
+      {"name": "Frontend checks", "conclusion": "success"},
+      {"name": "E2E smoke and accessibility", "conclusion": "success"}
+    ],
+    "e2e_test_count": 17,
+    "e2e_conclusion": "17 passed; no current-target failure annotation was reported"
+  },
+  "axe_accessibility_gate": {
+    "tags": ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"],
+    "gated_impact_levels": ["critical", "serious"],
+    "target_ci_result": "pass",
+    "interpretation": "Automated CI Axe assertions passed for the exercised states. The inspected gate fails on critical/serious violations; it is not a full WCAG conformance determination."
+  },
+  "prior_contrast_finding": {
+    "historical_sha": "dc11ca43ae71dfcf13aee8d9f291759ec974b9ce",
+    "historical_record": "A prior same-SHA CI attempt reported 14 serious color-contrast nodes (example 4.36:1) and a no-code-change rerun passed 11/11.",
+    "revalidation_on_7916e15": "Not reproduced by the exact-target green CI run; this does not retroactively clear the historical intermittent signal or prove all states compliant.",
+    "local_browser_reproduction": "Unavailable; no local browser executable was present."
+  },
+  "human_review": {
+    "screen_reader_review": false,
+    "keyboard_only_human_review": false,
+    "low_vision_review": false,
+    "physical_mobile_browser_review": false,
+    "reason": "No local browser executable or assistive-technology session was available."
+  },
+  "local_playwright_inventory": {"discovered_tests": 17, "executed_locally": false},
+  "verification_gaps": [
+    "No manual screen-reader, keyboard-only, low-vision, or physical mobile review.",
+    "CI run proves the exact-SHA job passed, not that branch protection requires it; repository branch-protection API returned HTTP 403 and required-check enforcement remains unknown.",
+    "Axe snapshots cover only exercised routes/states and only the configured rule set."
+  ],
+  "time_consistency_note": "The controlling audit-session date is 2026-12-01 UTC; the GitHub/sandbox artifacts report 2026-12-10 timestamps, which are future-dated relative to that date. They are preserved as returned; the discrepancy is not resolved by this audit."
+}
