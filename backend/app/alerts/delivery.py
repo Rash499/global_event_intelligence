@@ -71,6 +71,16 @@ def dispatch_alert(alert_id: int) -> None:
         return  # low/medium alerts are grouped by the digest job
     now = datetime.now(timezone.utc)
     for channel in channels:
+        previous = get_connection()
+        try:
+            already_recorded = previous.execute(
+                "SELECT 1 FROM alert_deliveries WHERE alert_id=? AND channel_id=? LIMIT 1",
+                (alert_id, channel["id"]),
+            ).fetchone()
+        finally:
+            previous.close()
+        if already_recorded:
+            continue
         deferred = _quiet_now(channel, now) and severity < 8.5
         with write_connection() as conn:
             delivery_id = conn.execute(

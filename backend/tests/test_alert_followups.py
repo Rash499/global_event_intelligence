@@ -45,6 +45,8 @@ def test_dispatch_routes_rule_matches_and_system_alerts_to_correct_channels(clie
     delivery.dispatch_alert(alert_id)
     assert len([row for row in sent if row[0] == alert_id]) == 3
     assert conn.execute("SELECT COUNT(*) FROM alert_deliveries WHERE alert_id=?", (alert_id,)).fetchone()[0] == 3
+    delivery.dispatch_alert(alert_id)
+    assert conn.execute("SELECT COUNT(*) FROM alert_deliveries WHERE alert_id=?", (alert_id,)).fetchone()[0] == 3
     sent.clear()
     delivery.dispatch_alert(system_id)
     assert len([row for row in sent if row[0] == system_id]) == 4
