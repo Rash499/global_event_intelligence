@@ -53,6 +53,32 @@ def test_dispatch_routes_rule_matches_and_system_alerts_to_correct_channels(clie
     assert conn.execute("SELECT COUNT(*) FROM alert_deliveries WHERE alert_id=?", (system_id,)).fetchone()[0] == 4
 
 
+def test_quiet_hour_deferred_alerts_are_grouped_when_window_ends(client, conn, monkeypatch):
+    from app.alerts import delivery
+
+    now = datetime.now(timezone.utc).isoformat()
+    channel_id = conn.execute("INSERT INTO notification_channels(channel,enabled,config,quiet_start,quiet_end,timezone,created_at,updated_at) VALUES('webhook',1,'{}','00:00','00:00','UTC',?,?)", (now, now)).lastrowid
+    ids = []
+    for title, severity in (("First deferred", 7.5), ("Second deferred", 6.8)):
+        event_id = conn.execute("INSERT INTO events(title,category) VALUES(?, 'test')", (title,)).lastrowid
+        ids.append(conn.execute("INSERT INTO alerts(event_id,triggered_at,status,severity,title) VALUES(?,?,'new',?,?)", (event_id, now, severity, title)).lastrowid)
+    sent = []
+
+    async def fake_send(alert, _channel):
+        sent.append(alert)
+        return "sent", None, None
+
+    monkeypatch.setattr(delivery, "send_alert", fake_send)
+    for alert_id in ids:
+        delivery.dispatch_alert(alert_id)
+    conn.execute("UPDATE notification_channels SET quiet_start=NULL,quiet_end=NULL WHERE id=?", (channel_id,))
+    conn.execute("UPDATE alert_deliveries SET next_attempt_at=? WHERE channel_id=?", (datetime.now(timezone.utc).isoformat(), channel_id))
+    assert delivery.retry_due_deliveries() == 2
+    assert len(sent) == 1
+    assert "2 deferred alerts" in sent[0]["title"]
+    assert "First deferred" in sent[0]["reason"] and "Second deferred" in sent[0]["reason"]
+
+
 def test_quiet_hour_high_alert_is_deferred_then_sent_and_critical_bypasses(client, conn, monkeypatch):
     from app.alerts import delivery
 

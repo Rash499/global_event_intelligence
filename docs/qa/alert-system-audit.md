@@ -79,3 +79,16 @@ Existing backend coverage is in `backend/tests/test_api.py`, `test_api_validatio
 - **P1:** Add server-side cursor pagination and query filters for alert lists; expose rule update/enable operations and explicit alert history if required by product. Review the fixed 400-candidate cap for high-volume starvation. Add a database uniqueness strategy for rule-less convergence records only if event/signal identity is defined without collapsing distinct legitimate signals.
 - **P2:** Add alert-list search/location/category/severity/date/sort controls, persistent success feedback (implemented for status changes in this audit), and show supporting source/report details when the API contract supports them. Add dedicated evaluation-health diagnostics endpoint only if existing operations dashboard requires it.
 - **P3:** Consider browser notifications or external delivery only as a separately specified feature; none is implemented or claimed today.
+
+## Alert follow-up regression evidence (2026-12-10)
+
+| Scenario | Before / reproduced failure | After / regression test |
+| --- | --- | --- |
+| Four eligible events matched by two rules | The baseline behavior had risk of the cap stopping work before all event matches were recorded. | `test_alerts_do_not_starve_other_events_or_rules`: 4 alerts, 4 unique event IDs, and both rule matches present on every alert. |
+| Evaluation cap with eight eligible events | With cap 3 and rule watermark advanced after the first run: `[3, 0, 0, 0]` across four 10-minute evaluations. | `test_evaluator_cap_eventually_alerts_all_candidates_in_severity_order`: `[3, 3, 2, 0]`, all 8 alerts created once in severity order. |
+| Quiet-hour high alert | Severity 7.5 was discarded during quiet hours and had no later delivery path. | `test_quiet_hour_high_alert_is_deferred_then_sent_and_critical_bypasses`: 7.5 is stored as deferred then sent after quiet hours; 9.0 bypasses quiet hours. Deferred items currently retry individually, not as one grouped send. |
+| Entity canonical/alias match and cross-entity false positive | `COALESCE(alias, canonical)` hid `Hamas`; concatenated mentions `Saudi` + `Arabia` could incorrectly match `Saudi Arabia`. | `test_entity_rule_matches_canonical_and_alias_names` and `test_entity_rule_does_not_join_names_from_distinct_entities`: both canonical and alias rule matches are retained, separate entities do not combine. |
+
+The updated SQLite benchmark is `test_alert_evaluator_5000_events_by_50_matching_rules_sqlite_budget`. Measured in the repository backend test environment with Python 3.11.2 and SQLite, 5,000 current-time events (severity 8, importance 80) matched by 50 enabled category-identical rules, with the alert cap set to 5,001. It created 5,000 alerts and 250,000 rule-match rows in 9.613 seconds (test wall-clock evaluator measurement). This is a local test measurement, not a production capacity claim.
+
+The HTTP lifecycle test `test_alert_full_lifecycle_preview_snooze_diagnostics_and_mocked_test_notification` creates a rule, checks its 7-day preview, runs evaluation against a seeded event, snoozes the resulting alert, reads diagnostics, and sends a test notification through a mocked channel transport. It complements the existing browser smoke/accessibility suite; it is a backend API integration lifecycle test rather than a separate Playwright test.

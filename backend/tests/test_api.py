@@ -857,24 +857,31 @@ def test_alert_escalation_updates_existing_alert_and_timeline(client, conn):
     assert conn.execute("SELECT COUNT(*) FROM alert_updates WHERE alert_id=? AND trigger='crossed_critical'", (original["id"],)).fetchone()[0] == 1
 
 
-def test_alert_evaluator_5000_events_by_50_rules_sqlite_budget(client, conn):
+def test_alert_evaluator_5000_events_by_50_matching_rules_sqlite_budget(client, conn, monkeypatch):
     import time
+    from app.config import get_settings
 
+    monkeypatch.setattr(get_settings(), "alert_max_per_evaluation", 5001)
     stamp = datetime.now(timezone.utc).isoformat()
     conn.executemany(
         "INSERT INTO events(title,category,severity,importance_score,last_seen_at,updated_at,created_at) VALUES(?,?,?,?,?,?,?)",
-        ((f"Benchmark event {i}", "benchmark_events", 4, 50, stamp, stamp, stamp) for i in range(5000)),
+        ((f"Benchmark event {i}", "benchmark_events", 8, 80, stamp, stamp, stamp) for i in range(5000)),
     )
     conn.executemany(
         "INSERT INTO alert_rules(name,category,enabled) VALUES(?,?,1)",
-        ((f"Benchmark rule {i}", f"benchmark_rule_{i}") for i in range(50)),
+        ((f"Benchmark rule {i}", "benchmark_events") for i in range(50)),
     )
     from app.alerts.evaluator import evaluate_all_rules
 
     started = time.perf_counter()
-    assert evaluate_all_rules(now=datetime.now(timezone.utc)) == 0
+    assert evaluate_all_rules(now=datetime.now(timezone.utc)) == 5000
     elapsed = time.perf_counter() - started
-    assert elapsed < 30, f"5,000 events x 50 rules took {elapsed:.2f}s"
+    created = conn.execute("SELECT COUNT(*) FROM alerts").fetchone()[0]
+    matched = conn.execute("SELECT COUNT(*) FROM alert_rule_matches").fetchone()[0]
+    print(f"SQLite alert benchmark: 5000 events x 50 matching rules, {created} alerts, {matched} rule matches in {elapsed:.3f}s")
+    assert created == 5000
+    assert matched == 250000
+    assert elapsed < 120, f"5,000 events x 50 matching rules took {elapsed:.2f}s (budget 120s)"
 
 
 def test_notification_channel_secrets_are_never_returned(client):
