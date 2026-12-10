@@ -1188,6 +1188,61 @@ class AlertRuleRequest(BaseModel):
     situation_id: int | None = None
 
 
+@router.get("/alerts/channels")
+def list_alert_channels(user=Depends(require_user)):
+    conn = get_connection()
+    try:
+        rows = [dict(row) for row in conn.execute(
+            "SELECT * FROM notification_channels WHERE user_id=? ORDER BY id", (user["id"],)
+        ).fetchall()]
+    finally:
+        conn.close()
+    for row in rows:
+        try:
+            config = json.loads(row.get("config") or "{}")
+        except (TypeError, ValueError):
+            config = {}
+        row["config"] = {key: ("••••••" if any(secret in key.lower() for secret in ("token", "secret", "password", "private_key")) and value else value)
+                         for key, value in config.items()}
+    return {"items": rows}
+
+
+@router.post("/alerts/channels")
+def save_alert_channel(payload: dict = Body(...), user=Depends(require_user)):
+    from ..alerts.channels import CHANNELS
+    channel = payload.get("channel")
+    if channel not in CHANNELS:
+        raise HTTPException(status_code=422, detail="Unsupported notification channel")
+    config = payload.get("config")
+    if not isinstance(config, dict):
+        raise HTTPException(status_code=422, detail="config must be an object")
+    enabled = bool(payload.get("enabled", True))
+    now = _iso(datetime.now(timezone.utc))
+    with write_connection() as conn:
+        conn.execute("""INSERT INTO notification_channels(user_id,channel,enabled,config,quiet_start,quiet_end,timezone,created_at,updated_at)
+            VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id,channel) DO UPDATE SET enabled=excluded.enabled,config=excluded.config,
+            quiet_start=excluded.quiet_start,quiet_end=excluded.quiet_end,timezone=excluded.timezone,updated_at=excluded.updated_at""",
+            (user["id"], channel, int(enabled), json.dumps(config), payload.get("quiet_start"), payload.get("quiet_end"), payload.get("timezone") or "UTC", now, now))
+        row = conn.execute("SELECT id FROM notification_channels WHERE user_id=? AND channel=?", (user["id"], channel)).fetchone()
+    return {"id": row["id"], "channel": channel, "enabled": enabled}
+
+
+@router.post("/alerts/channels/{channel_id}/test")
+async def test_alert_channel(channel_id: int, user=Depends(require_user)):
+    from ..alerts.delivery import send_alert
+    conn = get_connection()
+    try:
+        row = conn.execute("SELECT * FROM notification_channels WHERE id=? AND user_id=?", (channel_id, user["id"])).fetchone()
+    finally:
+        conn.close()
+    if not row:
+        raise HTTPException(status_code=404, detail="Notification channel not found")
+    result, error, _ = await send_alert({"title": "Test notification", "severity": 9, "event_id": "test", "reason": "Channel connectivity test"}, dict(row))
+    if result != "sent":
+        raise HTTPException(status_code=502, detail=error or "Notification test failed")
+    return {"sent": True}
+
+
 @router.get("/alerts/preferences")
 def get_alert_preferences(user=Depends(get_optional_user)):
     if not user:

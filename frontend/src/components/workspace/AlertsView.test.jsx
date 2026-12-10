@@ -3,7 +3,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({
   getAlerts: vi.fn(),
+  getAlertChannels: vi.fn(),
+  getAlertDiagnostics: vi.fn(),
   getAlertPreferences: vi.fn(),
+  previewAlertRule: vi.fn(),
+  saveAlertChannel: vi.fn(),
+  testAlertChannel: vi.fn(),
+  patchAlertRule: vi.fn(),
+  snoozeAlert: vi.fn(),
+  muteAlertRule: vi.fn(),
   getAlertRules: vi.fn(),
   getAnomalies: vi.fn(),
   createAlertRule: vi.fn(),
@@ -20,6 +28,8 @@ const { default: AlertsView } = await import("./AlertsView.jsx");
 beforeEach(() => {
   vi.clearAllMocks();
   api.getAlerts.mockResolvedValue({ items: [], by_status: {} });
+  api.getAlertChannels.mockResolvedValue({ items: [] });
+  api.getAlertDiagnostics.mockResolvedValue({ items: [] });
   api.getAlertPreferences.mockResolvedValue({ sensitivity: "critical_and_high" });
   api.getAlertRules.mockResolvedValue({ items: [] });
   api.getAnomalies.mockResolvedValue({ items: [] });
@@ -63,7 +73,7 @@ describe("AlertsView", () => {
     fireEvent.click(screen.getByRole("button", { name: "acknowledged" }));
 
     await waitFor(() => {
-      expect(api.getAlerts).toHaveBeenCalledWith("acknowledged");
+      expect(api.getAlerts).toHaveBeenCalledWith(expect.objectContaining({ status: "acknowledged" }));
     });
     expect(await screen.findByText("No acknowledged alerts")).toBeInTheDocument();
   });
@@ -83,7 +93,7 @@ describe("AlertsView", () => {
     await waitFor(() => {
       expect(api.updateAlertStatus).toHaveBeenCalledWith(9, "acknowledged");
     });
-    expect(await screen.findByRole("status")).toHaveTextContent("Alert acknowledged.");
+    expect(await screen.findByText("Alert acknowledged.")).toHaveAttribute("role", "status");
   });
 
   it("alert load failure renders an error state with retry, not a blank panel", async () => {

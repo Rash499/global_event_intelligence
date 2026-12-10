@@ -42,6 +42,9 @@ export interface ApiPaths {
   "PATCH /api/alert-rules/{rule_id}": unknown;
   "POST /api/alert-rules/{rule_id}/mute": unknown;
   "GET /api/alerts": unknown;
+  "GET /api/alerts/channels": unknown;
+  "POST /api/alerts/channels": unknown;
+  "POST /api/alerts/channels/{channel_id}/test": unknown;
   "GET /api/alerts/diagnostics": unknown;
   "GET /api/alerts/explain": unknown;
   "GET /api/alerts/preferences": unknown;

@@ -875,3 +875,18 @@ def test_alert_evaluator_5000_events_by_50_rules_sqlite_budget(client, conn):
     assert evaluate_all_rules(now=datetime.now(timezone.utc)) == 0
     elapsed = time.perf_counter() - started
     assert elapsed < 30, f"5,000 events x 50 rules took {elapsed:.2f}s"
+
+
+def test_notification_channel_secrets_are_never_returned(client):
+    registered = client.post("/api/auth/register", json={
+        "email": "channel-user@example.com", "password": "long-demo-password", "display_name": "Channel User",
+    })
+    headers = {"Authorization": f"Bearer {registered.json()['access_token']}"}
+    saved = client.post("/api/alerts/channels", headers=headers, json={
+        "channel": "ntfy", "enabled": True,
+        "config": {"topic_url": "https://ntfy.example/private", "token": "never-return-this"},
+    })
+    assert saved.status_code == 200
+    listed = client.get("/api/alerts/channels", headers=headers).json()["items"][0]
+    assert listed["config"]["token"] == "••••••"
+    assert "never-return-this" not in str(listed)
