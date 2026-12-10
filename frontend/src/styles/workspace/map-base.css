@@ -431,4 +431,3 @@
 @media (prefers-reduced-motion: reduce) {
   .ws-map-controls button, .ws-chip, .ws-button { transition: none; }
 }
-

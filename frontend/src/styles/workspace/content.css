@@ -412,4 +412,3 @@
 
 .ws-bullets { gap: 6px; padding-left: var(--space-4); list-style: disc; }
 .ws-bullets li { font-size: 12px; line-height: 1.6; color: var(--muted); }
-

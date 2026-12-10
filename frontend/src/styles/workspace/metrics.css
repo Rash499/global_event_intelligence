@@ -172,4 +172,3 @@
 }
 .ws-meter-fill { display: block; height: 100%; border-radius: inherit; transition: width var(--dur-base) var(--ease-out); }
 .ws-meter-caption { font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
-
