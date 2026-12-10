@@ -1,68 +1,27 @@
 # Alerts
 
-Status: `IMPLEMENTED` (in-app delivery; no external notification
-channel exists).
+Status: **in progress** — existing in-app rules and inbox remain supported; evaluation correctness improvements are being delivered incrementally.
 
-## Purpose
+## Existing user-facing functionality
 
-Tell the user when newly collected reporting matches what they care
-about — without alert fatigue from duplicates, syndication echoes,
-or stale stories.
+- Alert rules: country, category/subcategory, severity, confidence, magnitude, event state, entity, keywords; create/list/delete.
+- Alerts inbox with status transitions and per-user alert preferences.
+- Saved searches alongside rules. Signed-out rules have `user_id = NULL` and are shared; signed-in rules are owner-scoped.
 
-## User-facing functionality
+## Evaluation behavior
 
-- Alert rules (country, category/subcategory, min severity,
-  confidence, magnitude, event state, entity, keywords) — create,
-  list, delete.
-- Alerts inbox with status transitions, per-user alert preferences
-  and sensitivity.
-- Saved searches alongside rules.
-- Signed-out use is allowed: rules store `user_id = NULL` (shared);
-  signed-in users' rules are theirs. (Known semantics — see
-  Limitations.)
+Evaluation runs synchronously at the end of an ingestion cycle. Candidate activity is selected over a seven-day upper bound and uses the latest of `last_seen_at` and `updated_at` (with occurrence/event/creation fallback). Per-rule `last_evaluated_at` is used as a watermark with a short overlap; default maximum activity age is six hours. This removes the previous 15-minute publication-age rejection for valid recently ingested events.
 
-## Implementation
+An evaluation-wide cooldown has been removed because it starved candidates after the first alert. Current event suppression continues to avoid duplicate alerts across rules. A configurable maximum of 20 alert rows per run is applied. Candidate events are ordered by severity, importance, then activity recency. Explicit rule severity and importance thresholds override the corresponding global floors; omitted thresholds use configured defaults. More details: [alert gates](../alert-gates.md).
 
-- Evaluation is **synchronous at the end of each ingestion cycle**
-  (`alerts/evaluator.py: evaluate_all_rules(limit=400)`), not a
-  separate daemon.
-- Gates, in order: recency window, importance floor, severity vs
-  per-user sensitivity, source tier, story phase, per-event
-  deduplication (`alert_event_suppressions`), global cooldown.
-- Freshness uses the event's latest known activity timestamp, falling
-  back in order through `last_seen_at`, `occurred_at`, `event_time`,
-  and `created_at`. Invalid preferred timestamps fall through to the
-  next valid value; naive values are interpreted as UTC. The SQL
-  candidate window uses the same field priority and ignores invalid
-  timestamp strings rather than allowing them to mask valid fallbacks.
-- Evaluator emits structured summary logs for start/completion and
-  counts for candidate events, enabled rules, freshness/rule rejects,
-  event deduplication and global cooldown exclusions. Rule/event values
-  that fail numeric/data parsing are skipped and logged without ending
-  the whole batch.
-  Full spec: [../alert-gates.md](../alert-gates.md).
-- API: `GET/POST /api/alert-rules`, `DELETE /api/alert-rules/{id}`,
-  `GET /api/alerts`, `POST /api/alerts/{id}/status`,
-  `GET/PUT /api/alerts/preferences`,
-  `GET/POST/DELETE /api/saved-searches` (`api/intelligence.py`).
-- Frontend: `AlertsView.jsx`, `AlertToast.jsx`.
+## Database / settings
 
-## Database and external dependencies
+Migration 19 adds optional `alert_rules.min_importance`; it is additive. Alert evaluator settings are `ALERT_MAX_AGE_HOURS` (6), `ALERT_MAX_PER_EVALUATION` (20), `ALERT_DEFAULT_MIN_SEVERITY` (6.5), `ALERT_DEFAULT_MIN_IMPORTANCE` (30), `ALERT_CRITICAL_SEVERITY` (8.5), and `ALERT_SAFETY_OVERLAP_MINUTES` (5). No paid service or dependency was added.
 
-`alert_rules`, `alerts`, `alert_event_suppressions`,
-`user_alert_preferences`, `saved_searches`. No external delivery
-dependency (no email/webhook/push exists).
+## API
 
-## Tests
+Current API remains `GET/POST/DELETE /api/alert-rules`, `GET /api/alerts`, status updates, and alert preferences. Rule PATCH, preview/backtest, diagnostics, notification channels, and alert-list filters/pagination are not yet implemented.
 
-Backend alert-gate tests and `AlertsView`-adjacent suites; E2E
-covers the alerts surface render and accessibility.
+## Remaining planned work
 
-## Known limitations
-
-- Delivery is in-app only; nothing is pushed when the app is closed.
-- Anonymous rules are shared (`user_id = NULL`) — acceptable for the
-  single-operator deployment; must be revisited before any
-  multi-tenant use.
-- Evaluation happens on ingestion cycles, so with the scheduler off,
-  alerts only appear after manual collection runs.
+The current increment does not yet aggregate matched rules into one alert per recipient, implement escalation/re-alert timelines or auto-resolution, improve term matching, deduplicate convergence alerts, or add notification channels. UI completion, evaluation diagnostics, rule statistics, pagination, and end-to-end alert lifecycle coverage also remain planned. No delivery beyond the existing in-app inbox is implemented.

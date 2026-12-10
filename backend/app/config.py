@@ -56,6 +56,15 @@ class Settings(BaseSettings):
     api_rate_limit_per_minute: int = 240
     external_request_timeout_seconds: float = 20.0
 
+    # Alert evaluation noise controls. Rule-level thresholds override these
+    # defaults; system-generated alerts continue to use the global floors.
+    alert_max_age_hours: float = 6.0
+    alert_max_per_evaluation: int = 20
+    alert_default_min_severity: float = 6.5
+    alert_default_min_importance: float = 30.0
+    alert_critical_severity: float = 8.5
+    alert_safety_overlap_minutes: int = 5
+
     # ------------------------------------------------------------------
     # AI (Ollama)
     # ------------------------------------------------------------------

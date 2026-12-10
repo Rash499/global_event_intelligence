@@ -88,7 +88,7 @@ def _alert_event(now, **overrides):
 
 def test_alert_recency_gate_uses_fake_clock():
     now = datetime(2026, 2, 1, tzinfo=timezone.utc)
-    ok, reason = alert_gate_decision(_alert_event(now - timedelta(minutes=16)), now=now)
+    ok, reason = alert_gate_decision(_alert_event(now - timedelta(hours=7)), now=now)
     assert (ok, reason) == (False, "recency_gate")
 
 
@@ -127,12 +127,11 @@ def test_alert_story_phase_and_event_dedup_gates():
     assert alert_gate_decision(_alert_event(now), now=now, last_event_alert_at=now - timedelta(minutes=5))[1] == "event_dedup"
 
 
-def test_global_cooldown_and_critical_override_only_for_high():
+def test_global_cooldown_is_not_applied_to_other_candidates():
     now = datetime(2026, 2, 1, tzinfo=timezone.utc)
     recent_alert = now - timedelta(seconds=20)
-    assert alert_gate_decision(_alert_event(now, severity=7), now=now, last_global_alert_at=recent_alert, last_global_severity=7)[1] == "global_cooldown"
-    assert alert_gate_decision(_alert_event(now, severity=9), now=now, last_global_alert_at=recent_alert, last_global_severity=7)[0] is True
-    assert alert_gate_decision(_alert_event(now, severity=9), now=now, last_global_alert_at=recent_alert, last_global_severity=9)[1] == "global_cooldown"
+    assert alert_gate_decision(_alert_event(now, severity=7), now=now, last_global_alert_at=recent_alert, last_global_severity=7) == (True, "allowed")
+    assert alert_gate_decision(_alert_event(now, severity=9), now=now, last_global_alert_at=recent_alert, last_global_severity=9) == (True, "allowed")
 
 
 def test_anomaly_z_score_bands():

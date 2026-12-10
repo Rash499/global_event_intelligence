@@ -358,12 +358,12 @@ def test_alert_freshness_prefers_latest_activity_over_old_occurrence(client, see
 def test_alert_freshness_excludes_stale_latest_activity(client, seeded):
     now = datetime.now(timezone.utc)
     old = (now - timedelta(days=20)).isoformat()
-    stale = (now - timedelta(minutes=30)).isoformat()
+    stale = (now - timedelta(hours=7)).isoformat()
     seeded.execute(
-        "UPDATE events SET occurred_at=?, event_time=?, created_at=?, last_seen_at=?, importance_score=80 WHERE category='natural_disaster' AND country_code='JP'",
-        (old, old, old, stale),
+        "UPDATE events SET category='stale_alert_test', occurred_at=?, event_time=?, created_at=?, last_seen_at=?, updated_at=?, importance_score=80 WHERE category='natural_disaster' AND country_code='JP'",
+        (old, old, old, stale, stale),
     )
-    client.post("/api/alert-rules", json={"name": "Stale Japan", "country_code": "JP", "category": "natural_disaster"})
+    client.post("/api/alert-rules", json={"name": "Stale Japan", "country_code": "JP", "category": "stale_alert_test"})
     from app.alerts.evaluator import evaluate_all_rules
 
     assert evaluate_all_rules(now=now) == 0
@@ -409,7 +409,7 @@ def test_alert_evaluation_is_idempotent(client, seeded):
 
     first = evaluate_all_rules()
     second = evaluate_all_rules()
-    assert first == 1  # global 60-second cooldown suppresses the second matching event
+    assert first == 1  # event-level suppression prevents duplicates in a later evaluation
     assert second == 0
 
 
@@ -732,3 +732,47 @@ def test_country_risk_on_empty_country_returns_null_averages(client):
     assert body["total_events"] == 0
     assert all(dimension["average_severity"] is None for dimension in body["dimensions"])
     assert body["coverage"]["level"] == "none"
+
+
+def test_alerts_do_not_starve_other_events_or_rules(client, conn):
+    """One evaluation should alert every eligible event, deduping across rules."""
+    now = datetime.now(timezone.utc)
+    timestamp = now.isoformat()
+    for index in range(4):
+        conn.execute(
+            """INSERT INTO events(title,category,country_code,severity,confidence,importance,
+                       importance_score,occurred_at,event_time,last_seen_at,created_at)
+               VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+            (f"Conflict report {index}", "armed_conflict", "LK", 7.1, 0.9, 8, 80,
+             timestamp, timestamp, timestamp, timestamp),
+        )
+    client.post("/api/alert-rules", json={"name": "Conflict rule A", "category": "armed_conflict"})
+    client.post("/api/alert-rules", json={"name": "Conflict rule B", "category": "armed_conflict"})
+
+    from app.alerts.evaluator import evaluate_all_rules
+
+    assert evaluate_all_rules(now=now) == 4
+    body = client.get("/api/alerts").json()
+    assert len(body["items"]) == 4
+    assert len({item["event_id"] for item in body["items"]}) == 4
+
+
+def test_alert_rule_threshold_overrides_global_severity_and_importance_floors(client, conn):
+    now = datetime.now(timezone.utc)
+    timestamp = now.isoformat()
+    conn.execute(
+        """INSERT INTO events(title,category,country_code,severity,confidence,importance,
+                   importance_score,occurred_at,event_time,last_seen_at,updated_at,created_at)
+           VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
+        ("Small monitored protest", "threshold_override_test", "LK", 4.0, 0.8, 2, 20,
+         timestamp, timestamp, timestamp, timestamp, timestamp),
+    )
+    response = client.post("/api/alert-rules", json={
+        "name": "Low-threshold monitoring", "category": "threshold_override_test",
+        "min_severity": 3.0, "min_importance": 10,
+    })
+    assert response.status_code == 201
+
+    from app.alerts.evaluator import evaluate_all_rules
+
+    assert evaluate_all_rules(now=now) == 1

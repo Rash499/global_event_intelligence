@@ -943,6 +943,11 @@ def _m013_evaluation_runs(conn: sqlite3.Connection) -> None:
     add_index(conn, "idx_evaluation_case_results_run", "evaluation_case_results(run_id)")
 
 
+def _m019_alert_rule_thresholds(conn: sqlite3.Connection) -> None:
+    """Add optional per-rule importance threshold without rewriting data."""
+    add_column(conn, "alert_rules", "min_importance", "REAL")
+
+
 MIGRATIONS: list[Migration] = [
     Migration(1, "bootstrap_schema", _m001_bootstrap),
     Migration(2, "article_provenance", _m002_article_provenance),
@@ -962,6 +967,7 @@ MIGRATIONS: list[Migration] = [
     Migration(16, "analyst_intelligence", _m016_analyst_intelligence),
     Migration(17, "alert_watchlists", _m017_alert_watchlists),
     Migration(18, "historical_explorer_indexes", _m018_historical_explorer_indexes),
+    Migration(19, "alert_rule_thresholds", _m019_alert_rule_thresholds),
 ]
 
 LATEST_VERSION = max(m.version for m in MIGRATIONS)

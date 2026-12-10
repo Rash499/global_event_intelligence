@@ -1167,6 +1167,7 @@ class AlertRuleRequest(BaseModel):
     subcategory: str | None = None
     min_severity: float | None = Field(None, ge=0, le=10)
     min_confidence: float | None = Field(None, ge=0, le=1)
+    min_importance: float | None = Field(None, ge=0, le=100)
     min_magnitude: float | None = Field(None, ge=0, le=10)
     event_state: str | None = None
     entity: str | None = None
@@ -1371,8 +1372,8 @@ def create_alert_rule(payload: AlertRuleRequest, user=Depends(get_optional_user)
             INSERT INTO alert_rules (
                 user_id, name, enabled, country_code, category, subcategory,
                 min_severity, min_confidence, min_magnitude, event_state, entity, keywords,
-                quiet_hours, situation_id
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                quiet_hours, situation_id, min_importance
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 user["id"] if user else None,
@@ -1389,6 +1390,7 @@ def create_alert_rule(payload: AlertRuleRequest, user=Depends(get_optional_user)
                 payload.keywords,
                 payload.quiet_hours,
                 payload.situation_id,
+                payload.min_importance,
             ),
         ).lastrowid
     return {"id": rule_id, **payload.model_dump()}
