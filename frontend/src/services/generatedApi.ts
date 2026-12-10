@@ -1,7 +1,7 @@
 /* Generated from FastAPI OpenAPI. Do not edit manually; run npm run types:api. */
 export interface components {
   schemas: {
-    "AlertRuleRequest": { "name": string; "enabled"?: boolean; "country_code"?: string | null; "country_codes"?: Array<string> | null; "region"?: string | null; "latitude"?: number | null; "longitude"?: number | null; "radius_km"?: number | null; "exclude_keywords"?: string | null; "min_corroboration"?: number | null; "min_source_tier"?: number | null; "allow_low_tier_source"?: boolean; "category"?: string | null; "subcategory"?: string | null; "min_severity"?: number | null; "min_confidence"?: number | null; "min_importance"?: number | null; "min_magnitude"?: number | null; "event_state"?: string | null; "entity"?: string | null; "keywords"?: string | null; "quiet_hours"?: number; "situation_id"?: number | null };
+    "AlertRuleRequest": { "name": string; "enabled"?: boolean; "country_code"?: string | null; "country_codes"?: Array<string> | null; "latitude"?: number | null; "longitude"?: number | null; "radius_km"?: number | null; "exclude_keywords"?: string | null; "min_corroboration"?: number | null; "min_source_tier"?: number | null; "allow_low_tier_source"?: boolean; "category"?: string | null; "subcategory"?: string | null; "min_severity"?: number | null; "min_confidence"?: number | null; "min_importance"?: number | null; "min_magnitude"?: number | null; "event_state"?: string | null; "entity"?: string | null; "keywords"?: string | null; "quiet_hours"?: number; "situation_id"?: number | null };
     "CaseCreate": { "title": string; "description"?: string | null };
     "CasePatch": { "title"?: string | null; "description"?: string | null; "status"?: string | null };
     "ClaimPatch": { "verification_status"?: string | null; "analyst_note"?: string | null };
@@ -49,6 +49,7 @@ export interface ApiPaths {
   "GET /api/alerts/explain": unknown;
   "GET /api/alerts/preferences": unknown;
   "PUT /api/alerts/preferences": unknown;
+  "GET /api/alerts/web-push/public-key": unknown;
   "POST /api/alerts/{alert_id}/assign": unknown;
   "POST /api/alerts/{alert_id}/snooze": unknown;
   "POST /api/alerts/{alert_id}/status": unknown;
