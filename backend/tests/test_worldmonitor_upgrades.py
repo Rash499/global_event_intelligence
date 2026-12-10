@@ -232,3 +232,24 @@ def test_digest_snapshot_cache_age_and_invalidation(conn):
     assert read_snapshot("test-digest", max_age_seconds=60, now=now) is None
     invalidate_snapshots()
     assert read_snapshot("test-digest", now=now) is None
+
+
+def test_alert_keyword_matching_uses_unicode_word_boundaries_and_exclusions():
+    from app.alerts.evaluator import _matches
+
+    rule = {"keywords": "war", "exclude_keywords": "warehouse"}
+    assert _matches(rule, {"title": "A warehouse expansion", "summary": "", "country_code": "LK"})[0] is False
+    assert _matches(rule, {"title": "A war begins", "summary": "", "country_code": "LK"})[0] is True
+    assert _matches({"keywords": "café"}, {"title": "CAFÉ — report", "summary": ""})[0] is True
+
+
+def test_alert_country_radius_and_corroboration_rule_matching():
+    from app.alerts.evaluator import _matches
+
+    event = {"country_code": "LK", "latitude": 7.0, "longitude": 80.0,
+             "independent_source_count": 3, "title": "Incident", "summary": ""}
+    matching = {"country_codes": '["LK", "IN"]', "latitude": 7.0,
+                "longitude": 80.0, "radius_km": 20, "min_corroboration": 3}
+    assert _matches(matching, event)[0] is True
+    assert _matches({**matching, "radius_km": 1}, {**event, "longitude": 81.0})[0] is False
+    assert _matches({**matching, "min_corroboration": 4}, event)[0] is False

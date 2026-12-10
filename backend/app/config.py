@@ -64,6 +64,7 @@ class Settings(BaseSettings):
     alert_default_min_importance: float = 30.0
     alert_critical_severity: float = 8.5
     alert_safety_overlap_minutes: int = 5
+    alert_auto_resolve_after_hours: float = 24.0
 
     # ------------------------------------------------------------------
     # AI (Ollama)
