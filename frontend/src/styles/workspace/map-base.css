@@ -1,0 +1,433 @@
+/* ------------------------------------------------------------------ */
+/* Map workspace                                                       */
+/* ------------------------------------------------------------------ */
+.ws-map-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(270px, 330px);
+  gap: var(--space-4);
+  align-items: start;
+}
+.ws-map-canvas {
+  position: relative;
+  min-height: 520px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: radial-gradient(circle at 50% 40%, rgba(20, 60, 100, 0.35), rgba(2, 7, 18, 0.9));
+  overflow: hidden;
+}
+.ws-map-aside { display: flex; flex-direction: column; gap: var(--space-4); }
+.ws-map-overlay {
+  position: absolute;
+  inset: auto 16px 16px 16px;
+  z-index: 5;
+}
+
+/* ------------------------------------------------------------------ */
+/* Providers                                                           */
+/* ------------------------------------------------------------------ */
+.ws-provider-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--space-4);
+}
+.ws-provider-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-top: 2px solid var(--muted);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  min-width: 0;
+}
+.ws-provider-card.tone-ok { border-top-color: var(--green); }
+.ws-provider-card.tone-warn { border-top-color: #ffd166; }
+.ws-provider-card.tone-danger { border-top-color: var(--danger); }
+.ws-provider-card header { display: flex; justify-content: space-between; gap: var(--space-3); align-items: flex-start; }
+.ws-provider-card h2 { margin: 0 0 2px; font-size: 14px; }
+.ws-provider-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.ws-provider-history { border-top: 1px solid var(--line); padding-top: var(--space-3); }
+
+/* ------------------------------------------------------------------ */
+/* Command palette                                                     */
+/* ------------------------------------------------------------------ */
+.ws-palette-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-toast);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 12vh 16px 16px;
+  background: rgba(2, 7, 18, 0.72);
+  backdrop-filter: blur(6px);
+}
+
+.ws-palette {
+  width: min(680px, 100%);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: rgba(6, 17, 30, 0.97);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  max-height: 70vh;
+}
+
+.ws-palette-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+}
+.ws-palette-field input {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  padding: 4px 0;
+}
+.ws-palette-field input::placeholder { color: color-mix(in srgb, var(--muted) 80%, transparent); }
+
+.ws-palette-results { overflow-y: auto; padding: 6px; flex: 1; }
+.ws-palette-note { margin: 10px 12px; font-size: 12px; color: var(--muted); }
+
+.ws-palette-item {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr);
+  gap: 4px 12px;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  padding: 9px 12px;
+  cursor: pointer;
+}
+.ws-palette-item.is-active { background: rgba(66, 201, 255, 0.12); }
+.ws-palette-kind {
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding-top: 3px;
+}
+.ws-palette-label { font-size: 13px; }
+.ws-palette-detail { grid-column: 2; font-size: 11px; color: var(--muted); }
+
+.ws-palette-foot {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 9px 16px;
+  border-top: 1px solid var(--line);
+  font-size: 10px;
+  color: var(--muted);
+}
+.ws-palette-foot kbd { margin-right: 3px; }
+
+/* ------------------------------------------------------------------ */
+/* Floating status                                                     */
+/* ------------------------------------------------------------------ */
+.ws-floating-notice {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  z-index: var(--z-toast);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(620px, 90vw);
+  box-shadow: var(--shadow);
+}
+
+/* ------------------------------------------------------------------ */
+/* Responsive                                                          */
+/* ------------------------------------------------------------------ */
+@media (max-width: 1400px) {
+  .nav-group-label { display: none; }
+  .nav-group { padding-left: 10px; }
+}
+
+@media (max-width: 1180px) {
+  .navbar-links { gap: 10px; }
+  /* Visually hidden (not display:none) so the search button keeps
+     its accessible name at this width (QA UIX-02). */
+  .navbar-search-text, .navbar-search kbd {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .ws-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ws-grid-main-aside { grid-template-columns: minmax(0, 1fr); }
+  .ws-map-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 860px) {
+  .navbar-burger { display: inline-flex; }
+  .navbar-links {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    right: 0;
+    display: none;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-md);
+    background: rgba(4, 14, 25, 0.98);
+    box-shadow: var(--shadow);
+    max-height: 70vh;
+    overflow-y: auto;
+  }
+  .navbar-links.is-open { display: flex; }
+  .nav-group { flex-direction: column; align-items: stretch; border-left: 0; padding-left: 0; gap: 2px; }
+  .nav-group-label { display: block; padding: 6px 8px 2px; }
+  .nav-link { justify-content: flex-start; }
+  .navbar-health { display: none; }
+  .ws-grid-2, .ws-grid-3, .ws-grid-wide-left { grid-template-columns: minmax(0, 1fr); }
+  .ws-stat-grid-compact { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ws-event-row { grid-template-columns: 3px minmax(0, 1fr); }
+  .ws-event-scores { grid-column: 2; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ws-timeline li { grid-template-columns: 1fr; gap: 2px; }
+  .ws-map-canvas { min-height: 380px; }
+}
+
+@media (max-width: 560px) {
+  .ws-view-head { flex-direction: column; align-items: flex-start; }
+  .ws-stat-value { font-size: 1.35rem; }
+  .ws-palette-item { grid-template-columns: 1fr; }
+  .ws-palette-detail, .ws-palette-kind { grid-column: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-meter-fill, .ws-button { transition: none; }
+}
+
+/* ------------------------------------------------------------------ */
+/* Map workspace: viewport-fitted page, dominant map                  */
+/*                                                                     */
+/* Slim header row, compact filter bar, then a grid of [map column |   */
+/* intelligence panel]. The map fills the viewport below             */
+/* the shell header and filter controls. Wheel input zooms the active   */
+/* surface; the page itself stays fixed on the map workspace.          */
+/* ------------------------------------------------------------------ */
+.ws-map-view { display: flex; flex-direction: column; gap: 10px; }
+.ws-map-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 364px);
+  gap: 12px;
+  align-items: start;
+}
+.ws-map-grid.is-panel-collapsed { grid-template-columns: minmax(0, 1fr); }
+.ws-map-main { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.ws-map-canvas {
+  /* The viewport-fit rule below lets the canvas take all remaining height. */
+  height: clamp(520px, calc(100dvh - 178px), 920px);
+}
+/* Both surfaces fill the canvas box exactly (the legacy 880px/520px
+   minimums from the old dashboard no longer apply in the workspace). */
+.ws-map-canvas .globe-stage, .ws-map-canvas .globe { min-height: 0; height: 100%; }
+.ws-map-canvas .flatmap-stage { min-height: 0; height: 100%; }
+.ws-map-canvas .flatmap-svg { min-height: 0; height: 100%; }
+/* The floating legend + toolbar carry the guidance in the workspace;
+   the legacy bottom-left hint would overlap them. */
+.ws-map-canvas .globe-interaction-hint { display: none; }
+.ws-map-aside {
+  position: sticky;
+  top: 8px;
+  max-height: calc(100dvh - 96px);
+  overflow-y: auto;
+  padding-right: 2px;
+}
+/* How to scroll/zoom, stated once on the canvas itself. */
+.ws-map-scroll-hint {
+  position: absolute; right: 12px; bottom: 12px; z-index: 6;
+  padding: 5px 9px; border: 1px solid var(--line); border-radius: 999px;
+  background: rgba(4, 14, 25, 0.82); color: var(--muted);
+  font-size: 10.5px; line-height: 1.35; pointer-events: none;
+}
+
+/* Slim map header row (title + surface/mode switches) */
+.ws-map-view .ws-view-head { margin: 0; padding: 2px 2px 0; }
+.ws-map-view .ws-view-head h1 { font-size: 17px; }
+
+/* Compact filter bar above the map */
+.ws-filter-bar {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.ws-filter-bar .ws-segmented { margin: 0; }
+.ws-filter-popover {
+  margin-top: 8px; padding: 12px; border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md); background: var(--surface-strong);
+  display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start;
+}
+
+/* Intelligence panel header (collapse control) */
+.ws-intel-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 2px 2px 8px;
+}
+.ws-intel-head strong { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.ws-intel-collapse, .ws-intel-reopen {
+  display: inline-flex; align-items: center; gap: 6px;
+  border: 1px solid var(--line); border-radius: 8px; padding: 5px 9px;
+  background: rgba(4, 14, 25, 0.85); color: var(--text); font-size: 11px; font-weight: 700; cursor: pointer;
+}
+.ws-intel-reopen { position: absolute; top: 122px; right: 12px; z-index: 7; }
+
+/* Floating map toolbar: grouped pills on the canvas */
+.ws-map-toolbar {
+  position: absolute; top: 12px; right: 12px; z-index: 6;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
+}
+.ws-map-toolbar-group {
+  display: flex; gap: 2px; padding: 3px;
+  border: 1px solid var(--line); border-radius: 12px;
+  background: rgba(4, 14, 25, 0.88); backdrop-filter: blur(10px);
+}
+.ws-map-toolbar button {
+  display: inline-flex; align-items: center; gap: 6px;
+  border: 0; border-radius: 9px; padding: 6px 8px;
+  background: transparent; color: #b8cbdd; font-size: 11px; font-weight: 700; cursor: pointer;
+}
+.ws-map-toolbar button:hover:not(:disabled) { background: rgba(66, 201, 255, 0.14); color: #effaff; }
+.ws-map-toolbar button[aria-pressed="true"] { background: rgba(66, 201, 255, 0.25); color: #effaff; }
+.ws-map-toolbar button:disabled { opacity: 0.4; cursor: default; }
+.ws-map-toolbar button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
+.ws-map-popover {
+  width: 264px; max-height: 46vh; overflow-y: auto;
+  padding: 12px; border: 1px solid var(--line-strong); border-radius: 12px;
+  background: rgba(4, 14, 25, 0.96); box-shadow: var(--shadow);
+}
+.ws-map-popover h3 { margin: 0 0 8px; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+
+.ws-filter-bar .ws-button {
+  display: inline-flex; align-items: center; gap: 6px;
+}
+
+/* Collapsible events drawer under the timeline */
+.ws-events-drawer { border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
+.ws-events-drawer-head {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 8px 12px; border: 0; background: transparent; color: var(--text);
+  font-size: 12px; font-weight: 700; cursor: pointer; text-align: left;
+}
+.ws-events-drawer-body { max-height: 172px; overflow-y: auto; padding: 0 12px 10px; }
+.ws-filter-head {
+  display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap;
+}
+.ws-chip-row { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.ws-chip {
+  border: 1px solid var(--line-strong); border-radius: 999px; padding: 3px 10px;
+  background: rgba(66, 201, 255, 0.08); color: var(--text); font-size: 11px; cursor: pointer;
+}
+.ws-chip:hover { background: rgba(66, 201, 255, 0.18); }
+.ws-panel-subtitle { margin: var(--space-3) 0 var(--space-2); font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.ws-view-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.ws-view-list li { display: flex; flex-direction: column; gap: 1px; padding: 6px 8px; border-radius: 8px; }
+.ws-view-list li.is-selected { background: rgba(66, 201, 255, 0.10); outline: 1px solid var(--line-strong); }
+.ws-rank-link {
+  background: none; border: none; padding: 0; text-align: left; cursor: pointer;
+  color: var(--text); font: inherit; font-size: 13px; font-weight: 600;
+}
+.ws-rank-link:hover { color: var(--cyan-soft); text-decoration: underline; }
+
+/* Floating map controls + legend */
+.ws-map-controls {
+  position: absolute; top: 12px; right: 12px; z-index: 6;
+  display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 78%;
+}
+.ws-map-controls button {
+  border: 1px solid var(--line-strong); border-radius: 999px; padding: 5px 11px;
+  background: rgba(4, 14, 25, 0.85); color: var(--text); font-size: 11px; cursor: pointer;
+}
+.ws-map-controls button:hover:not(:disabled) { background: rgba(66, 201, 255, 0.16); }
+.ws-map-controls button[aria-pressed="true"] { background: rgba(66, 201, 255, 0.28); border-color: var(--cyan); }
+.ws-map-controls button:disabled { opacity: 0.45; cursor: default; }
+.ws-map-legend {
+  position: absolute; left: 12px; bottom: 12px; z-index: 6; max-width: 46ch;
+  padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px;
+  background: rgba(4, 14, 25, 0.82); font-size: 11px; line-height: 1.5;
+}
+.ws-map-legend strong { letter-spacing: 0.04em; text-transform: uppercase; font-size: 10px; }
+.ws-legend-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; vertical-align: -1px; margin: 0 2px 0 6px; }
+.ws-legend-sky { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: rgba(125, 211, 252, 0.78); vertical-align: -1px; }
+.ws-legend-ring { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 2px solid rgba(244, 63, 94, 0.85); vertical-align: -1px; }
+.ws-legend-note { margin-top: 4px; color: var(--muted); }
+.ws-source-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ws-source-item { display: flex; flex-direction: column; gap: 2px; }
+.ws-source-item a { color: var(--cyan-soft); font-size: 13px; }
+
+@media (max-width: 1180px) {
+  /* Laptop/tablet: panel overlays the map column instead of shrinking it. */
+  .ws-map-grid { grid-template-columns: minmax(0, 1fr); }
+  .ws-map-aside {
+    position: absolute; top: 0; right: 0; bottom: 0; width: min(316px, 92vw); z-index: 30;
+    padding: 10px; background: rgba(4, 14, 25, 0.97); border-left: 1px solid var(--line-strong);
+    box-shadow: var(--shadow);
+  }
+  .ws-map-grid { position: relative; }
+  .ws-map-canvas { min-height: 420px; }
+}
+
+@media (max-width: 860px) {
+  .ws-map-legend { display: none; }
+  .ws-map-toolbar { max-width: 94%; }
+  .ws-filter-bar { gap: 6px; padding: 7px 8px; }
+}
+
+/* Mobile/small tablet: contextual panel becomes a bottom sheet. */
+@media (max-width: 860px) {
+  .ws-map-canvas { height: 58dvh; min-height: 380px; }
+  .ws-map-grid { position: relative; }
+  /* Any contextual selection (event, cluster or country): the
+     intelligence panel becomes a bottom sheet so the map stays
+     visible; the sheet scrolls independently. `top: auto` and
+     full width explicitly override the ≤1180px overlay rules above,
+     which otherwise leave `top: 0` active and pin the sheet to the top. */
+  .ws-map-aside.is-sheet {
+    position: fixed;
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-height: 72dvh;
+    z-index: 40;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 10px 12px calc(12px + env(safe-area-inset-bottom));
+    background: rgba(4, 14, 25, 0.97); border-top: 1px solid var(--line-strong);
+    border-left: 0;
+    border-radius: 16px 16px 0 0; box-shadow: var(--shadow);
+  }
+}
+
+/* Focus visibility for keyboard users on the map workspace. */
+.ws-map-controls button:focus-visible,
+.ws-chip:focus-visible,
+.ws-rank-link:focus-visible {
+  outline: 2px solid var(--cyan); outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-map-controls button, .ws-chip, .ws-button { transition: none; }
+}

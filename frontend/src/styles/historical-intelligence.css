@@ -88,3 +88,48 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .hx-legend{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;margin:0 0 12px;padding:8px 12px;border:1px solid var(--c-line);border-radius:8px;background:var(--c-panel);font-size:12px;color:var(--muted)}
 .hx-legend span{display:inline-flex;align-items:center;gap:7px}
 .hx-swatch{display:inline-block;width:18px;height:8px;border-radius:3px;background:var(--c-accent)}
+
+/* Shared dashboard finish: bring the standalone historical page in line
+   with the workspace dashboard cards and KPI treatment. */
+.hx-dashboard .hx-header { padding: 0 0 18px; border-bottom: 1px solid var(--c-line); }
+.hx-dashboard .hx-title h1 { letter-spacing: -0.5px; }
+.hx-dashboard .hx-filterbar,
+.hx-dashboard .hx-legend {
+  border-color: var(--c-line-strong);
+  border-radius: 14px;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--c-panel) 94%, var(--c-accent) 6%), var(--c-panel));
+  box-shadow: 0 1px 0 rgba(255,255,255,.025) inset, 0 10px 26px rgba(0,0,0,.15);
+}
+.hx-dashboard .hx-kpi {
+  position: relative;
+  overflow: hidden;
+  border-color: var(--c-line);
+  border-radius: 13px;
+  background: radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--c-accent) 8%, transparent), transparent 66%), var(--c-panel);
+  box-shadow: inset 0 1px rgba(255,255,255,.025), 0 8px 22px rgba(0,0,0,.14);
+  transition: transform 150ms ease, border-color 150ms ease;
+}
+.hx-dashboard .hx-kpi::before { position: absolute; inset: 0 auto 0 0; width: 2px; background: color-mix(in srgb, var(--c-accent) 62%, transparent); content: ""; }
+.hx-dashboard .hx-kpi:hover { transform: translateY(-1px); border-color: var(--c-line-strong); }
+.hx-dashboard .hx-grid > *,
+.hx-dashboard .hx-results {
+  border: 1px solid var(--c-line);
+  border-radius: 14px;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--c-panel) 96%, var(--c-accent) 4%), var(--c-panel) 68%);
+  box-shadow: 0 1px 0 rgba(255,255,255,.025) inset, 0 10px 28px rgba(0,0,0,.16);
+  padding: 16px;
+}
+.hx-dashboard .hx-list li,
+.hx-dashboard .hx-bars li { padding: 7px 9px; border-radius: 8px; }
+.hx-dashboard .hx-list li:nth-child(even),
+.hx-dashboard .hx-bars li:nth-child(even) { background: rgba(20,42,62,.18); }
+.hx-dashboard .hx-event { padding: 14px 10px; border-radius: 9px; transition: background 140ms ease; }
+.hx-dashboard .hx-event:hover { background: rgba(66,201,255,.055); }
+@media (max-width: 700px) {
+  .hx-dashboard .hx-grid > *, .hx-dashboard .hx-results { padding: 12px; }
+  .hx-dashboard .hx-kpi { padding: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hx-dashboard .hx-kpi, .hx-dashboard .hx-event { transition: none; }
+  .hx-dashboard .hx-kpi:hover { transform: none; }
+}

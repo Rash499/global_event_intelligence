@@ -334,9 +334,39 @@ def test_unknown_country_code_is_404(client):
 def _refresh_alert_fixture(seeded):
     """Alert gate integration cases use events inside the 15-minute window."""
     seeded.execute(
-        "UPDATE events SET occurred_at=?, event_time=?, importance_score=80",
-        (_iso(), _iso()),
+        "UPDATE events SET occurred_at=?, event_time=?, last_seen_at=?, importance_score=80",
+        (_iso(), _iso(), _iso()),
     )
+
+
+def test_alert_freshness_prefers_latest_activity_over_old_occurrence(client, seeded):
+    now = datetime.now(timezone.utc)
+    old = (now - timedelta(days=20)).isoformat()
+    recent = (now - timedelta(minutes=4)).isoformat()
+    seeded.execute(
+        "UPDATE events SET occurred_at=?, event_time=?, created_at=?, last_seen_at=?, importance_score=80 WHERE category='natural_disaster' AND country_code='JP'",
+        (old, old, old, recent),
+    )
+    client.post("/api/alert-rules", json={"name": "Recent Japan activity", "country_code": "JP", "category": "natural_disaster"})
+    from app.alerts.evaluator import evaluate_all_rules
+
+    assert evaluate_all_rules(now=now) == 1
+    alert = client.get("/api/alerts").json()["items"][0]
+    assert alert["event_title"] == "Magnitude 7.2 earthquake strikes Japan"
+
+
+def test_alert_freshness_excludes_stale_latest_activity(client, seeded):
+    now = datetime.now(timezone.utc)
+    old = (now - timedelta(days=20)).isoformat()
+    stale = (now - timedelta(hours=7)).isoformat()
+    seeded.execute(
+        "UPDATE events SET category='stale_alert_test', occurred_at=?, event_time=?, created_at=?, last_seen_at=?, updated_at=?, importance_score=80 WHERE category='natural_disaster' AND country_code='JP'",
+        (old, old, old, stale, stale),
+    )
+    client.post("/api/alert-rules", json={"name": "Stale Japan", "country_code": "JP", "category": "stale_alert_test"})
+    from app.alerts.evaluator import evaluate_all_rules
+
+    assert evaluate_all_rules(now=now) == 0
 
 
 def test_alert_sensitivity_preference_persists_per_account(client):
@@ -379,7 +409,7 @@ def test_alert_evaluation_is_idempotent(client, seeded):
 
     first = evaluate_all_rules()
     second = evaluate_all_rules()
-    assert first == 1  # global 60-second cooldown suppresses the second matching event
+    assert first == 1  # event-level suppression prevents duplicates in a later evaluation
     assert second == 0
 
 
@@ -393,7 +423,12 @@ def test_alert_status_transitions(client, seeded):
 
     response = client.post(f"/api/alerts/{alert_id}/status", json={"status": "acknowledged"})
     assert response.status_code == 200
-    assert client.get("/api/alerts?status=acknowledged").json()["items"][0]["id"] == alert_id
+    alert = client.get("/api/alerts?status=acknowledged").json()["items"][0]
+    assert alert["id"] == alert_id
+    acknowledged_at = alert["acknowledged_at"]
+    assert client.post(f"/api/alerts/{alert_id}/status", json={"status": "acknowledged"}).status_code == 200
+    repeated = client.get("/api/alerts?status=acknowledged").json()["items"][0]
+    assert repeated["acknowledged_at"] == acknowledged_at
 
 
 def test_invalid_alert_status_is_rejected(client, seeded):
@@ -697,3 +732,168 @@ def test_country_risk_on_empty_country_returns_null_averages(client):
     assert body["total_events"] == 0
     assert all(dimension["average_severity"] is None for dimension in body["dimensions"])
     assert body["coverage"]["level"] == "none"
+
+
+def test_alerts_do_not_starve_other_events_or_rules(client, conn):
+    """One evaluation should alert every eligible event, deduping across rules."""
+    now = datetime.now(timezone.utc)
+    timestamp = now.isoformat()
+    for index in range(4):
+        conn.execute(
+            """INSERT INTO events(title,category,country_code,severity,confidence,importance,
+                       importance_score,occurred_at,event_time,last_seen_at,created_at)
+               VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+            (f"Conflict report {index}", "armed_conflict", "LK", 7.1, 0.9, 8, 80,
+             timestamp, timestamp, timestamp, timestamp),
+        )
+    client.post("/api/alert-rules", json={"name": "Conflict rule A", "category": "armed_conflict"})
+    client.post("/api/alert-rules", json={"name": "Conflict rule B", "category": "armed_conflict"})
+
+    from app.alerts.evaluator import evaluate_all_rules
+
+    assert evaluate_all_rules(now=now) == 4
+    body = client.get("/api/alerts").json()
+    assert len(body["items"]) == 4
+    assert len({item["event_id"] for item in body["items"]}) == 4
+    assert all(len(item["evidence"]["matched_rules"]) == 2 for item in body["items"])
+
+
+def test_alert_rule_threshold_overrides_global_severity_and_importance_floors(client, conn):
+    now = datetime.now(timezone.utc)
+    timestamp = now.isoformat()
+    conn.execute(
+        """INSERT INTO events(title,category,country_code,severity,confidence,importance,
+                   importance_score,occurred_at,event_time,last_seen_at,updated_at,created_at)
+           VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
+        ("Small monitored protest", "threshold_override_test", "LK", 4.0, 0.8, 2, 20,
+         timestamp, timestamp, timestamp, timestamp, timestamp),
+    )
+    response = client.post("/api/alert-rules", json={
+        "name": "Low-threshold monitoring", "category": "threshold_override_test",
+        "min_severity": 3.0, "min_importance": 10,
+    })
+    assert response.status_code == 201
+
+    from app.alerts.evaluator import evaluate_all_rules
+
+    assert evaluate_all_rules(now=now) == 1
+
+
+def test_alert_cursor_filters_diagnostics_and_explain(client, conn):
+    now = datetime.now(timezone.utc)
+    timestamp = now.isoformat()
+    for index in range(2):
+        conn.execute(
+            """INSERT INTO events(title,category,country_code,severity,confidence,importance,
+                       importance_score,occurred_at,event_time,last_seen_at,updated_at,created_at)
+               VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (f"Cursor incident {index}", "cursor_alert_test", "LK", 7, 0.9, 8, 80,
+             timestamp, timestamp, timestamp, timestamp, timestamp),
+        )
+    rule_id = client.post("/api/alert-rules", json={
+        "name": "Cursor test", "category": "cursor_alert_test",
+    }).json()["id"]
+    from app.alerts.evaluator import evaluate_all_rules
+
+    assert evaluate_all_rules(now=now) == 2
+    first = client.get("/api/alerts?limit=1&category=cursor_alert_test").json()
+    assert len(first["items"]) == 1
+    assert first["next_cursor"]
+    second = client.get(
+        f"/api/alerts?limit=1&category=cursor_alert_test&cursor={first['next_cursor']}"
+    ).json()
+    assert len(second["items"]) == 1
+    assert second["items"][0]["id"] != first["items"][0]["id"]
+    assert client.get("/api/alerts/diagnostics").json()["items"]
+    explanation = client.get(
+        f"/api/alerts/explain?event_id={first['items'][0]['event_id']}&rule_id={rule_id}"
+    ).json()
+    assert explanation["would_fire"] is False
+    assert explanation["rejected_by"] == "event_dedup"
+
+
+def test_alert_rule_patch_enable_disable_and_preview(client, conn):
+    now = datetime.now(timezone.utc)
+    stamp = now.isoformat()
+    conn.execute(
+        """INSERT INTO events(title,category,country_code,severity,confidence,importance,
+                   importance_score,occurred_at,event_time,last_seen_at,updated_at,created_at)
+           VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
+        ("Preview conflict", "preview_alert_test", "LK", 7, .9, 8, 80,
+         stamp, stamp, stamp, stamp, stamp),
+    )
+    body = {"name": "Preview rule", "category": "preview_alert_test"}
+    rule_id = client.post("/api/alert-rules", json=body).json()["id"]
+    preview = client.post("/api/alert-rules/preview", json=body).json()
+    assert preview["would_match"] == 1
+    assert preview["would_pass_noise_gates"] == 1
+    patched = client.patch(f"/api/alert-rules/{rule_id}", json={"enabled": False})
+    assert patched.status_code == 200
+    assert patched.json()["enabled"] is False
+
+
+def test_alert_escalation_updates_existing_alert_and_timeline(client, conn):
+    now = datetime.now(timezone.utc)
+    stamp = now.isoformat()
+    event_id = conn.execute(
+        """INSERT INTO events(title,category,country_code,severity,confidence,importance,
+                   importance_score,occurred_at,event_time,last_seen_at,updated_at,created_at)
+           VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
+        ("Escalating event", "escalation_test", "LK", 7.0, .9, 8, 80,
+         stamp, stamp, stamp, stamp, stamp),
+    ).lastrowid
+    client.post("/api/alert-rules", json={"name": "Escalation rule", "category": "escalation_test"})
+    from app.alerts.evaluator import evaluate_all_rules
+
+    assert evaluate_all_rules(now=now) == 1
+    original = client.get("/api/alerts").json()["items"][0]
+    later = now + timedelta(minutes=2)
+    conn.execute("UPDATE events SET severity=8.8, updated_at=?, last_seen_at=? WHERE id=?", (later.isoformat(), later.isoformat(), event_id))
+    assert evaluate_all_rules(now=later) == 0
+    updated = client.get("/api/alerts").json()["items"][0]
+    assert updated["id"] == original["id"]
+    assert updated["occurrence_count"] == 2
+    assert updated["peak_severity"] == 8.8
+    assert conn.execute("SELECT COUNT(*) FROM alert_updates WHERE alert_id=? AND trigger='crossed_critical'", (original["id"],)).fetchone()[0] == 1
+
+
+def test_alert_evaluator_5000_events_by_50_matching_rules_sqlite_budget(client, conn, monkeypatch):
+    import time
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "alert_max_per_evaluation", 5001)
+    stamp = datetime.now(timezone.utc).isoformat()
+    conn.executemany(
+        "INSERT INTO events(title,category,severity,importance_score,last_seen_at,updated_at,created_at) VALUES(?,?,?,?,?,?,?)",
+        ((f"Benchmark event {i}", "benchmark_events", 8, 80, stamp, stamp, stamp) for i in range(5000)),
+    )
+    conn.executemany(
+        "INSERT INTO alert_rules(name,category,enabled) VALUES(?,?,1)",
+        ((f"Benchmark rule {i}", "benchmark_events") for i in range(50)),
+    )
+    from app.alerts.evaluator import evaluate_all_rules
+
+    started = time.perf_counter()
+    assert evaluate_all_rules(now=datetime.now(timezone.utc)) == 5000
+    elapsed = time.perf_counter() - started
+    created = conn.execute("SELECT COUNT(*) FROM alerts").fetchone()[0]
+    matched = conn.execute("SELECT COUNT(*) FROM alert_rule_matches").fetchone()[0]
+    print(f"SQLite alert benchmark: 5000 events x 50 matching rules, {created} alerts, {matched} rule matches in {elapsed:.3f}s")
+    assert created == 5000
+    assert matched == 250000
+    assert elapsed < 120, f"5,000 events x 50 matching rules took {elapsed:.2f}s (budget 120s)"
+
+
+def test_notification_channel_secrets_are_never_returned(client):
+    registered = client.post("/api/auth/register", json={
+        "email": "channel-user@example.com", "password": "long-demo-password", "display_name": "Channel User",
+    })
+    headers = {"Authorization": f"Bearer {registered.json()['access_token']}"}
+    saved = client.post("/api/alerts/channels", headers=headers, json={
+        "channel": "ntfy", "enabled": True,
+        "config": {"topic_url": "https://ntfy.example/private", "token": "never-return-this"},
+    })
+    assert saved.status_code == 200
+    listed = client.get("/api/alerts/channels", headers=headers).json()["items"][0]
+    assert listed["config"]["token"] == "••••••"
+    assert "never-return-this" not in str(listed)

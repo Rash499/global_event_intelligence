@@ -99,10 +99,10 @@ Entry: `frontend/src/main.tsx` → `App.jsx`.
   `components/globe/mapPoints.jsx`: **colour = severity, size =
   importance, priority = ranking only, confidence separate**;
   missing severity is neutral grey (unassessed), never "low".
-- Canvas hint/wheel policy: plain mouse wheel scrolls the page
-  (capture-phase policy in `useGlobeInit.jsx`); Ctrl/Cmd+wheel zooms;
-  the intelligence panel is a sticky column with its own scroll and a
-  mobile bottom sheet (≤860px). Full design history:
+- Canvas hint/wheel policy: the map fills the available workspace
+  height, and plain mouse wheel input zooms both map surfaces without
+  a modifier key. The intelligence panel is a sticky column with its
+  own scroll and a mobile bottom sheet (≤860px). Full design history:
   [../map-first-workspace.md](../map-first-workspace.md).
 
 ```mermaid

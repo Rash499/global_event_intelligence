@@ -158,6 +158,8 @@ async def scheduler_loop() -> None:
     global _next_digest_refresh
     now = datetime.now(timezone.utc)
     _next_digest_refresh = now + timedelta(seconds=10)
+    next_alert_digest = now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+    next_delivery_retry = now
     for index, key in enumerate(PROVIDERS):
         # Spread the first runs over the first couple of minutes.
         _next_run[key] = now + timedelta(seconds=5 + (index * 4) + random.uniform(0, 3))
@@ -168,6 +170,14 @@ async def scheduler_loop() -> None:
     while True:
         try:
             now = datetime.now(timezone.utc)
+            if now >= next_delivery_retry:
+                from ..alerts.delivery import retry_due_deliveries
+                _spawn(asyncio.to_thread(retry_due_deliveries))
+                next_delivery_retry = now + timedelta(seconds=30)
+            if now >= next_alert_digest:
+                from ..alerts.delivery import send_daily_digests
+                _spawn(asyncio.to_thread(send_daily_digests))
+                next_alert_digest += timedelta(days=1)
             due = [key for key, when in _next_run.items() if when <= now]
             for key in due:
                 # Independent jobs, never awaited in sequence — but

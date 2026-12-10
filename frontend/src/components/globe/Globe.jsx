@@ -106,7 +106,7 @@ export default function Globe({
         <span>✦</span>
         <div>
           <strong>EXPLORE THE GLOBE</strong>
-          <small>Drag to rotate · Ctrl + scroll to zoom · Click a marker</small>
+          <small>Drag to rotate · Scroll to zoom · Click a marker</small>
         </div>
       </div>
     </div>

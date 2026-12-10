@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { loadWorldGeoJSON } from "../../services/worldGeoJson.jsx";
 import { getPolygonCapColor, getPointColor } from "./globeColors";
@@ -23,7 +23,7 @@ const MAX_ZOOM = 8;
  * Renders the same data as the 3D globe from the same bundled GeoJSON:
  * country shading from `polygonEvents`, pins/clusters/country aggregates
  * from `events`, with identical click routing (MapView passes the same
- * handlers). Zoom is button/drag based; shapes are equirectangular and
+ * handlers). Zoom is wheel/button based; shapes are equirectangular and
  * distort toward the poles, which the view badge states.
  */
 export default function FlatMap({
@@ -56,6 +56,7 @@ export default function FlatMap({
   const [loadError, setLoadError] = useState(false);
   const [view, setView] = useState({ scale: 1, tx: 0, ty: 0 });
   const [drag, setDrag] = useState(null);
+  const svgRef = useRef(null);
 
   useEffect(() => {
     if (!onViewportChange) return undefined;
@@ -112,13 +113,25 @@ export default function FlatMap({
     [events, mode]
   );
 
-  const zoomBy = (factor) => {
+  const zoomBy = useCallback((factor) => {
     setView((current) => {
       const scale = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, current.scale * factor));
       // Keep the pan roughly stable when returning to the full view.
       return scale === 1 ? { scale: 1, tx: 0, ty: 0 } : { ...current, scale };
     });
-  };
+  }, []);
+
+  const handleWheel = useCallback((event) => {
+    event.preventDefault();
+    if (event.deltaY !== 0) zoomBy(event.deltaY < 0 ? 1.15 : 1 / 1.15);
+  }, [zoomBy]);
+
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return undefined;
+    svg.addEventListener("wheel", handleWheel, { passive: false });
+    return () => svg.removeEventListener("wheel", handleWheel);
+  }, [handleWheel]);
 
   const handlePointerDown = (event) => {
     if (view.scale === 1) return;
@@ -137,6 +150,7 @@ export default function FlatMap({
   return (
     <div className="flatmap-stage" data-testid="flat-map">
       <svg
+        ref={svgRef}
         viewBox={`0 0 ${FLAT_VIEW_W} ${FLAT_VIEW_H}`}
         className="flatmap-svg"
         role="img"
@@ -238,7 +252,7 @@ export default function FlatMap({
         {loadError
           ? "Country outlines unavailable"
           : features.length
-            ? "Flat map · equirectangular (polar distortion) · drag to pan when zoomed"
+            ? "Flat map · scroll to zoom · drag to pan when zoomed"
             : "Loading country outlines…"}
       </div>
     </div>

@@ -1,0 +1,420 @@
+/* ==================================================================== */
+/* GEOINT workspace layout pass                                         */
+/*                                                                      */
+/* The map is the centrepiece, so it takes every pixel that is not      */
+/* earning its keep elsewhere: the aside narrows, the gaps tighten, the */
+/* canvas grows, and the floating panel/graphite surfaces get the token */
+/* treatment instead of translucent gradients.                          */
+/* ==================================================================== */
+
+.ws-map-view {
+  gap: 8px;
+  padding-top: 8px;
+}
+
+.ws-map-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 332px);
+  gap: 8px;
+}
+
+.ws-map-canvas {
+  height: clamp(560px, calc(100dvh - 132px), 1040px);
+  border: 1px solid var(--c-line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: #030A11;
+}
+
+.ws-map-main {
+  gap: 8px;
+}
+
+/* The map's own page head is a title strip, not a document header. */
+.ws-map-view .ws-view-head {
+  padding: 0 2px 6px;
+  border-bottom: 0;
+}
+
+.ws-map-view .ws-view-head h1 {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.1px;
+  line-height: 1.3;
+}
+
+.ws-map-view .ws-subtitle {
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--c-text-tertiary);
+}
+
+/* The aside is a column of panels, not a translucent stack. */
+.ws-map-aside {
+  top: 0;
+  gap: 8px;
+  max-height: calc(100dvh - 76px);
+  padding-right: 0;
+  scrollbar-width: thin;
+}
+
+.ws-map-aside .ws-panel {
+  border-radius: 10px;
+  background: var(--c-panel);
+}
+
+.ws-map-aside .ws-panel-head {
+  padding: 12px 13px 0;
+}
+
+.ws-map-aside .ws-panel-head h2 {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.ws-map-aside .ws-panel-body {
+  padding: 10px 13px 13px;
+  gap: 10px;
+}
+
+.ws-map-aside .eyebrow {
+  font-size: 9px;
+  letter-spacing: 1.2px;
+}
+
+/* Floating surfaces over the canvas: solid enough to read against the
+ * globe, with a hairline rather than a glow. */
+.ws-map-overlay,
+.ws-map-scroll-hint {
+  border: 1px solid var(--c-line-strong);
+  border-radius: 8px;
+  background: rgba(6, 14, 22, 0.94);
+  color: var(--c-text-secondary);
+  font-size: 11px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+}
+
+.ws-map-toolbar {
+  gap: 6px;
+}
+
+.ws-map-toolbar-group {
+  border-color: var(--c-line);
+  border-radius: 7px;
+  background: rgba(6, 14, 22, 0.9);
+}
+
+@media (max-width: 1180px) {
+  .ws-map-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(272px, 296px);
+  }
+}
+
+@media (max-width: 900px) {
+  .ws-map-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ws-map-canvas {
+    height: clamp(420px, 62dvh, 640px);
+  }
+
+  .ws-map-aside {
+    position: static;
+    max-height: none;
+  }
+}
+
+/* --- small screens: the map must fit the viewport -------------------- */
+/* The test suite asserts the canvas box is available at every tested     */
+/* width, and a phone user should see the whole map without scrolling to  */
+/* it. A 62dvh canvas at 375x812 is 503px tall, which is more than the    */
+/* visible area once the header is subtracted — bound it by the viewport. */
+@media (max-width: 900px) {
+  .ws-map-canvas {
+    height: clamp(300px, calc(100dvh - 210px), 560px);
+  }
+}
+
+@media (max-width: 480px) {
+  .ws-map-canvas {
+    height: clamp(260px, calc(100dvh - 200px), 420px);
+  }
+}
+
+/* Situation Intelligence (Phase 2) */
+.ws-situations .ws-head-actions { display: flex; gap: var(--space-2); align-items: center; }
+.ws-list { display: flex; flex-direction: column; gap: 6px; }
+.ws-list-row {
+  display: flex; flex-direction: column; gap: 3px; align-items: flex-start;
+  width: 100%; text-align: left; padding: 9px 11px;
+  border: 1px solid var(--line); border-radius: var(--radius-md);
+  background: transparent; color: var(--text); cursor: pointer;
+}
+.ws-list-row:hover { border-color: var(--cyan); }
+.ws-list-row.is-active { border-color: var(--cyan); background: rgba(66, 201, 255, 0.08); }
+.ws-list-row .ws-link { text-align: left; }
+.ws-list-title { font-weight: 600; font-size: 13px; }
+.ws-list-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; color: var(--muted); font-size: 11px; }
+.ws-detail-stack { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.ws-check { display: inline-flex; padding-top: 2px; }
+.ws-notes { display: flex; flex-direction: column; gap: 8px; margin-top: var(--space-3); }
+.ws-note { margin: 0; font-size: 12.5px; }
+.ws-inline-note.is-error { color: var(--danger); }
+
+/* ==================================================================== */
+/* Map dock — tabbed right column                                       */
+/*                                                                      */
+/* Layout only. The panels inside keep their own existing styling; this */
+/* block governs the tab strip, the panel slot and the scroll region.   */
+/* ==================================================================== */
+
+.ws-dock {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-height: 0;
+}
+
+.ws-dock-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 2px;
+  margin: 0 0 8px;
+  padding: 2px;
+  overflow-x: auto;
+  border: 1px solid var(--c-line);
+  border-radius: 8px;
+  background: rgba(4, 12, 20, 0.6);
+  scrollbar-width: none;
+}
+
+.ws-dock-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.ws-dock-tab {
+  flex: 1 1 auto;
+  min-height: 28px;
+  padding: 6px 9px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--c-text-tertiary);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.ws-dock-tab:hover {
+  color: var(--c-text-primary);
+  background: var(--c-raised);
+}
+
+.ws-dock-tab.is-active {
+  color: var(--c-text-primary);
+  background: var(--c-accent-soft);
+  box-shadow: inset 0 0 0 1px rgba(66, 201, 255, 0.22);
+}
+
+.ws-dock-tab-count {
+  margin-left: 5px;
+  color: var(--c-text-tertiary);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.ws-dock-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  outline: none;
+}
+
+/* The dock's panel slot already provides the scroll container, so the
+ * panels inside must not create a second one. */
+.ws-dock-panel > .ws-panel,
+.ws-dock-panel > div {
+  min-height: 0;
+}
+
+@media (max-width: 900px) {
+  .ws-dock-panel {
+    overflow-y: visible;
+  }
+}
+
+/* --- Summary tab: the Overview view, re-parented into the dock --------- */
+/* The dock is a narrow column, so the view's own multi-column grid and page
+ * header must not apply here. Its panels and stats stack. */
+.ws-dock-summary .ws-view-head {
+  display: none;
+}
+
+.ws-dock-summary .ws-view {
+  gap: 10px;
+  padding-bottom: 0;
+}
+
+.ws-dock-summary .ws-stat-grid,
+.ws-dock-summary .ws-grid-3 {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.ws-dock-summary .ws-stat {
+  padding: 10px 12px;
+}
+
+.ws-dock-summary .ws-stat-value {
+  font-size: 22px;
+}
+
+.ws-dock-summary .ws-panel-head {
+  padding: 10px 12px 0;
+}
+
+.ws-dock-summary .ws-panel-body {
+  padding: 8px 12px 12px;
+  gap: 8px;
+}
+
+/* ==================================================================== */
+/* Dock responsive ladder                                               */
+/*                                                                      */
+/* Desktop  >=1180px  docked column                                     */
+/* Tablet   900-1179  dock overlays the map column, can be dismissed    */
+/* Mobile   <900px    dock becomes a bottom sheet                       */
+/*                                                                      */
+/* The sheet/dismiss behaviour already existed for .ws-map-aside; these  */
+/* rules add the dock's own tab strip and scroll region to it so the     */
+/* tabbed content is usable at every size.                              */
+/* ==================================================================== */
+
+/* --- tablet: overlay dock --------------------------------------------- */
+@media (max-width: 1179px) {
+  .ws-dock {
+    width: min(340px, 92vw);
+    padding: 10px;
+    gap: 0;
+  }
+
+  .ws-dock .ws-dock-tabs {
+    margin-bottom: 6px;
+  }
+
+  /* The dock is now an overlay, so its panel owns the scroll rather than
+   * the page behind it. */
+  .ws-dock-panel {
+    overflow-y: auto;
+    max-height: calc(100dvh - 190px);
+  }
+}
+
+/* --- mobile: bottom sheet --------------------------------------------- */
+@media (max-width: 899px) {
+  .ws-dock.is-sheet {
+    padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+    border-radius: 14px 14px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--c-line-strong);
+    max-height: 72dvh;
+  }
+
+  .ws-dock .ws-dock-tabs {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--c-panel);
+  }
+
+  .ws-dock-panel {
+    max-height: none;
+  }
+
+  /* Touch targets inside the sheet. */
+  .ws-dock-tab {
+    min-height: 34px;
+    font-size: 12px;
+  }
+
+  .ws-dock .ws-intel-head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--c-panel);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ws-dock-tab {
+    transition: none;
+  }
+}
+.ws-graph { width: 100%; height: auto; display: block; }
+
+/* Give the Global Map the available viewport and keep its filter controls
+   compact so the map stays dominant. */
+.ws-filter-bar {
+  gap: 5px;
+  padding: 4px 7px;
+}
+.ws-filter-bar .ws-segmented { padding: 2px; gap: 1px; }
+.ws-filter-bar .ws-segmented legend { font-size: 8px; line-height: 1.1; }
+.ws-filter-bar .ws-segmented button { padding: 3px 7px; font-size: 9px; line-height: 1.2; }
+.ws-filter-bar .ws-field { gap: 2px; font-size: 9px; }
+.ws-filter-bar .ws-field input,
+.ws-filter-bar .ws-field select { min-height: 26px; padding: 3px 6px; font-size: 10px; }
+.ws-filter-bar .ws-button { min-height: 26px; padding: 4px 7px; font-size: 9px; }
+.ws-filter-bar .ws-muted { font-size: 9px; }
+
+/* Global Map is intentionally a map-only surface. Event intelligence and
+   event lists have dedicated pages; selecting a marker opens Event Investigation. */
+.ws-map-grid { grid-template-columns: minmax(0, 1fr) !important; }
+.ws-map-aside,
+.ws-map-grid > .ws-map-main > .ws-events-drawer,
+.ws-map-grid > .ws-map-main > .ws-map-canvas > .ws-intel-reopen { display: none !important; }
+.ws-map-canvas { width: 100%; height: clamp(360px, calc(100dvh - 150px), 1200px); min-height: 0; }
+
+/* Keep long navigation usable on short displays and prevent flex children
+   from compressing the menu items into an unusable stack. */
+.ws-rail { min-height: 0; overscroll-behavior: contain; }
+.ws-rail-groups { flex: 0 0 auto; }
+.ws-rail-group, .ws-rail-link { flex-shrink: 0; }
+.ws-rail-toggle { flex: 0 0 auto; position: sticky; bottom: 0; background: rgba(4, 14, 25, .98); }
+
+/* Shared fluid sizing: let workspace cards and controls wrap instead of
+   forcing a wider-than-viewport layout. */
+.app-root, .app-body, .app-main, .ws-view, .ws-page-frame, .ws-map-main { min-width: 0; }
+.ws-view, .ws-page-frame { max-width: 100%; }
+.ws-card, .ws-panel, .ws-table-wrap { min-width: 0; max-width: 100%; }
+.ws-table-wrap { overflow-x: auto; }
+img, svg, canvas { max-width: 100%; }
+
+@media (max-width: 900px) {
+  .ws-map-canvas { height: clamp(280px, calc(100dvh - 220px), 650px); }
+  .ws-map-view .ws-view-head { flex-wrap: wrap; }
+  .ws-filter-bar { max-width: 100%; }
+  .ws-view-head, .ws-toolbar { gap: 8px; }
+}
+
+@media (max-width: 600px) {
+  .ws-map-canvas { height: clamp(250px, calc(100dvh - 215px), 480px); }
+  .app-root.is-map .app-page { padding: 4px; }
+  .ws-view-head { align-items: flex-start; }
+  .ws-filter-bar { gap: 6px; padding: 6px; }
+  .ws-segmented { max-width: 100%; overflow-x: auto; }
+  .ws-segmented button { white-space: nowrap; }
+  .ws-grid, .ws-stats-grid, .ws-provider-grid { grid-template-columns: minmax(0, 1fr) !important; }
+}
+
+@media (max-height: 700px) and (min-width: 901px) {
+  .ws-rail { padding-top: 5px; padding-bottom: 5px; }
+  .ws-rail-groups { gap: 5px; }
+  .ws-rail-link { padding-top: 6px; padding-bottom: 6px; }
+  .ws-rail-group-label { padding-top: 3px; padding-bottom: 2px; }
+}

@@ -22,19 +22,25 @@ describe("ViewErrorBoundary", () => {
     const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
       const { rerender } = render(
-        <ViewErrorBoundary>
-          <Bomb explode />
-        </ViewErrorBoundary>
+        <main id="main-content">
+          <ViewErrorBoundary>
+            <Bomb explode />
+          </ViewErrorBoundary>
+        </main>
       );
+      expect(document.querySelectorAll("main")).toHaveLength(1);
+      expect(document.querySelectorAll("#main-content")).toHaveLength(1);
       expect(screen.getByRole("alert")).toHaveTextContent(/unexpected error/);
       expect(screen.getByText(/kaboom/)).toBeInTheDocument();
 
       // The boundary holds the error until retry; with a healthy
       // child swapped in (as navigation would), retry recovers.
       rerender(
-        <ViewErrorBoundary>
-          <Bomb explode={false} />
-        </ViewErrorBoundary>
+        <main id="main-content">
+          <ViewErrorBoundary>
+            <Bomb explode={false} />
+          </ViewErrorBoundary>
+        </main>
       );
       expect(screen.getByRole("alert")).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Try again" }));

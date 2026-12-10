@@ -3,7 +3,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({
   getAlerts: vi.fn(),
+  getAlertChannels: vi.fn(),
+  getAlertDiagnostics: vi.fn(),
   getAlertPreferences: vi.fn(),
+  previewAlertRule: vi.fn(),
+  saveAlertChannel: vi.fn(),
+  testAlertChannel: vi.fn(),
+  patchAlertRule: vi.fn(),
+  snoozeAlert: vi.fn(),
+  muteAlertRule: vi.fn(),
   getAlertRules: vi.fn(),
   getAnomalies: vi.fn(),
   createAlertRule: vi.fn(),
@@ -20,6 +28,8 @@ const { default: AlertsView } = await import("./AlertsView.jsx");
 beforeEach(() => {
   vi.clearAllMocks();
   api.getAlerts.mockResolvedValue({ items: [], by_status: {} });
+  api.getAlertChannels.mockResolvedValue({ items: [] });
+  api.getAlertDiagnostics.mockResolvedValue({ items: [] });
   api.getAlertPreferences.mockResolvedValue({ sensitivity: "critical_and_high" });
   api.getAlertRules.mockResolvedValue({ items: [] });
   api.getAnomalies.mockResolvedValue({ items: [] });
@@ -50,6 +60,21 @@ describe("AlertsView", () => {
     expect(screen.getByText("severity 9.1")).toBeInTheDocument();
   });
 
+  it("exposes supported rule criteria, per-rule noisy guidance, and alert updates", async () => {
+    api.getAlertRules.mockResolvedValue({ items: [{ id: 3, name: "Noisy watcher", enabled: true,
+      stats: { fired: 10, acknowledged: 1, dismissed: 8, resolved: 1, precision: 0.2, noisy: true } }] });
+    api.getAlerts.mockResolvedValue({ items: [{ id: 11, status: "new", event_id: 22, event_title: "Timeline alert",
+      matched_rules: [{ id: 3, name: "Noisy watcher" }], peak_severity: 8.8, occurrence_count: 2,
+      updates: [{ id: 1, occurred_at: "2026-12-10T09:00:00Z", trigger: "crossed_critical" }] }], by_status: { new: 1 } });
+    render(<AlertsView onSelectEvent={vi.fn()} />);
+    expect(await screen.findByLabelText("Countries multi-select")).toBeInTheDocument();
+    expect(screen.getByText("Minimum importance")).toBeInTheDocument();
+    expect(screen.getByText("Minimum corroboration")).toBeInTheDocument();
+    expect(await screen.findByText(/Noisy rule — consider tightening/)).toBeInTheDocument();
+    expect(screen.getByText("matched rules: Noisy watcher")).toBeInTheDocument();
+    expect(screen.getByText(/crossed_critical/)).toBeInTheDocument();
+  });
+
   it("shows the empty state for the active status filter", async () => {
     render(<AlertsView onSelectEvent={vi.fn()} />);
 
@@ -63,7 +88,7 @@ describe("AlertsView", () => {
     fireEvent.click(screen.getByRole("button", { name: "acknowledged" }));
 
     await waitFor(() => {
-      expect(api.getAlerts).toHaveBeenCalledWith("acknowledged");
+      expect(api.getAlerts).toHaveBeenCalledWith(expect.objectContaining({ status: "acknowledged" }));
     });
     expect(await screen.findByText("No acknowledged alerts")).toBeInTheDocument();
   });
@@ -83,6 +108,7 @@ describe("AlertsView", () => {
     await waitFor(() => {
       expect(api.updateAlertStatus).toHaveBeenCalledWith(9, "acknowledged");
     });
+    expect(await screen.findByText("Alert acknowledged.")).toHaveAttribute("role", "status");
   });
 
   it("alert load failure renders an error state with retry, not a blank panel", async () => {

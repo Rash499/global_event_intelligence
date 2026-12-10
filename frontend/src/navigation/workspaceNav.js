@@ -27,13 +27,13 @@
  * The app is map-first: the map is home and everything else is either a
  * supporting workspace or live data docked beside it.
  *
- * `overview` is deliberately NOT a rail item. Its content is the map dock's
- * Summary tab, and its route is still reachable (`navReducer` keeps handling
- * `{type: "overview"}`, which the History page's "back" action dispatches).
- * Removing the entry here only removes the competing top-level destination.
+ * Overview and Analytics are explicit rail destinations so users can reach
+ * their standalone pages directly from every workspace.
  */
 export const workspaceSections = [
   { id: "map", label: "Global Map", group: "Monitor" },
+  { id: "overview", label: "Overview", group: "Monitor" },
+  { id: "analytics", label: "Analytics Overview", group: "Analyse" },
   { id: "events", label: "Events", group: "Monitor" },
   { id: "alerts", label: "Alerts", group: "Monitor" },
   { id: "countries", label: "Countries", group: "Analyse" },
@@ -71,19 +71,12 @@ const cleared = {
 };
 
 const SECTION_PAGES = new Set([
-  // `overview` is not a rail section (it is the map dock's Summary tab) but it
-  // is still a renderable page, so it must stay navigable. `situations`
-  // (Phase 2 Situation Intelligence) is likewise routable without a rail
-  // destination — the rail is deliberately capped (see the guard test);
-  // its entry point is the Overview panel.
+  // `situations` (Phase 2 Situation Intelligence) remains routable from the
+  // Overview panel.
   ...workspaceSections.map((section) => section.id),
   "overview",
   "situations",
   "cases",
-  // `analytics` (Analytics Overview) is routable without a rail
-  // destination — the rail stays capped at 10; its entry point is the
-  // Analyse tab strip on the Analyse pages.
-  "analytics",
 ]);
 
 export function navReducer(state, action) {

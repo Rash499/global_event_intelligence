@@ -1,57 +1,25 @@
 # Alerts
 
-Status: `IMPLEMENTED` (in-app delivery; no external notification
-channel exists).
+Status: **implemented with documented limits**. Alert evaluation, the in-app inbox, lifecycle actions, rule preview/editing, operational diagnostics, and optional external notification channels are available. The evaluator and scheduler are single-process; no distributed scheduler is used.
 
-## Purpose
+## Rules and evaluation
 
-Tell the user when newly collected reporting matches what they care
-about — without alert fatigue from duplicates, syndication echoes,
-or stale stories.
+Rules support legacy single-country plus country-list, category/subcategory, radius, entity/canonical-name/alias, keyword and exclusion terms, severity/confidence/importance/magnitude, corroboration, source-tier, event-state, enabled, quiet-hours, and situation criteria. Region-specific matching is not exposed because ingestion does not reliably populate event region values. Keyword/entity matching uses Unicode-aware token boundaries and checks each entity name separately. Rule CRUD is `GET/POST/PATCH/DELETE /api/alert-rules`; `POST /api/alert-rules/preview` samples the preceding seven days and returns matching/gate counts, rejection reasons, and examples.
 
-## User-facing functionality
+Evaluation runs synchronously after ingestion. Candidate selection uses the seven-day bound, per-rule activity watermark with overlap, latest reporting activity and configured maximum age. Candidates are severity/importance/activity ranked. When the configured new-alert cap is reached, the rule watermark is held so unprocessed candidates remain eligible in subsequent evaluations. Multiple rule matches are retained on a single event alert. Existing severity/state/corroboration/casualty/magnitude escalation writes timeline rows; stale fading/withdrawn events can auto-resolve. Spatial convergence is keyed by cell and isolated from normal-rule escalation history.
 
-- Alert rules (country, category/subcategory, min severity,
-  confidence, magnitude, event state, entity, keywords) — create,
-  list, delete.
-- Alerts inbox with status transitions, per-user alert preferences
-  and sensitivity.
-- Saved searches alongside rules.
-- Signed-out use is allowed: rules store `user_id = NULL` (shared);
-  signed-in users' rules are theirs. (Known semantics — see
-  Limitations.)
+## Inbox, lifecycle and diagnostics
 
-## Implementation
+`GET /api/alerts` retains `{items, by_status}` and adds cursor/filter metadata, matched rule names, alert update rows, and safe HTTP(S) source links. The UI supports status/search/country/category filters, cursor loading, acknowledge/resolve/dismiss, one-hour snooze, matched-rule/timeline/occurrence/peak display, and diagnostics. `GET /api/alerts/diagnostics` shows recent evaluation runs; `GET /api/alerts/explain` explains a rule/event decision.
 
-- Evaluation is **synchronous at the end of each ingestion cycle**
-  (`alerts/evaluator.py: evaluate_all_rules(limit=400)`), not a
-  separate daemon.
-- Gates, in order: recency window, importance floor, severity vs
-  per-user sensitivity, source tier, story phase, per-event
-  deduplication (`alert_event_suppressions`), global cooldown.
-  Full spec: [../alert-gates.md](../alert-gates.md).
-- API: `GET/POST /api/alert-rules`, `DELETE /api/alert-rules/{id}`,
-  `GET /api/alerts`, `POST /api/alerts/{id}/status`,
-  `GET/PUT /api/alerts/preferences`,
-  `GET/POST/DELETE /api/saved-searches` (`api/intelligence.py`).
-- Frontend: `AlertsView.jsx`, `AlertToast.jsx`.
+The rules list adds fired, acknowledged, dismissed, resolved and precision statistics. Precision is `(acknowledged + resolved) / fired` (null when there are no firings). A rule is flagged noisy when at least 10 alerts have fired and more than 70% were dismissed. The alert editor exposes the supported rule criteria; region is intentionally omitted. `GET /api/alerts/web-push/public-key` returns only the persisted public VAPID key.
 
-## Database and external dependencies
+## Notifications and data
 
-`alert_rules`, `alerts`, `alert_event_suppressions`,
-`user_alert_preferences`, `saved_searches`. No external delivery
-dependency (no email/webhook/push exists).
+Optional per-user channels are ntfy, Telegram, HTTPS webhook, Web Push, and SMTP. See [notification setup](alert-notifications.md) for configuration, secrets and operating semantics. Delivery runs after the evaluator transaction commits; provider failures are isolated and retried by the process-local scheduler. Critical alerts bypass quiet hours. Non-critical alerts in quiet hours are recorded as deferred and sent in one grouped message per channel after the quiet period ends. Low-severity alerts use a grouped daily digest. System convergence alerts (no rule owner) go to every enabled channel; rule alerts go to channels for all matched rule owners plus shared channels. This is shared, single-operator system-alert behavior.
 
-## Tests
+Migrations 19–23 cover alert thresholds/matching, lifecycle and operations tables/columns, removal of the unused `alert_recipient_suppressions` table, and server-managed VAPID key storage. Channel configurations and delivery attempts are stored in SQLite. Secret-like fields are masked in channel list responses and are preserved if the client posts back the mask placeholder. Protect the SQLite database and backups; channel secrets are not encrypted at rest.
 
-Backend alert-gate tests and `AlertsView`-adjacent suites; E2E
-covers the alerts surface render and accessibility.
+## Limits
 
-## Known limitations
-
-- Delivery is in-app only; nothing is pushed when the app is closed.
-- Anonymous rules are shared (`user_id = NULL`) — acceptable for the
-  single-operator deployment; must be revisited before any
-  multi-tenant use.
-- Evaluation happens on ingestion cycles, so with the scheduler off,
-  alerts only appear after manual collection runs.
+The application remains single-node/process-local; scheduler retries/digests require the scheduler to be enabled. Web Push requires a secure browser context and permission. Automated E2E currently covers the workspace smoke/accessibility paths; the lifecycle workflow is also covered by backend API integration tests. Accessibility still requires human review; passing automated checks is not a WCAG certification.

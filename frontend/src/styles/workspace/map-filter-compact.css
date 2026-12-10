@@ -1,0 +1,14 @@
+/* Keep the redesigned map filter groups compact while retaining the new
+   grouped heading/status hierarchy from the workspace update. */
+.ws-filter-bar { gap: 7px; padding: 8px 10px; }
+.ws-filter-controls { gap: 6px; }
+.ws-filter-bar .ws-segmented { padding: 3px; }
+.ws-filter-bar .ws-segmented legend { font-size: 8px; }
+.ws-filter-bar .ws-segmented button { min-height: 26px; padding: 4px 7px; font-size: 9px; }
+.ws-filter-status { padding: 3px 7px; font-size: 9px; }
+.ws-filter-category select { min-height: 28px; padding-top: 4px; padding-bottom: 4px; }
+@media (max-width: 600px) {
+  .ws-filter-bar { padding: 9px; }
+  .ws-filter-controls { gap: 6px; }
+  .ws-filter-bar .ws-segmented button { min-height: 30px; }
+}

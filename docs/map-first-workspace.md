@@ -24,12 +24,12 @@ content:
 - **`components/shell/icons.jsx`** — the single stroke-SVG icon set
   used by the rail, header and map controls (no Unicode glyph icons).
 
-The root is a `100dvh` column (`styles/shell.css`). Every workspace,
-the map included, scrolls vertically inside the main column like an
-ordinary web page: the map owns the first screen and the events
-drawer below it is reached by scrolling down. Leaving an
-investigation returns to the previous section because event selection
-never changes the underlying nav page.
+The root is a `100dvh` column (`styles/shell.css`). Standard workspaces
+scroll inside the main column; the Global Map fills the available
+viewport beneath the shared header and filters. Mouse-wheel input zooms
+the map without a modifier key. Leaving an investigation returns to the
+previous section because event selection never changes the underlying
+nav page.
 
 ## Map workspace layout
 
@@ -42,36 +42,36 @@ presentational pieces live in `components/workspace/map/`:
   the country-boundaries toggle and the stored-event layer registry.
 - **`MapIntelPanel.jsx`** — the contextual right panel with three
   states (below).
-- The slim header row, compact filter bar, canvas, bottom timeline
-  and collapsible events drawer stay in `MapView.jsx`.
+
+The slim header row, filter card and canvas stay in `MapView.jsx`.
+The 24h/7d/30d window presets are part of the filter card.
 
 Grid: `[map column | 352px intelligence panel]`; collapsing the
 panel (or a selection reopening it) resizes the map via the globe's
 existing `ResizeObserver` — the globe instance is never recreated.
 On ≤1180px the panel overlays the map; on ≤640px a selected event's
 panel becomes a bottom sheet. The events drawer (title, category,
-location, severity, importance, time) collapses under the timeline.
+location, severity, importance, time) collapses below the map.
 
 ## State ownership
 
 One state owner per concern, all in `MapView` (navigation state
 stays in the `workspaceNav` reducer):
 
-- **Filters** — scope, precision, category, min severity (backend
-  query) plus advanced min importance, min confidence and country
-  (applied to the fetched rows). Markers, country dots, clusters,
-  heatmap, shading, coverage counts, the events drawer and the panel
-  statistics all derive from this single `visibleItems` set, so they
-  cannot disagree. Active filters render as removable chips with a
-  clear-all; "Open in Event Explorer" forwards category/severity via
-  the existing `pendingFilters` navigation context.
+- **Filters** — scope, location precision, category and time window
+  query the backend. The map stays live and merges incoming updates.
+  Markers, country dots, clusters, heatmap, shading, coverage counts,
+  the events drawer and panel statistics derive from the same fetched
+  rows. Active filters render as removable chips with a clear-all;
+  "Open in Event Explorer" forwards the category via the existing
+  `pendingFilters` navigation context.
 - **Selection** — `selected` (event point), `selectedCountryLocal`
   (geographic context), `selectedCluster`; any selection opens the
   panel and centres the camera. List selection prefers the event's
   map point (pin or disclosed country dot); unlocated events open
   their details directly — never an invented location.
-- **Time** — window presets (24h/7d/30d, custom 1–90d in Advanced),
-  replay scrubber and play/pause over occurrence timestamps only.
+- **Time** — rolling window presets (24h/7d/30d) over occurrence
+  timestamps.
 - **Surface** — `viewMode` (globe/flat), heatmap, clustering,
   boundaries, legend, zoom/reset signals. Both surfaces receive the
   same data and selection; switching preserves filters and selection.
@@ -123,9 +123,10 @@ stays in the `workspaceNav` reducer):
   Country shading now reflects worst severity, rings mark
   importance ≥ 7 with severity-coloured rings.
 - **Map size**: intelligence panel is 288–316px, the events drawer
-  starts collapsed, the filter bar is a single compact row, and the
-  workspace chrome (slim header row, timeline, gaps, page padding)
-  is minimized so the canvas takes the remaining viewport.
+  starts collapsed, the filter card keeps its controls in a compact
+  grouped row, and the workspace chrome (slim header row, timeline,
+  gaps, page padding) is minimized so the canvas takes the remaining
+  viewport.
 - **Intelligence panel audit**: stale detail can no longer render
   under a new selection (detail is only trusted when its id matches);
   confidence reads the canonical `confidence` field; occurred /
@@ -161,14 +162,11 @@ stays in the `workspaceNav` reducer):
   again. The risk API now also returns `severity_distribution`
   (all six bands including an explicit `unassessed` count, computed
   over every event in the window), rendered on the country page.
-- **Importance/priority separation (completed)**: the advanced
-  "Min importance" filter and the events-drawer row both read
-  `priority_score` while claiming importance; both now use the
-  canonical accessors in `mapPoints.jsx` (`pointImportanceScore`,
-  `pointPriorityScore`), as do cluster sizing (severity no longer
-  inflates cluster markers) and the panel's priority-ranked lists
-  (no importance fallback). Missing importance in the investigation
-  metrics is "—", not 0.
+- **Importance/priority separation (completed)**: event-list rows,
+  cluster sizing (severity no longer inflates cluster markers) and
+  panel priority-ranked lists use the canonical accessors in
+  `mapPoints.jsx` (`pointImportanceScore`, `pointPriorityScore`).
+  Missing importance in investigation metrics is "—", not 0.
 - **Unassessed severity**: country shading for events with no
   assessed severity is neutral grey rather than low-severity blue;
   cluster severity mixes, panel country/global counts and both
@@ -184,7 +182,7 @@ stays in the `workspaceNav` reducer):
   intelligence panel starts collapsed and any contextual selection
   (event, cluster or country) opens as the bottom sheet (≤860px).
 
-## Refinement pass 4 (webpage scrolling, bigger map, richer panel)
+## Refinement pass 4 (previous webpage scrolling, bigger map, richer panel)
 
 - **Ordinary webpage scrolling**: the GEOINT workspace is no longer
   a locked full-screen map. The shell's main column scrolls for every
@@ -202,10 +200,9 @@ stays in the `workspaceNav` reducer):
   920px) and the intelligence panel column widens to 320–364px,
   sticky with independent internal scroll; collapsing it still gives
   the map full width. The print-width 375px segmented-wrap fix stands.
-- **Timeline "play line" removed**: the `.ws-timeline-bar` (Play/
-  Pause, replay slider, Live status, "Back to live") and all replay
-  state/filtering/shading machinery are gone; the 24h/7d/30d presets
-  moved into the filter bar.
+- **Timeline controls removed**: the separate Live/Historical mode
+  and as-of date controls are gone. The 24h/7d/30d rolling window
+  remains in the filter card; the map stays live.
 - **Icon-led intelligence panel**: all four contexts (global,
   country, event, cluster) now open with icon-labelled metric cards
   (value + proportional meter; severity also colour-coded) and icon
@@ -220,6 +217,15 @@ stays in the `workspaceNav` reducer):
   scores still render "not assessed" / "not scored" / "—", never 0.
   New stroke icons (`pin, gauge, flag, trending, shield, newspaper,
   external, calendar, eye, image`) join the single `icons.jsx` set.
+
+## Refinement pass 5 (viewport fit and mouse-wheel zoom)
+
+- The Global Map fills the remaining height beneath the shared header
+  and filters; the map page itself does not scroll.
+- The plain mouse wheel zooms the 3D globe and flat map, with no Ctrl
+  modifier. Drag continues to rotate the globe or pan the flat map.
+- The canvas flexes to the available viewport height at desktop and
+  mobile sizes; toolbar zoom controls remain available.
 
 ## Honesty boundaries (unchanged)
 

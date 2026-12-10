@@ -6,7 +6,7 @@
  * a zero or a placeholder figure, and every score can be opened to show the
  * evidence it was computed from.
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { formatCount, formatNumber } from "../../services/format.jsx";
 import { Icon } from "../shell/icons.jsx";
@@ -167,11 +167,23 @@ export function Loading({ label = "Loading data" }) {
   );
 }
 
-export function DataTable({ columns, rows, rowKey, onRowClick, caption, empty = "No rows" }) {
-  if (!rows?.length) return <Empty title={empty} />;
+export function DataTable({ columns, rows, rowKey, onRowClick, rowClassName, caption, empty = "No rows", pageSize = 6 }) {
+  const [page, setPage] = useState(1);
+  const safeRows = rows || [];
+  const pageCount = Math.max(1, Math.ceil(safeRows.length / pageSize));
+  const visibleRows = safeRows.slice((page - 1) * pageSize, page * pageSize);
+
+  useEffect(() => {
+    setPage((current) => Math.min(current, pageCount));
+  }, [pageCount]);
+
+  if (!safeRows.length) return <Empty title={empty} />;
+  const firstVisible = (page - 1) * pageSize + 1;
+  const lastVisible = Math.min(page * pageSize, safeRows.length);
   return (
-    <div className="ws-table-wrap">
-      <table className="ws-table">
+    <div className="ws-data-table">
+      <div className="ws-table-wrap">
+        <table className="ws-table">
         {caption && <caption>{caption}</caption>}
         <thead>
           <tr>
@@ -183,11 +195,11 @@ export function DataTable({ columns, rows, rowKey, onRowClick, caption, empty = 
           </tr>
         </thead>
         <tbody>
-          {rows.map((row, index) => (
+          {visibleRows.map((row, index) => (
             <tr
               key={rowKey ? rowKey(row) : index}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
-              className={onRowClick ? "is-clickable" : undefined}
+              className={[onRowClick && "is-clickable", rowClassName?.(row)].filter(Boolean).join(" ") || undefined}
             >
               {columns.map((column) => (
                 <td key={column.key} className={column.align ? `align-${column.align}` : undefined}>
@@ -197,7 +209,24 @@ export function DataTable({ columns, rows, rowKey, onRowClick, caption, empty = 
             </tr>
           ))}
         </tbody>
-      </table>
+        </table>
+      </div>
+      {pageCount > 1 && (
+        <nav className="ws-table-pagination" aria-label="Table pagination">
+          <span className="ws-table-page-status" aria-live="polite">
+            Rows {formatNumber(firstVisible)}–{formatNumber(lastVisible)} of {formatNumber(safeRows.length)}
+          </span>
+          <div className="ws-table-page-controls">
+            <button type="button" className="ws-button ws-button-quiet" onClick={() => setPage((current) => Math.max(1, current - 1))} disabled={page === 1}>
+              Previous
+            </button>
+            <span aria-current="page">Page {formatNumber(page)} of {formatNumber(pageCount)}</span>
+            <button type="button" className="ws-button ws-button-quiet" onClick={() => setPage((current) => Math.min(pageCount, current + 1))} disabled={page === pageCount}>
+              Next
+            </button>
+          </div>
+        </nav>
+      )}
     </div>
   );
 }
