@@ -109,8 +109,6 @@ def _matches(rule: dict, event: dict) -> tuple[bool, list[str]]:
         return False, []
     if rule.get("event_state") and event.get("event_state") != rule["event_state"]:
         return False, []
-    if rule.get("region") and str(event.get("region") or "").casefold() != str(rule["region"]).casefold():
-        return False, []
     if rule.get("min_severity") is not None:
         severity = event.get("severity")
         if severity is None or float(severity) < float(rule["min_severity"]):
@@ -147,8 +145,10 @@ def _matches(rule: dict, event: dict) -> tuple[bool, list[str]]:
             return False, []
         reasons.append("Matched keywords: " + ", ".join(hits))
     if rule.get("entity"):
-        entities = str(event.get("_entity_names") or "")
-        if not _contains_token(entities, str(rule["entity"])):
+        entity_names = event.get("_entity_names") or []
+        if isinstance(entity_names, str):
+            entity_names = [entity_names]
+        if not any(_contains_token(name, str(rule["entity"])) for name in entity_names):
             return False, []
         reasons.append(f"Mentions entity “{rule['entity']}”")
     if rule.get("radius_km") is not None:
@@ -275,8 +275,8 @@ def evaluate_all_rules(limit: int | None = None, *, now: datetime | None = None)
             batch = event_ids[offset:offset + 900]
             placeholders = ",".join("?" for _ in batch)
             for row in conn.execute(
-                f"SELECT m.event_id,COALESCE(ea.alias,e.name) name FROM event_entity_mentions m JOIN entities e ON e.id=m.entity_id LEFT JOIN entity_aliases ea ON ea.entity_id=e.id WHERE m.event_id IN ({placeholders})",
-                batch,
+                f"SELECT m.event_id,e.name FROM event_entity_mentions m JOIN entities e ON e.id=m.entity_id WHERE m.event_id IN ({placeholders}) UNION ALL SELECT m.event_id,ea.alias AS name FROM event_entity_mentions m JOIN entity_aliases ea ON ea.entity_id=m.entity_id WHERE m.event_id IN ({placeholders})",
+                batch + batch,
             ).fetchall():
                 entity_map.setdefault(row["event_id"], []).append(row["name"])
             for row in conn.execute(
@@ -285,7 +285,7 @@ def evaluate_all_rules(limit: int | None = None, *, now: datetime | None = None)
             ).fetchall():
                 suppressions[int(row["event_id"])] = row["suppressed_until"]
             for row in conn.execute(
-                f"SELECT * FROM alerts WHERE event_id IN ({placeholders}) ORDER BY id DESC",
+                f"SELECT * FROM alerts WHERE event_id IN ({placeholders}) AND rule_id IS NOT NULL ORDER BY id DESC",
                 batch,
             ).fetchall():
                 existing_alerts.setdefault(int(row["event_id"]), dict(row))
@@ -343,7 +343,7 @@ def evaluate_all_rules(limit: int | None = None, *, now: datetime | None = None)
                     continue
                 if rule.get("situation_id") and event["id"] not in situation_members.get(rule["situation_id"], set()):
                     continue
-                event["_entity_names"] = " ".join(entity_map.get(event["id"], []))
+                event["_entity_names"] = entity_map.get(event["id"], [])
                 try:
                     matched, reasons = _matches(rule, event)
                 except (TypeError, ValueError, json.JSONDecodeError):

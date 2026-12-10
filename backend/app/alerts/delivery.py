@@ -31,9 +31,21 @@ async def send_alert(alert: dict, channel: dict) -> tuple[str, str | None, float
     """Return delivery status/error/retry delay; transport failures are isolated."""
     try:
         config = json.loads(channel.get("config") or "{}")
+        if channel.get("channel") == "web_push":
+            key_conn = get_connection()
+            try:
+                vapid = key_conn.execute("SELECT private_key_pem FROM alert_vapid_keys WHERE id=1").fetchone()
+            finally:
+                key_conn.close()
+            if vapid:
+                config["vapid_private_key"] = vapid["private_key_pem"]
         await channel_from_config(channel["channel"], config).send(alert)
         return "sent", None, None
     except ChannelError as exc:
+        if channel.get("channel") == "web_push" and exc.status_code in {404, 410} and channel.get("id"):
+            with write_connection() as conn:
+                conn.execute("UPDATE notification_channels SET enabled=0,updated_at=? WHERE id=?",
+                             (datetime.now(timezone.utc).isoformat(), channel["id"]))
         return "failed", str(exc), exc.retry_after
     except Exception as exc:  # failing integrations must never escape to ingestion
         logger.warning("Alert channel send failed channel_id=%s error=%s", channel.get("id"), type(exc).__name__)

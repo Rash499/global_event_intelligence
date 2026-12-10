@@ -561,6 +561,7 @@ export const getAlertDiagnostics = async () => {
 };
 
 export const getAlertChannels = async () => (await api.get("/alerts/channels")).data;
+export const getWebPushPublicKey = async () => (await api.get("/alerts/web-push/public-key")).data;
 export const saveAlertChannel = async (payload) => (await api.post("/alerts/channels", payload)).data;
 export const testAlertChannel = async (channelId) => (await api.post(`/alerts/channels/${channelId}/test`)).data;
 

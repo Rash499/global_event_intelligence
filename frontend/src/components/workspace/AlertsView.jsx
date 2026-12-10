@@ -15,6 +15,7 @@ import {
   snoozeAlert,
   muteAlertRule,
   getAlertChannels,
+  getWebPushPublicKey,
   saveAlertChannel,
   testAlertChannel,
   updateAlertStatus,
@@ -25,6 +26,13 @@ import useApiResource from "../../hooks/useApiResource";
 import { Badge, Empty, ErrorState, Explain, Loading, Panel, SourceNote, Toolbar } from "./primitives.jsx";
 
 const STATUSES = ["new", "acknowledged", "resolved", "dismissed"];
+const CHANNEL_FIELDS = {
+  ntfy: [{ key: "topic_url", label: "Topic URL", type: "url", required: true }, { key: "token", label: "Access token", type: "password" }],
+  telegram: [{ key: "bot_token", label: "Bot token", type: "password", required: true }, { key: "chat_id", label: "Chat ID", type: "text", required: true }],
+  webhook: [{ key: "url", label: "HTTPS webhook URL", type: "url", required: true }, { key: "secret", label: "Bearer secret", type: "password" }],
+  smtp: [{ key: "host", label: "SMTP host", type: "text", required: true }, { key: "port", label: "Port", type: "number", required: true }, { key: "from", label: "From address", type: "email", required: true }, { key: "to", label: "To address", type: "email", required: true }, { key: "username", label: "Username", type: "text" }, { key: "password", label: "Password", type: "password" }],
+};
+const CHANNEL_DEFAULTS = { ntfy: { topic_url: "", token: "" }, telegram: { bot_token: "", chat_id: "" }, webhook: { url: "", secret: "" }, smtp: { host: "", port: 587, from: "", to: "", username: "", password: "", starttls: true } };
 
 const blankRule = {
   name: "",
@@ -34,6 +42,12 @@ const blankRule = {
   min_confidence: "",
   keywords: "",
 };
+
+function decodeVapidKey(value) {
+  const padded = value.replace(/-/g, "+").replace(/_/g, "/");
+  const raw = window.atob(padded + "=".repeat((4 - padded.length % 4) % 4));
+  return Uint8Array.from(raw, (char) => char.charCodeAt(0));
+}
 
 export default function AlertsView({ onSelectEvent }) {
   const [status, setStatus] = useState("new");
@@ -56,7 +70,7 @@ export default function AlertsView({ onSelectEvent }) {
   const [previewLoading, setPreviewLoading] = useState(false);
   const diagnostics = useApiResource(() => getAlertDiagnostics(), []);
   const channels = useApiResource(() => getAlertChannels(), []);
-  const [channelDraft, setChannelDraft] = useState({ channel: "ntfy", config: "{}", enabled: true, timezone: "UTC" });
+  const [channelDraft, setChannelDraft] = useState({ channel: "ntfy", config: CHANNEL_DEFAULTS.ntfy, enabled: true, quiet_start: "", quiet_end: "", timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" });
 
   const mutateAlert = async (id, next) => {
     setBusy(id);
@@ -202,11 +216,56 @@ export default function AlertsView({ onSelectEvent }) {
   const saveChannel = async () => {
     setBusy("channel");
     try {
-      await saveAlertChannel({ ...channelDraft, config: JSON.parse(channelDraft.config) });
+      for (const field of CHANNEL_FIELDS[channelDraft.channel] || []) {
+        if (field.required && !String(channelDraft.config[field.key] || "").trim()) throw new Error(`${field.label} is required.`);
+      }
+      if (channelDraft.channel === "webhook" && !String(channelDraft.config.url || "").startsWith("https://")) throw new Error("Webhook URL must use HTTPS.");
+      await saveAlertChannel(channelDraft);
       await channels.reload();
       setSuccess("Notification channel saved.");
     } catch (caught) {
-      setError(caught?.response?.data?.detail || "Save a valid notification channel configuration.");
+      setError(caught?.response?.data?.detail || caught?.message || "Save a valid notification channel configuration.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const enableWebPush = async () => {
+    setBusy("web-push");
+    setError("");
+    try {
+      if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+        throw new Error("Web Push is not supported in this browser.");
+      }
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") throw new Error(permission === "denied" ? "Notification permission was denied. Change it in browser settings to enable Web Push." : "Notification permission was not granted.");
+      const registration = await navigator.serviceWorker.ready;
+      let subscription = await registration.pushManager.getSubscription();
+      if (!subscription) {
+        const { public_key: publicKey } = await getWebPushPublicKey();
+        subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: decodeVapidKey(publicKey) });
+      }
+      await saveAlertChannel({ channel: "web_push", enabled: true, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", config: { subscription: subscription.toJSON() } });
+      await channels.reload();
+      setSuccess("Web Push notifications enabled for this browser.");
+    } catch (caught) {
+      setError(caught?.response?.data?.detail || caught?.message || "Could not enable Web Push.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const disableWebPush = async (channel) => {
+    setBusy("web-push");
+    try {
+      const registration = await navigator.serviceWorker.ready;
+      const subscription = await registration.pushManager.getSubscription();
+      if (subscription) await subscription.unsubscribe();
+      await saveAlertChannel({ channel: "web_push", enabled: false, timezone: channel.timezone || "UTC", config: { subscription: null, vapid_private_key: "••••••" } });
+      await channels.reload();
+      setSuccess("Web Push notifications disabled for this browser.");
+    } catch (caught) {
+      setError(caught?.response?.data?.detail || caught?.message || "Could not disable Web Push.");
     } finally {
       setBusy(null);
     }
@@ -263,17 +322,24 @@ export default function AlertsView({ onSelectEvent }) {
 
       <div className="ws-grid-main-aside">
         <Panel title="Notification channels" eyebrow="OPTIONAL DELIVERY">
-          <p className="ws-muted ws-small">Channel credentials are stored privately and never included in the channel list response.</p>
+          <p className="ws-muted ws-small">Secret values are masked in channel responses. Web Push can be enrolled directly from this browser.</p>
           <div className="ws-form-grid">
-            <label className="ws-field"><span>Channel type</span><select value={channelDraft.channel} onChange={(event) => setChannelDraft({ ...channelDraft, channel: event.target.value })}>
+            <label className="ws-field"><span>Channel type</span><select value={channelDraft.channel} onChange={(event) => setChannelDraft({ ...channelDraft, channel: event.target.value, config: CHANNEL_DEFAULTS[event.target.value] || {}, quiet_start: "", quiet_end: "" })}>
               {["ntfy", "telegram", "webhook", "web_push", "smtp"].map((name) => <option key={name} value={name}>{name}</option>)}
             </select></label>
-            <label className="ws-field"><span>Config JSON</span><textarea value={channelDraft.config} onChange={(event) => setChannelDraft({ ...channelDraft, config: event.target.value })} rows={3} aria-label="Notification channel configuration JSON" /></label>
-            <button type="button" className="ws-button" onClick={saveChannel} disabled={busy === "channel"}>Save channel</button>
+            {channelDraft.channel === "web_push" ? <button type="button" className="ws-button" onClick={enableWebPush} disabled={busy === "web-push"}>Enable Web Push on this browser</button> : <>
+              {(CHANNEL_FIELDS[channelDraft.channel] || []).map((field) => <label key={field.key} className="ws-field"><span>{field.label}</span><input type={field.type} required={field.required} value={channelDraft.config[field.key] ?? ""} onChange={(event) => setChannelDraft({ ...channelDraft, config: { ...channelDraft.config, [field.key]: field.type === "number" ? Number(event.target.value) : event.target.value } })} /></label>)}
+              {channelDraft.channel === "smtp" && <label className="ws-field"><input type="checkbox" checked={Boolean(channelDraft.config.starttls)} onChange={(event) => setChannelDraft({ ...channelDraft, config: { ...channelDraft.config, starttls: event.target.checked } })} /><span>Use STARTTLS</span></label>}
+              <label className="ws-field"><span>Quiet hours start</span><input type="time" value={channelDraft.quiet_start} onChange={(event) => setChannelDraft({ ...channelDraft, quiet_start: event.target.value })} /></label>
+              <label className="ws-field"><span>Quiet hours end</span><input type="time" value={channelDraft.quiet_end} onChange={(event) => setChannelDraft({ ...channelDraft, quiet_end: event.target.value })} /></label>
+              <label className="ws-field"><span>Timezone</span><input type="text" value={channelDraft.timezone} required onChange={(event) => setChannelDraft({ ...channelDraft, timezone: event.target.value })} /></label>
+              <button type="button" className="ws-button" onClick={saveChannel} disabled={busy === "channel"}>Save channel</button>
+            </>}
           </div>
           {channels.error ? <p className="ws-muted ws-small">Sign in to manage external channels.</p> : (channels.data?.items || []).map((channel) => <div key={channel.id} className="ws-alert-meta">
             <span>{channel.channel} · {channel.enabled ? "enabled" : "disabled"}</span>
             <button type="button" className="ws-button" onClick={() => testChannel(channel.id)} disabled={busy === `channel-${channel.id}`}>Send test</button>
+            {channel.channel === "web_push" && channel.enabled && <button type="button" className="ws-button ws-button-quiet" onClick={() => disableWebPush(channel)} disabled={busy === "web-push"}>Unsubscribe</button>}
           </div>)}
         </Panel>
         <Panel title="Evaluation diagnostics" eyebrow="RECENT RUNS">

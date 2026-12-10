@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import smtplib
 from abc import ABC, abstractmethod
+from email.header import Header
 from email.message import EmailMessage
 from urllib.parse import urlparse
 from typing import Any
@@ -14,9 +15,10 @@ from ..security.ssrf import validate_url
 
 
 class ChannelError(Exception):
-    def __init__(self, message: str, retry_after: float | None = None):
+    def __init__(self, message: str, retry_after: float | None = None, status_code: int | None = None):
         super().__init__(message)
         self.retry_after = retry_after
+        self.status_code = status_code
 
 
 class NotificationChannel(ABC):
@@ -28,6 +30,11 @@ class NotificationChannel(ABC):
     @abstractmethod
     async def send(self, alert: dict) -> dict:
         raise NotImplementedError
+
+
+def _safe_header(value: Any, limit: int = 180) -> str:
+    cleaned = "".join(char for char in str(value) if char not in "\r\n" and ord(char) >= 32 and ord(char) != 127).strip()[:limit]
+    return Header(cleaned, "utf-8").encode()
 
 
 def _message(alert: dict) -> str:
@@ -60,7 +67,7 @@ class NtfyChannel(NotificationChannel):
         topic_url = str(self.config.get("topic_url") or "")
         if not topic_url:
             raise ChannelError("ntfy topic URL is not configured")
-        headers = {"Title": str(alert.get("title") or alert.get("event_title") or "Event alert")[:120]}
+        headers = {"Title": _safe_header(alert.get("title") or alert.get("event_title") or "Event alert", 120)}
         token = self.config.get("token")
         if token:
             headers["Authorization"] = f"Bearer {token}"
@@ -98,7 +105,8 @@ class WebPushChannel(NotificationChannel):
         if not subscription or not vapid_key:
             raise ChannelError("Web Push subscription and VAPID key are required")
         payload = {"title": alert.get("title") or alert.get("event_title"), "body": _message(alert),
-                   "topic": str(alert.get("event_id", "alert")), "severity": alert.get("severity")}
+                   "topic": str(alert.get("event_id", "alert")), "severity": alert.get("severity"),
+                   "url": f"/#/event/{alert['event_id']}" if str(alert.get("event_id", "")).isdigit() else "/#/alerts"}
         urgency = "high" if float(alert.get("severity") or 0) >= 8.5 else "normal"
         try:
             await asyncio.to_thread(webpush, subscription_info=subscription, data=__import__("json").dumps(payload),
@@ -106,7 +114,9 @@ class WebPushChannel(NotificationChannel):
                                     vapid_claims={"sub": self.config.get("vapid_subject", "mailto:admin@localhost")},
                                     ttl=86400, headers={"Urgency": urgency, "Topic": payload["topic"][:32]})
         except WebPushException as exc:
-            raise ChannelError("Web Push delivery failed") from exc
+            response = getattr(exc, "response", None)
+            status_code = getattr(response, "status_code", None)
+            raise ChannelError("Web Push delivery failed", status_code=status_code) from exc
         return {"status_code": 201}
 
 
@@ -117,7 +127,7 @@ class SmtpChannel(NotificationChannel):
         if any(not cfg.get(key) for key in required):
             raise ChannelError("SMTP host, from, and to are required")
         message = EmailMessage()
-        message["Subject"] = str(alert.get("title") or alert.get("event_title") or "Event alert")[:180]
+        message["Subject"] = _safe_header(alert.get("title") or alert.get("event_title") or "Event alert", 180)
         message["From"], message["To"] = cfg["from"], cfg["to"]
         message.set_content(_message(alert))
 

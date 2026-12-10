@@ -123,3 +123,43 @@ def test_delivery_error_is_contained_and_reported_as_failure(monkeypatch):
     status, error, retry = asyncio.run(send_alert({"title": "Test"}, {"channel": "broken", "config": "{}"}))
     assert status == "failed" and error == "Delivery failed" and retry is None
     monkeypatch.delitem(channels.CHANNELS, "broken")
+
+
+def test_ntfy_title_header_is_ascii_and_strips_newlines(monkeypatch):
+    FakeClient.requests = []
+    monkeypatch.setattr(channels, "validate_url", lambda _url: None)
+    monkeypatch.setattr(channels.httpx, "AsyncClient", FakeClient)
+    for title in ("Türkiye earthquake", "Київ", "Safe title\r\nX-Injected: yes"):
+        asyncio.run(channels.NtfyChannel({"topic_url": "https://ntfy.example/topic"}).send({"title": title}))
+    headers = [item[1]["headers"] for item in FakeClient.requests]
+    assert all(value["Title"].isascii() for value in headers)
+    assert all("\r" not in value["Title"] and "\n" not in value["Title"] for value in headers)
+
+
+def test_webpush_payload_has_event_deep_link(monkeypatch):
+    import pywebpush
+    import json
+    calls = []
+    monkeypatch.setattr(pywebpush, "webpush", lambda **kwargs: calls.append(kwargs))
+    config = {"subscription": {"endpoint": "https://push.example/sub", "keys": {}},
+              "vapid_private_key": "private", "vapid_subject": "mailto:test@example.org"}
+    asyncio.run(channels.WebPushChannel(config).send({"title": "Event", "severity": 9, "event_id": 42}))
+    assert json.loads(calls[0]["data"])["url"] == "/#/event/42"
+
+
+def test_webpush_expiry_status_is_preserved(monkeypatch):
+    import pywebpush
+    from app.alerts.channels import ChannelError
+
+    class ExpiredResponse:
+        status_code = 410
+
+    def expired(**_kwargs):
+        raise pywebpush.WebPushException("expired", response=ExpiredResponse())
+
+    monkeypatch.setattr(pywebpush, "webpush", expired)
+    channel = channels.WebPushChannel({"subscription": {"endpoint": "https://push.example/sub", "keys": {}},
+                                       "vapid_private_key": "private"})
+    with pytest.raises(ChannelError) as caught:
+        asyncio.run(channel.send({"title": "Event", "event_id": 42}))
+    assert caught.value.status_code == 410
