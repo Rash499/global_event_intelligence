@@ -1402,6 +1402,31 @@ def alerts(
                 row["evidence"] = json.loads(row["evidence"])
             except (TypeError, ValueError):
                 pass
+    detail_conn = get_connection()
+    try:
+        for row in rows:
+            row["matched_rules"] = [dict(item) for item in detail_conn.execute(
+                """SELECT DISTINCT r.id,r.name FROM alert_rules r WHERE r.id=? OR r.id IN
+                   (SELECT rule_id FROM alert_rule_matches WHERE alert_id=?) ORDER BY r.id""",
+                (row.get("rule_id"), row["id"]),
+            ).fetchall()]
+            row["updates"] = [dict(item) for item in detail_conn.execute(
+                "SELECT id,occurred_at,severity,event_state,country_code,trigger,evidence FROM alert_updates WHERE alert_id=? ORDER BY occurred_at,id",
+                (row["id"],),
+            ).fetchall()]
+            for update in row["updates"]:
+                try:
+                    update["evidence"] = json.loads(update.get("evidence") or "{}")
+                except (TypeError, ValueError):
+                    update["evidence"] = {}
+            row["source_links"] = [dict(item) for item in detail_conn.execute(
+                """SELECT DISTINCT ar.title,ar.url,ar.publisher FROM event_articles ea
+                   JOIN articles ar ON ar.id=ea.article_id WHERE ea.event_id=? AND ar.url IS NOT NULL
+                   ORDER BY ar.published_at DESC LIMIT 10""",
+                (row.get("event_id"),),
+            ).fetchall() if str(item["url"]).startswith(("https://", "http://"))] if row.get("event_id") else []
+    finally:
+        detail_conn.close()
     next_cursor = str(rows[-1]["id"]) if len(rows) == limit and rows else None
     return {"items": rows, "by_status": counts, "next_cursor": next_cursor}
 
@@ -1439,10 +1464,11 @@ def explain_alert_decision(event_id: int, rule_id: int, user=Depends(get_optiona
         if not rule_row or not event_row:
             raise HTTPException(status_code=404, detail="Event or alert rule not found")
         event = dict(event_row)
-        event["_entity_names"] = " ".join(row["name"] for row in conn.execute(
-            "SELECT e.name FROM event_entity_mentions m JOIN entities e ON e.id=m.entity_id WHERE m.event_id=?",
-            (event_id,),
-        ).fetchall())
+        event["_entity_names"] = [row["name"] for row in conn.execute(
+            """SELECT e.name FROM event_entity_mentions m JOIN entities e ON e.id=m.entity_id WHERE m.event_id=?
+               UNION ALL SELECT ea.alias AS name FROM event_entity_mentions m JOIN entity_aliases ea ON ea.entity_id=m.entity_id WHERE m.event_id=?""",
+            (event_id, event_id),
+        ).fetchall()]
         source = conn.execute(
             "SELECT COUNT(*) n,MIN(a.source_tier) tier FROM event_articles ea JOIN articles a ON a.id=ea.article_id WHERE ea.event_id=?",
             (event_id,),
@@ -1603,6 +1629,22 @@ def alert_rules(user=Depends(get_optional_user)):
             "SELECT * FROM alert_rules WHERE user_id IS NULL OR user_id = ? ORDER BY id",
             (owner_id,),
         ).fetchall()]
+        for rule in rows:
+            stats = conn.execute(
+                """SELECT COUNT(DISTINCT a.id) fired,
+                    COUNT(DISTINCT CASE WHEN a.status='acknowledged' THEN a.id END) acknowledged,
+                    COUNT(DISTINCT CASE WHEN a.status='dismissed' THEN a.id END) dismissed,
+                    COUNT(DISTINCT CASE WHEN a.status='resolved' THEN a.id END) resolved
+                   FROM alerts a WHERE a.rule_id=? OR EXISTS(
+                     SELECT 1 FROM alert_rule_matches m WHERE m.alert_id=a.id AND m.rule_id=?)""",
+                (rule["id"], rule["id"]),
+            ).fetchone()
+            fired = int(stats["fired"] or 0)
+            acknowledged, dismissed, resolved = int(stats["acknowledged"] or 0), int(stats["dismissed"] or 0), int(stats["resolved"] or 0)
+            dismissed_share = dismissed / fired if fired else 0.0
+            rule["stats"] = {"fired": fired, "acknowledged": acknowledged, "dismissed": dismissed,
+                             "resolved": resolved, "precision": (acknowledged + resolved) / fired if fired else None,
+                             "dismissed_share": dismissed_share, "noisy": fired >= 10 and dismissed_share > 0.7}
     finally:
         conn.close()
     return {"items": rows}
@@ -1708,10 +1750,11 @@ def preview_alert_rule(payload: AlertRuleRequest, user=Depends(get_optional_user
         passed_count = 0
         samples = []
         for event in events:
-            event["_entity_names"] = " ".join(row["name"] for row in conn.execute(
-                "SELECT e.name FROM event_entity_mentions m JOIN entities e ON e.id=m.entity_id WHERE m.event_id=?",
-                (event["id"],),
-            ).fetchall())
+            event["_entity_names"] = [row["name"] for row in conn.execute(
+                """SELECT e.name FROM event_entity_mentions m JOIN entities e ON e.id=m.entity_id WHERE m.event_id=?
+                   UNION ALL SELECT ea.alias AS name FROM event_entity_mentions m JOIN entity_aliases ea ON ea.entity_id=m.entity_id WHERE m.event_id=?""",
+                (event["id"], event["id"]),
+            ).fetchall()]
             matched, reasons = _matches(rule, event)
             if not matched:
                 reason = "rule_match"

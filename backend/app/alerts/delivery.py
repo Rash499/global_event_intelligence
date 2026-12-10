@@ -156,22 +156,52 @@ def retry_due_deliveries() -> int:
     conn = get_connection()
     try:
         rows = [dict(row) for row in conn.execute(
-            """SELECT d.id delivery_id,d.attempts,d.status delivery_status,a.id alert_id,c.* FROM alert_deliveries d
-               JOIN alerts a ON a.id=d.alert_id JOIN notification_channels c ON c.id=d.channel_id
-               WHERE d.status IN ('failed','deferred') AND d.attempts<5 AND d.next_attempt_at<=? AND c.enabled=1
+            """SELECT d.id delivery_id,d.attempts,d.status delivery_status,a.id alert_id,
+                      a.title,a.severity,a.reason,e.title event_title,c.*
+               FROM alert_deliveries d JOIN alerts a ON a.id=d.alert_id
+               LEFT JOIN events e ON e.id=a.event_id JOIN notification_channels c ON c.id=d.channel_id
+               WHERE d.status IN ('failed','deferred') AND d.attempts<5
+                 AND d.next_attempt_at<=? AND c.enabled=1
                ORDER BY d.next_attempt_at LIMIT 50""", (now.isoformat(),)
         ).fetchall()]
-        alerts = {row["alert_id"]: dict(conn.execute("SELECT a.*,e.title event_title FROM alerts a LEFT JOIN events e ON e.id=a.event_id WHERE a.id=?", (row["alert_id"],)).fetchone()) for row in rows}
     finally:
         conn.close()
+
+    deferred_by_channel: dict[int, list[dict]] = {}
+    failed_rows: list[dict] = []
     for row in rows:
         channel = {key: row[key] for key in ("id", "channel", "config", "quiet_start", "quiet_end", "timezone")}
-        if row["delivery_status"] == "deferred" and _quiet_now(channel, now):
-            with write_connection() as write:
-                write.execute("UPDATE alert_deliveries SET next_attempt_at=?,updated_at=? WHERE id=?",
-                              ((now + timedelta(minutes=30)).isoformat(), now.isoformat(), row["delivery_id"]))
-            continue
-        status, error, retry_after = asyncio.run(send_alert(alerts[row["alert_id"]], channel))
+        if row["delivery_status"] == "deferred":
+            if _quiet_now(channel, now):
+                with write_connection() as write:
+                    write.execute("UPDATE alert_deliveries SET next_attempt_at=?,updated_at=? WHERE id=?",
+                                  ((now + timedelta(minutes=30)).isoformat(), now.isoformat(), row["delivery_id"]))
+                continue
+            deferred_by_channel.setdefault(int(channel["id"]), []).append(row)
+        else:
+            failed_rows.append(row)
+
+    for channel_id, deferred in deferred_by_channel.items():
+        first = deferred[0]
+        channel = {key: first[key] for key in ("id", "channel", "config", "quiet_start", "quiet_end", "timezone")}
+        grouped = {"title": f"Deferred event alerts ({len(deferred)} deferred alerts)",
+                   "severity": max(float(item.get("severity") or 0) for item in deferred),
+                   "event_id": "deferred-digest",
+                   "reason": "\n".join(f"• {item.get('event_title') or item.get('title')} — {item.get('severity', 'n/a')}" for item in deferred)}
+        status, error, retry_after = asyncio.run(send_alert(grouped, channel))
+        attempts = max(int(item["attempts"]) for item in deferred) + 1
+        delay = retry_after or min(3600, 30 * (2 ** attempts))
+        next_attempt = (now + timedelta(seconds=delay)).isoformat() if status == "failed" and attempts < 5 else None
+        with write_connection() as write:
+            for item in deferred:
+                write.execute("UPDATE alert_deliveries SET status=?,attempts=?,next_attempt_at=?,last_error=?,updated_at=? WHERE id=?",
+                              (status, attempts, next_attempt, error, now.isoformat(), item["delivery_id"]))
+
+    for row in failed_rows:
+        channel = {key: row[key] for key in ("id", "channel", "config", "quiet_start", "quiet_end", "timezone")}
+        alert = {key: row[key] for key in ("alert_id", "title", "severity", "reason", "event_title")}
+        alert["id"] = alert.pop("alert_id")
+        status, error, retry_after = asyncio.run(send_alert(alert, channel))
         attempts = int(row["attempts"]) + 1
         delay = retry_after or min(3600, 30 * (2 ** attempts))
         next_attempt = (now + timedelta(seconds=delay)).isoformat() if status == "failed" and attempts < 5 else None
