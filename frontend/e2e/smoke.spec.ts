@@ -149,6 +149,8 @@ test("global map is a map-only, responsive workspace", async ({ page, request })
 
 test("workspace routes keep one main landmark and a valid skip-link target", async ({ page, request }) => {
   await loginAndOpen(page, request);
+  const navigation = page.getByRole("navigation", { name: "Workspace" });
+  await expect(navigation).toBeVisible();
 
   const skipLink = page.getByRole("link", { name: "Skip to main content" });
   await page.keyboard.press("Tab");
@@ -170,7 +172,6 @@ test("workspace routes keep one main landmark and a valid skip-link target", asy
     "Evaluation",
     "Overview",
   ];
-  const navigation = page.getByRole("navigation", { name: "Workspace" });
 
   for (const label of routeLabels) {
     await navigation.getByRole("button", { name: label, exact: true }).click();
