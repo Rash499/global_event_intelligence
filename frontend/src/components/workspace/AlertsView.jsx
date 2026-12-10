@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   createAlertRule,
@@ -9,6 +9,14 @@ import {
   getAlertPreferences,
   updateAlertPreferences,
   getAnomalies,
+  getAlertDiagnostics,
+  previewAlertRule,
+  patchAlertRule,
+  snoozeAlert,
+  muteAlertRule,
+  getAlertChannels,
+  saveAlertChannel,
+  testAlertChannel,
   updateAlertStatus,
 } from "../../services/api.jsx";
 import { formatDateTime } from "../../services/dateFormat.jsx";
@@ -29,7 +37,13 @@ const blankRule = {
 
 export default function AlertsView({ onSelectEvent }) {
   const [status, setStatus] = useState("new");
-  const alerts = useApiResource(() => getAlerts(status), [status]);
+  const [cursor, setCursor] = useState(null);
+  const [alertSearch, setAlertSearch] = useState("");
+  const [alertCountry, setAlertCountry] = useState("");
+  const [alertCategory, setAlertCategory] = useState("");
+  const alerts = useApiResource(() => getAlerts({ status, cursor: cursor || undefined, q: alertSearch || undefined,
+    country: alertCountry || undefined, category: alertCategory || undefined, limit: 50 }),
+  [status, cursor, alertSearch, alertCountry, alertCategory]);
   const preferences = useApiResource(() => getAlertPreferences(), []);
   const rules = useApiResource(() => getAlertRules(), []);
   const anomalies = useApiResource(() => getAnomalies(), []);
@@ -37,6 +51,12 @@ export default function AlertsView({ onSelectEvent }) {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [draft, setDraft] = useState(blankRule);
+  const [editingRuleId, setEditingRuleId] = useState(null);
+  const [preview, setPreview] = useState(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const diagnostics = useApiResource(() => getAlertDiagnostics(), []);
+  const channels = useApiResource(() => getAlertChannels(), []);
+  const [channelDraft, setChannelDraft] = useState({ channel: "ntfy", config: "{}", enabled: true, timezone: "UTC" });
 
   const mutateAlert = async (id, next) => {
     setBusy(id);
@@ -48,6 +68,53 @@ export default function AlertsView({ onSelectEvent }) {
       setSuccess(`Alert ${next}.`);
     } catch (caught) {
       setError(caught?.response?.data?.detail || "Updating the alert failed.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const snooze = async (id) => {
+    setBusy(id);
+    try {
+      await snoozeAlert(id, new Date(Date.now() + 60 * 60 * 1000).toISOString());
+      await alerts.reload();
+      setSuccess("Alert snoozed for one hour.");
+    } catch (caught) {
+      setError(caught?.response?.data?.detail || "Snoozing the alert failed.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const editRule = (rule) => {
+    setDraft({
+      name: rule.name || "", country_code: rule.country_code || "", category: rule.category || "",
+      min_severity: rule.min_severity == null ? "" : String(rule.min_severity),
+      min_confidence: rule.min_confidence == null ? "" : String(rule.min_confidence),
+      keywords: rule.keywords || "",
+    });
+    setEditingRuleId(rule.id);
+  };
+
+  const toggleRule = async (rule) => {
+    setBusy(`rule-${rule.id}`);
+    try {
+      await patchAlertRule(rule.id, { enabled: !rule.enabled });
+      await rules.reload();
+    } catch (caught) {
+      setError(caught?.response?.data?.detail || "Updating the rule failed.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const muteRule = async (id) => {
+    setBusy(`rule-${id}`);
+    try {
+      await muteAlertRule(id, new Date(Date.now() + 60 * 60 * 1000).toISOString());
+      setSuccess("Rule muted for one hour.");
+    } catch (caught) {
+      setError(caught?.response?.data?.detail || "Muting the rule failed.");
     } finally {
       setBusy(null);
     }
@@ -73,15 +140,18 @@ export default function AlertsView({ onSelectEvent }) {
     setBusy("rule-new");
     setError("");
     try {
-      await createAlertRule({
+      const payload = {
         name: draft.name.trim(),
         country_code: draft.country_code ? draft.country_code.toUpperCase() : undefined,
         category: draft.category || undefined,
         min_severity: draft.min_severity === "" ? undefined : Number(draft.min_severity),
         min_confidence: draft.min_confidence === "" ? undefined : Number(draft.min_confidence),
         keywords: draft.keywords || undefined,
-      });
+      };
+      if (editingRuleId) await patchAlertRule(editingRuleId, payload);
+      else await createAlertRule(payload);
       setDraft(blankRule);
+      setEditingRuleId(null);
       await rules.reload();
     } catch (caught) {
       setError(caught?.response?.data?.detail || "Creating the rule failed.");
@@ -98,6 +168,57 @@ export default function AlertsView({ onSelectEvent }) {
       await preferences.reload();
     } catch (caught) {
       setError(caught?.response?.data?.detail || "Updating alert sensitivity failed. Sign in to save this setting.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  useEffect(() => {
+    if (draft.name.trim().length < 2) {
+      setPreview(null);
+      return undefined;
+    }
+    const timer = setTimeout(async () => {
+      setPreviewLoading(true);
+      try {
+        const result = await previewAlertRule({
+          name: draft.name.trim(),
+          country_code: draft.country_code || undefined,
+          category: draft.category || undefined,
+          min_severity: draft.min_severity === "" ? undefined : Number(draft.min_severity),
+          min_confidence: draft.min_confidence === "" ? undefined : Number(draft.min_confidence),
+          keywords: draft.keywords || undefined,
+        });
+        setPreview(result);
+      } catch {
+        setPreview(null);
+      } finally {
+        setPreviewLoading(false);
+      }
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [draft]);
+
+  const saveChannel = async () => {
+    setBusy("channel");
+    try {
+      await saveAlertChannel({ ...channelDraft, config: JSON.parse(channelDraft.config) });
+      await channels.reload();
+      setSuccess("Notification channel saved.");
+    } catch (caught) {
+      setError(caught?.response?.data?.detail || "Save a valid notification channel configuration.");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const testChannel = async (id) => {
+    setBusy(`channel-${id}`);
+    try {
+      await testAlertChannel(id);
+      setSuccess("Test notification sent.");
+    } catch (caught) {
+      setError(caught?.response?.data?.detail || "Test notification failed.");
     } finally {
       setBusy(null);
     }
@@ -141,6 +262,28 @@ export default function AlertsView({ onSelectEvent }) {
       </Panel>
 
       <div className="ws-grid-main-aside">
+        <Panel title="Notification channels" eyebrow="OPTIONAL DELIVERY">
+          <p className="ws-muted ws-small">Channel credentials are stored privately and never included in the channel list response.</p>
+          <div className="ws-form-grid">
+            <label className="ws-field"><span>Channel type</span><select value={channelDraft.channel} onChange={(event) => setChannelDraft({ ...channelDraft, channel: event.target.value })}>
+              {["ntfy", "telegram", "webhook", "web_push", "smtp"].map((name) => <option key={name} value={name}>{name}</option>)}
+            </select></label>
+            <label className="ws-field"><span>Config JSON</span><textarea value={channelDraft.config} onChange={(event) => setChannelDraft({ ...channelDraft, config: event.target.value })} rows={3} aria-label="Notification channel configuration JSON" /></label>
+            <button type="button" className="ws-button" onClick={saveChannel} disabled={busy === "channel"}>Save channel</button>
+          </div>
+          {channels.error ? <p className="ws-muted ws-small">Sign in to manage external channels.</p> : (channels.data?.items || []).map((channel) => <div key={channel.id} className="ws-alert-meta">
+            <span>{channel.channel} · {channel.enabled ? "enabled" : "disabled"}</span>
+            <button type="button" className="ws-button" onClick={() => testChannel(channel.id)} disabled={busy === `channel-${channel.id}`}>Send test</button>
+          </div>)}
+        </Panel>
+        <Panel title="Evaluation diagnostics" eyebrow="RECENT RUNS">
+          {diagnostics.error ? <p className="ws-muted ws-small">Diagnostics unavailable.</p> : (diagnostics.data?.items || []).slice(0, 5).map((run) => <p key={run.id} className="ws-muted ws-small">
+            {formatDateTime(run.started_at)} · {run.events_considered} events · {run.created} created · {run.updated} updated
+          </p>)}
+        </Panel>
+      </div>
+
+      <div className="ws-grid-main-aside">
         <Panel
           title="Triggered alerts"
           eyebrow={alerts.data?.by_status ? Object.entries(alerts.data.by_status).map(([key, value]) => `${value} ${key}`).join(" · ") : undefined}
@@ -152,7 +295,7 @@ export default function AlertsView({ onSelectEvent }) {
                   type="button"
                   aria-pressed={status === option}
                   className={status === option ? "is-active" : ""}
-                  onClick={() => setStatus(option)}
+                  onClick={() => { setStatus(option); setCursor(null); }}
                 >
                   {option}
                 </button>
@@ -160,6 +303,11 @@ export default function AlertsView({ onSelectEvent }) {
             </div>
           }
         >
+          <div className="ws-form-grid" role="search" aria-label="Filter alerts">
+            <label className="ws-field"><span>Search alerts</span><input value={alertSearch} onChange={(event) => { setAlertSearch(event.target.value); setCursor(null); }} /></label>
+            <label className="ws-field"><span>Country</span><input maxLength={3} value={alertCountry} onChange={(event) => { setAlertCountry(event.target.value.toUpperCase()); setCursor(null); }} /></label>
+            <label className="ws-field"><span>Category</span><input value={alertCategory} onChange={(event) => { setAlertCategory(event.target.value); setCursor(null); }} /></label>
+          </div>
           {alerts.error ? (
             <ErrorState error={alerts.error} onRetry={alerts.reload} />
           ) : alerts.loading && !alerts.data ? (
@@ -190,6 +338,8 @@ export default function AlertsView({ onSelectEvent }) {
                   </div>
                   <div className="ws-alert-meta">
                     {alert.rule_name && <span>rule: {alert.rule_name}</span>}
+                    {alert.occurrence_count > 1 && <Badge tone="warn">×{alert.occurrence_count} updates</Badge>}
+                    {alert.last_updated_at && <span>updated {formatDateTime(alert.last_updated_at)}</span>}
                     {alert.country_code && <span>{alert.country_code}</span>}
                     <span>{alert.triggered_at ? formatDateTime(alert.triggered_at) : "time unknown"}</span>
                   </div>
@@ -198,12 +348,20 @@ export default function AlertsView({ onSelectEvent }) {
                       <pre className="ws-pre">{JSON.stringify(alert.evidence, null, 2)}</pre>
                     </Explain>
                   )}
+                  {Array.isArray(alert.evidence?.timeline) && alert.evidence.timeline.length > 0 && (
+                    <ol className="ws-alert-timeline" aria-label="Alert update timeline">
+                      {alert.evidence.timeline.map((entry, index) => <li key={`${entry.at}-${index}`}>
+                        <time>{entry.at ? formatDateTime(entry.at) : "time unknown"}</time> · {(entry.triggers || []).join(", ")}
+                      </li>)}
+                    </ol>
+                  )}
                   <div className="ws-alert-actions">
                     {alert.status !== "acknowledged" && (
                       <button type="button" className="ws-button" disabled={busy === alert.id} onClick={() => mutateAlert(alert.id, "acknowledged")}>
                         Acknowledge
                       </button>
                     )}
+                    <button type="button" className="ws-button" disabled={busy === alert.id} onClick={() => snooze(alert.id)}>Snooze 1h</button>
                     {alert.status !== "resolved" && (
                       <button type="button" className="ws-button" disabled={busy === alert.id} onClick={() => mutateAlert(alert.id, "resolved")}>
                         Resolve
@@ -218,6 +376,11 @@ export default function AlertsView({ onSelectEvent }) {
                 </li>
               ))}
             </ul>
+          )}
+          {alerts.data?.next_cursor && (
+            <button type="button" className="ws-button" onClick={() => setCursor(alerts.data.next_cursor)} disabled={alerts.loading}>
+              Load more alerts
+            </button>
           )}
         </Panel>
 
@@ -245,9 +408,12 @@ export default function AlertsView({ onSelectEvent }) {
                           .join(" · ") || "no conditions — matches everything"}
                       </div>
                     </div>
-                    <button type="button" className="ws-icon-button" onClick={() => removeRule(rule.id)} disabled={busy === `rule-${rule.id}`} aria-label={`Delete ${rule.name}`}>
-                      ×
-                    </button>
+                    <div className="ws-alert-actions">
+                      <button type="button" className="ws-button" onClick={() => editRule(rule)}>Edit</button>
+                      <button type="button" className="ws-button" onClick={() => toggleRule(rule)} disabled={busy === `rule-${rule.id}`}>{rule.enabled ? "Disable" : "Enable"}</button>
+                      <button type="button" className="ws-button" onClick={() => muteRule(rule.id)} disabled={busy === `rule-${rule.id}`}>Mute 1h</button>
+                      <button type="button" className="ws-icon-button" onClick={() => removeRule(rule.id)} disabled={busy === `rule-${rule.id}`} aria-label={`Delete ${rule.name}`}>×</button>
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -279,8 +445,12 @@ export default function AlertsView({ onSelectEvent }) {
                 <input value={draft.keywords} onChange={(event) => setDraft({ ...draft, keywords: event.target.value })} placeholder="evacuation, tsunami" />
               </label>
               <button type="button" className="ws-button" onClick={addRule} disabled={busy === "rule-new"}>
-                Add rule
+                {editingRuleId ? "Save rule" : "Add rule"}
               </button>
+              {editingRuleId && <button type="button" className="ws-button ws-button-quiet" onClick={() => { setEditingRuleId(null); setDraft(blankRule); }}>Cancel edit</button>}
+            </div>
+            <div className="ws-muted ws-small" role="status" aria-live="polite">
+              {previewLoading ? "Previewing matching events…" : preview ? `Preview: ${preview.would_match} matching; ${preview.would_pass_noise_gates} pass alert gates.` : "Enter a rule name to preview recent matches."}
             </div>
           </Panel>
 

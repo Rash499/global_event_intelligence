@@ -514,8 +514,9 @@ export const removeCaseItem = async (caseId, itemRowId) => {
   await api.delete(`/cases/${caseId}/items/${itemRowId}`);
 };
 
-export const getAlerts = async (status) => {
-  const response = await api.get("/alerts", { params: status ? { status } : {} });
+export const getAlerts = async (filters = {}) => {
+  const params = typeof filters === "string" ? { status: filters } : filters;
+  const response = await api.get("/alerts", { params });
   return response.data;
 };
 
@@ -533,6 +534,35 @@ export const updateAlertStatus = async (alertId, status) => {
   const response = await api.post(`/alerts/${alertId}/status`, { status });
   return response.data;
 };
+
+export const snoozeAlert = async (alertId, until) => {
+  const response = await api.post(`/alerts/${alertId}/snooze`, { until });
+  return response.data;
+};
+
+export const muteAlertRule = async (ruleId, until) => {
+  const response = await api.post(`/alert-rules/${ruleId}/mute`, { until });
+  return response.data;
+};
+
+export const patchAlertRule = async (ruleId, payload) => {
+  const response = await api.patch(`/alert-rules/${ruleId}`, payload);
+  return response.data;
+};
+
+export const previewAlertRule = async (payload) => {
+  const response = await api.post("/alert-rules/preview", payload);
+  return response.data;
+};
+
+export const getAlertDiagnostics = async () => {
+  const response = await api.get("/alerts/diagnostics");
+  return response.data;
+};
+
+export const getAlertChannels = async () => (await api.get("/alerts/channels")).data;
+export const saveAlertChannel = async (payload) => (await api.post("/alerts/channels", payload)).data;
+export const testAlertChannel = async (channelId) => (await api.post(`/alerts/channels/${channelId}/test`)).data;
 
 export const getAlertRules = async () => {
   const response = await api.get("/alert-rules");

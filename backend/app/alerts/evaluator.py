@@ -218,6 +218,7 @@ def evaluate_all_rules(limit: int | None = None, *, now: datetime | None = None)
     started_at = now_iso
     started_clock = time.perf_counter()
     created = 0
+    delivery_ids: set[int] = set()
     metrics = {"events_considered": 0, "rules_evaluated": 0, "candidates": 0, "updated": 0, "freshness_rejected": 0,
                "rule_rejected": 0, "dedup_suppressed": 0, "cooldown_suppressed": 0}
     logger.info("[ALERTS] evaluation started limit=%s", limit)
@@ -417,6 +418,7 @@ def evaluate_all_rules(limit: int | None = None, *, now: datetime | None = None)
                                                 "occurrence_count": int(previous_alert.get("occurrence_count") or 1) + 1,
                                                 "peak": max(float(previous_alert.get("peak_severity") or 0), current_snapshot["severity"])}
                     metrics["updated"] = metrics.get("updated", 0) + 1
+                    delivery_ids.add(int(previous_alert["id"]))
                 else:
                     evidence = {"reasons": reasons, "rule": rule.get("name"), "matched_rules": [rule_evidence],
                                 "snapshot": current_snapshot, "timeline": [{"at": now_iso, "triggers": ["initial_alert"], "snapshot": current_snapshot}]}
@@ -427,6 +429,7 @@ def evaluate_all_rules(limit: int | None = None, *, now: datetime | None = None)
                     if cursor.rowcount:
                         created += 1
                         created_alerts[event_id] = {"id": cursor.lastrowid, "event_id": event_id, "evidence": evidence}
+                        delivery_ids.add(int(cursor.lastrowid))
                         suppressions[event_id] = (now_dt + timedelta(minutes=30)).isoformat()
                         conn.execute("INSERT INTO alert_event_suppressions(event_id,suppressed_until,severity,created_at) VALUES(?,?,?,?) ON CONFLICT(event_id) DO UPDATE SET suppressed_until=excluded.suppressed_until,severity=excluded.severity,created_at=excluded.created_at", (event_id, suppressions[event_id], "critical" if float(event.get("severity") or 0) >= settings.alert_critical_severity else "high", now_iso))
                     if created >= max_per_run:
@@ -498,6 +501,7 @@ def evaluate_all_rules(limit: int | None = None, *, now: datetime | None = None)
                 conn.execute("INSERT INTO alert_updates(alert_id,occurred_at,severity,trigger,evidence) VALUES(?,?,?,?,?)", (existing_cell["alert_id"], now_iso, gate_event["severity"], "convergence_score_increased", json.dumps(evidence)))
                 conn.execute("UPDATE alert_convergence_cells SET last_sent_at=?,score=?,severity=? WHERE cell_key=?", (now_iso, cell["score"], cell["severity"], cell_key))
                 metrics["updated"] += 1
+                delivery_ids.add(int(existing_cell["alert_id"]))
             else:
                 cursor = conn.execute("""
                     INSERT INTO alerts(rule_id,event_id,triggered_at,status,severity,confidence,title,reason,evidence,last_updated_at,occurrence_count,peak_severity,last_notified_severity)
@@ -505,6 +509,7 @@ def evaluate_all_rules(limit: int | None = None, *, now: datetime | None = None)
                 """, (event_id, now_iso, gate_event["severity"], representative.get("confidence"), title, json.dumps(evidence), now_iso, gate_event["severity"], gate_event["severity"]))
                 conn.execute("INSERT INTO alert_convergence_cells(cell_key,alert_id,last_sent_at,score,severity) VALUES(?,?,?,?,?)", (cell_key, cursor.lastrowid, now_iso, cell["score"], cell["severity"]))
                 created += 1
+                delivery_ids.add(int(cursor.lastrowid))
 
         conn.execute(
             """INSERT INTO alert_evaluations(started_at,duration_ms,events_considered,candidates,created,updated,rejection_counts)
@@ -513,6 +518,10 @@ def evaluate_all_rules(limit: int | None = None, *, now: datetime | None = None)
              metrics["events_considered"], metrics["candidates"], created, metrics["updated"],
              json.dumps({key: value for key, value in metrics.items() if key.endswith("_rejected") or key.endswith("_suppressed")})),
         )
+    if delivery_ids:
+        from .delivery import send_alert_background
+        for alert_id in delivery_ids:
+            send_alert_background(alert_id)
     logger.info(
         "[ALERTS] evaluation completed created=%s events_considered=%s rules_evaluated=%s "
         "freshness_rejected=%s rule_rejected=%s dedup_suppressed=%s cooldown_suppressed=%s",

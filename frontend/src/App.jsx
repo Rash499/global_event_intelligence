@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import AlertToast from "./components/AlertToast";
 import LiveEventToasts from "./components/shell/LiveEventToasts.jsx";
+import CriticalAlertToast from "./components/shell/CriticalAlertToast.jsx";
 import AuthLanding from "./components/auth/AuthLanding";
 import { useAuth } from "./components/auth/AuthContext";
 import { InteractionProvider } from "./components/interactions/InteractionProvider";
@@ -121,6 +122,8 @@ function IntelligenceWorkspace({ user, onLogout }) {
   const [eventAlert, setEventAlert] = useState("");
   const [providerHealth, setProviderHealth] = useState(null);
   const [alertCount, setAlertCount] = useState(0);
+  const [criticalAlert, setCriticalAlert] = useState(null);
+  const seenAlertIds = useRef(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [pendingEvent, setPendingEvent] = useState(null);
   const automaticCollectionStarted = useRef(false);
@@ -149,7 +152,14 @@ function IntelligenceWorkspace({ user, onLogout }) {
     try {
       const [providers, alerts] = await Promise.all([getProviders(), getAlerts("new")]);
       setProviderHealth(providers.by_status || null);
-      setAlertCount((alerts.items || []).length);
+      const newAlerts = alerts.items || [];
+      setAlertCount(newAlerts.length);
+      const currentIds = new Set(newAlerts.map((item) => item.id));
+      if (seenAlertIds.current) {
+        const critical = newAlerts.find((item) => !seenAlertIds.current.has(item.id) && Number(item.severity) >= 8.5);
+        if (critical) setCriticalAlert(critical);
+      }
+      seenAlertIds.current = currentIds;
     } catch (error) {
       // Health is advisory chrome: a failure here must not break the workspace.
       console.error("Provider/alert summary unavailable:", error);
@@ -504,6 +514,7 @@ function IntelligenceWorkspace({ user, onLogout }) {
         </div>
       )}
       <AlertToast message={eventAlert} onDismiss={() => setEventAlert("")} />
+      <CriticalAlertToast alert={criticalAlert} onDismiss={() => setCriticalAlert(null)} onOpen={openEvent} />
       <LiveEventToasts onOpenEvent={openEvent} />
       <CommandPalette
         open={paletteOpen}
