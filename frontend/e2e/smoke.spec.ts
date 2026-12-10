@@ -194,6 +194,11 @@ test("workspace routes keep one main landmark and a valid skip-link target", asy
       skipTargetExists: true,
     });
 
+    await page.locator("main.app-page").evaluate(async (element) => {
+      const activeAnimations = element.getAnimations().filter((animation) => animation.playState === "running");
+      await Promise.all(activeAnimations.map((animation) => animation.finished.catch(() => undefined)));
+    });
+
     const accessibility = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
       .analyze();
