@@ -333,6 +333,7 @@ def evaluate_all_rules(limit: int | None = None, *, now: datetime | None = None)
             sensitivity = pref["sensitivity"] if pref else "critical_and_high"
             last_evaluated = _parse_time(rule.get("last_evaluated_at"))
             watermark = last_evaluated - timedelta(minutes=settings.alert_safety_overlap_minutes) if last_evaluated else None
+            cap_reached_for_rule = False
             for event in events:
                 activity_at = _event_activity_time(event)
                 if watermark and activity_at and activity_at < watermark:
@@ -433,8 +434,10 @@ def evaluate_all_rules(limit: int | None = None, *, now: datetime | None = None)
                         suppressions[event_id] = (now_dt + timedelta(minutes=30)).isoformat()
                         conn.execute("INSERT INTO alert_event_suppressions(event_id,suppressed_until,severity,created_at) VALUES(?,?,?,?) ON CONFLICT(event_id) DO UPDATE SET suppressed_until=excluded.suppressed_until,severity=excluded.severity,created_at=excluded.created_at", (event_id, suppressions[event_id], "critical" if float(event.get("severity") or 0) >= settings.alert_critical_severity else "high", now_iso))
                     if created >= max_per_run:
+                        cap_reached_for_rule = True
                         break
-            conn.execute("UPDATE alert_rules SET last_evaluated_at=? WHERE id=?", (now_iso, rule["id"]))
+            if not cap_reached_for_rule:
+                conn.execute("UPDATE alert_rules SET last_evaluated_at=? WHERE id=?", (now_iso, rule["id"]))
 
         for alert in created_alerts.values():
             evidence_json = json.dumps(alert["evidence"])
