@@ -60,6 +60,21 @@ describe("AlertsView", () => {
     expect(screen.getByText("severity 9.1")).toBeInTheDocument();
   });
 
+  it("exposes supported rule criteria, per-rule noisy guidance, and alert updates", async () => {
+    api.getAlertRules.mockResolvedValue({ items: [{ id: 3, name: "Noisy watcher", enabled: true,
+      stats: { fired: 10, acknowledged: 1, dismissed: 8, resolved: 1, precision: 0.2, noisy: true } }] });
+    api.getAlerts.mockResolvedValue({ items: [{ id: 11, status: "new", event_id: 22, event_title: "Timeline alert",
+      matched_rules: [{ id: 3, name: "Noisy watcher" }], peak_severity: 8.8, occurrence_count: 2,
+      updates: [{ id: 1, occurred_at: "2026-12-10T09:00:00Z", trigger: "crossed_critical" }] }], by_status: { new: 1 } });
+    render(<AlertsView onSelectEvent={vi.fn()} />);
+    expect(await screen.findByLabelText("Countries multi-select")).toBeInTheDocument();
+    expect(screen.getByText("Minimum importance")).toBeInTheDocument();
+    expect(screen.getByText("Minimum corroboration")).toBeInTheDocument();
+    expect(await screen.findByText(/Noisy rule — consider tightening/)).toBeInTheDocument();
+    expect(screen.getByText("matched rules: Noisy watcher")).toBeInTheDocument();
+    expect(screen.getByText(/crossed_critical/)).toBeInTheDocument();
+  });
+
   it("shows the empty state for the active status filter", async () => {
     render(<AlertsView onSelectEvent={vi.fn()} />);
 
