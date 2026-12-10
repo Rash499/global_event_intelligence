@@ -19,7 +19,7 @@ import json
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from ..config import settings
 from ..database.db import get_connection, write_connection
@@ -1160,13 +1160,24 @@ def set_relationship_verification(
 # Alerts
 # ----------------------------------------------------------------------
 class AlertRuleRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=2, max_length=120)
     enabled: bool = True
     country_code: str | None = None
+    country_codes: list[str] | None = Field(None, max_length=100)
+    region: str | None = Field(None, max_length=120)
+    latitude: float | None = Field(None, ge=-90, le=90)
+    longitude: float | None = Field(None, ge=-180, le=180)
+    radius_km: float | None = Field(None, gt=0, le=20000)
+    exclude_keywords: str | None = Field(None, max_length=2000)
+    min_corroboration: int | None = Field(None, ge=1, le=10000)
+    min_source_tier: int | None = Field(None, ge=1, le=4)
+    allow_low_tier_source: bool = False
     category: str | None = None
     subcategory: str | None = None
     min_severity: float | None = Field(None, ge=0, le=10)
     min_confidence: float | None = Field(None, ge=0, le=1)
+    min_importance: float | None = Field(None, ge=0, le=100)
     min_magnitude: float | None = Field(None, ge=0, le=10)
     event_state: str | None = None
     entity: str | None = None
@@ -1208,6 +1219,14 @@ def update_alert_preferences(payload: dict = Body(...), user=Depends(get_optiona
 def alerts(
     status: str | None = Query(None, pattern="^(new|acknowledged|resolved|dismissed)$"),
     limit: int = Query(100, ge=1, le=300),
+    cursor: int | None = Query(None, ge=1),
+    severity: str | None = Query(None, pattern="^(low|medium|high|critical)$"),
+    country: str | None = Query(None, max_length=3),
+    category: str | None = Query(None, max_length=80),
+    rule_id: int | None = Query(None, ge=1),
+    since: str | None = Query(None),
+    until: str | None = Query(None),
+    q: str | None = Query(None, max_length=200),
     user=Depends(get_optional_user),
 ):
     # Alerts inherit their rule's ownership (QA SEC-01 follow-up):
@@ -1221,6 +1240,31 @@ def alerts(
     if status:
         conditions.append("a.status = ?")
         params.append(status)
+    severity_bounds = {"low": (None, 4), "medium": (4, 6.5), "high": (6.5, 8.5), "critical": (8.5, None)}
+    if severity:
+        lower, upper = severity_bounds[severity]
+        if lower is not None:
+            conditions.append("a.severity >= ?")
+            params.append(lower)
+        if upper is not None:
+            conditions.append("a.severity < ?")
+            params.append(upper)
+    for column, value in (("e.country_code", country.upper() if country else None), ("e.category", category), ("a.rule_id", rule_id)):
+        if value is not None:
+            conditions.append(f"{column} = ?")
+            params.append(value)
+    if since:
+        conditions.append("a.triggered_at >= ?")
+        params.append(since)
+    if until:
+        conditions.append("a.triggered_at <= ?")
+        params.append(until)
+    if q:
+        conditions.append("(a.title LIKE ? OR e.title LIKE ? OR a.reason LIKE ?)")
+        params.extend([f"%{q}%"] * 3)
+    if cursor:
+        conditions.append("a.id < ?")
+        params.append(cursor)
     condition = "WHERE " + " AND ".join(conditions)
     params.append(limit)
     conn = get_connection()
@@ -1237,7 +1281,7 @@ def alerts(
                 LEFT JOIN events e ON e.id = a.event_id
                 LEFT JOIN alert_rules r ON r.id = a.rule_id
                 {condition}
-                ORDER BY a.triggered_at DESC
+                ORDER BY a.id DESC
                 LIMIT ?
                 """,
                 params,
@@ -1264,7 +1308,73 @@ def alerts(
                 row["evidence"] = json.loads(row["evidence"])
             except (TypeError, ValueError):
                 pass
-    return {"items": rows, "by_status": counts}
+    next_cursor = str(rows[-1]["id"]) if len(rows) == limit and rows else None
+    return {"items": rows, "by_status": counts, "next_cursor": next_cursor}
+
+
+@router.get("/alerts/diagnostics")
+def alert_diagnostics(limit: int = Query(25, ge=1, le=100)):
+    conn = get_connection()
+    try:
+        runs = [dict(row) for row in conn.execute(
+            "SELECT * FROM alert_evaluations ORDER BY id DESC LIMIT ?", (limit,)
+        ).fetchall()]
+    finally:
+        conn.close()
+    for run in runs:
+        try:
+            run["rejection_counts"] = json.loads(run.get("rejection_counts") or "{}")
+        except (TypeError, ValueError):
+            run["rejection_counts"] = {}
+    return {"items": runs}
+
+
+@router.get("/alerts/explain")
+def explain_alert_decision(event_id: int, rule_id: int, user=Depends(get_optional_user)):
+    from ..alerts.evaluator import _matches, _event_activity_time, _parse_time, alert_gate_decision
+    from ..config import get_settings
+
+    owner_id = user["id"] if user else -1
+    conn = get_connection()
+    try:
+        rule_row = conn.execute(
+            "SELECT * FROM alert_rules WHERE id=? AND (user_id IS NULL OR user_id=?)",
+            (rule_id, owner_id),
+        ).fetchone()
+        event_row = conn.execute("SELECT * FROM events WHERE id=?", (event_id,)).fetchone()
+        if not rule_row or not event_row:
+            raise HTTPException(status_code=404, detail="Event or alert rule not found")
+        event = dict(event_row)
+        event["_entity_names"] = " ".join(row["name"] for row in conn.execute(
+            "SELECT e.name FROM event_entity_mentions m JOIN entities e ON e.id=m.entity_id WHERE m.event_id=?",
+            (event_id,),
+        ).fetchall())
+        source = conn.execute(
+            "SELECT COUNT(*) n,MIN(a.source_tier) tier FROM event_articles ea JOIN articles a ON a.id=ea.article_id WHERE ea.event_id=?",
+            (event_id,),
+        ).fetchone()
+        suppression = conn.execute(
+            "SELECT suppressed_until FROM alert_event_suppressions WHERE event_id=?", (event_id,)
+        ).fetchone()
+        rule = dict(rule_row)
+    finally:
+        conn.close()
+    matched, reasons = _matches(rule, event)
+    if not matched:
+        return {"event_id": event_id, "rule_id": rule_id, "would_fire": False,
+                "rejected_by": "rule_match", "details": reasons}
+    suppressed_until = _parse_time(suppression["suppressed_until"]) if suppression else None
+    if suppressed_until and suppressed_until > datetime.now(timezone.utc):
+        return {"event_id": event_id, "rule_id": rule_id, "would_fire": False,
+                "rejected_by": "event_dedup", "details": reasons}
+    allowed, gate = alert_gate_decision(
+        event, now=datetime.now(timezone.utc), source_tier=source["tier"] or "undeclared",
+        has_news_source=bool(source["n"]), story_phase=event.get("escalation_trend"),
+        max_age_hours=get_settings().alert_max_age_hours,
+        min_severity=rule.get("min_severity"), min_importance=rule.get("min_importance"),
+    )
+    return {"event_id": event_id, "rule_id": rule_id, "would_fire": allowed,
+            "rejected_by": None if allowed else gate, "details": reasons}
 
 
 @router.post("/alerts/{alert_id}/status", status_code=200)
@@ -1310,6 +1420,47 @@ def update_alert_status(
     if not cursor.rowcount:
         raise HTTPException(status_code=404, detail="Alert not found")
     return {"id": alert_id, "status": status}
+
+
+@router.post("/alerts/{alert_id}/snooze")
+def snooze_alert(alert_id: int, payload: dict = Body(...), user=Depends(get_optional_user)):
+    owner_id = user["id"] if user else -1
+    try:
+        until = datetime.fromisoformat(str(payload.get("until", "")).replace("Z", "+00:00"))
+        until = until.replace(tzinfo=timezone.utc) if until.tzinfo is None else until.astimezone(timezone.utc)
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail="until must be an ISO timestamp") from exc
+    if until <= datetime.now(timezone.utc):
+        raise HTTPException(status_code=422, detail="Snooze timestamp must be in the future")
+    with write_connection() as conn:
+        cursor = conn.execute(
+            """UPDATE alerts SET snoozed_until=?,last_updated_at=? WHERE id=? AND
+               (rule_id IS NULL OR rule_id IN (SELECT id FROM alert_rules WHERE user_id IS NULL OR user_id=?))""",
+            (_iso(until), _iso(datetime.now(timezone.utc)), alert_id, owner_id),
+        )
+    if not cursor.rowcount:
+        raise HTTPException(status_code=404, detail="Alert not found")
+    return {"id": alert_id, "snoozed_until": _iso(until)}
+
+
+@router.post("/alert-rules/{rule_id}/mute")
+def mute_alert_rule(rule_id: int, payload: dict = Body(...), user=Depends(get_optional_user)):
+    owner_id = user["id"] if user else -1
+    try:
+        until = datetime.fromisoformat(str(payload.get("until", "")).replace("Z", "+00:00"))
+        until = until.replace(tzinfo=timezone.utc) if until.tzinfo is None else until.astimezone(timezone.utc)
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail="until must be an ISO timestamp") from exc
+    if until <= datetime.now(timezone.utc):
+        raise HTTPException(status_code=422, detail="Mute timestamp must be in the future")
+    with write_connection() as conn:
+        cursor = conn.execute(
+            "UPDATE alert_rules SET muted_until=?,updated_at=? WHERE id=? AND (user_id IS NULL OR user_id=?)",
+            (_iso(until), _iso(datetime.now(timezone.utc)), rule_id, owner_id),
+        )
+    if not cursor.rowcount:
+        raise HTTPException(status_code=404, detail="Alert rule not found")
+    return {"id": rule_id, "muted_until": _iso(until)}
 
 
 @router.post("/alerts/{alert_id}/assign", status_code=200)
@@ -1371,8 +1522,10 @@ def create_alert_rule(payload: AlertRuleRequest, user=Depends(get_optional_user)
             INSERT INTO alert_rules (
                 user_id, name, enabled, country_code, category, subcategory,
                 min_severity, min_confidence, min_magnitude, event_state, entity, keywords,
-                quiet_hours, situation_id
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                quiet_hours, situation_id, min_importance, country_codes, region,
+                latitude, longitude, radius_km, exclude_keywords, min_corroboration,
+                min_source_tier, allow_low_tier_source
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 user["id"] if user else None,
@@ -1389,9 +1542,107 @@ def create_alert_rule(payload: AlertRuleRequest, user=Depends(get_optional_user)
                 payload.keywords,
                 payload.quiet_hours,
                 payload.situation_id,
+                payload.min_importance,
+                json.dumps([code.upper() for code in payload.country_codes]) if payload.country_codes else None,
+                payload.region,
+                payload.latitude,
+                payload.longitude,
+                payload.radius_km,
+                payload.exclude_keywords,
+                payload.min_corroboration,
+                payload.min_source_tier,
+                1 if payload.allow_low_tier_source else 0,
             ),
         ).lastrowid
     return {"id": rule_id, **payload.model_dump()}
+
+
+@router.patch("/alert-rules/{rule_id}")
+def patch_alert_rule(rule_id: int, payload: dict = Body(...), user=Depends(get_optional_user)):
+    owner_id = user["id"] if user else -1
+    with write_connection() as conn:
+        row = conn.execute(
+            "SELECT * FROM alert_rules WHERE id=? AND (user_id IS NULL OR user_id=?)",
+            (rule_id, owner_id),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Alert rule not found")
+        existing = dict(row)
+        if existing.get("country_codes"):
+            try:
+                existing["country_codes"] = json.loads(existing["country_codes"])
+            except (TypeError, ValueError):
+                existing["country_codes"] = []
+        allowed_fields = AlertRuleRequest.model_fields.keys()
+        merged = {key: existing.get(key) for key in allowed_fields}
+        merged.update(payload)
+        try:
+            validated = AlertRuleRequest.model_validate(merged)
+        except ValidationError as exc:
+            raise HTTPException(status_code=422, detail=exc.errors()) from exc
+        values = validated.model_dump()
+        values["enabled"] = int(values["enabled"])
+        values["allow_low_tier_source"] = int(values["allow_low_tier_source"])
+        values["country_code"] = values["country_code"].upper() if values["country_code"] else None
+        values["country_codes"] = json.dumps([code.upper() for code in values["country_codes"]]) if values["country_codes"] else None
+        columns = list(values)
+        conn.execute(
+            f"UPDATE alert_rules SET {', '.join(f'{column}=?' for column in columns)}, updated_at=? WHERE id=?",
+            [values[column] for column in columns] + [_iso(datetime.now(timezone.utc)), rule_id],
+        )
+    return {"id": rule_id, **validated.model_dump()}
+
+
+@router.post("/alert-rules/preview")
+def preview_alert_rule(payload: AlertRuleRequest, user=Depends(get_optional_user)):
+    from ..alerts.evaluator import _matches, alert_gate_decision
+    from ..config import get_settings
+
+    rule = payload.model_dump()
+    now = datetime.now(timezone.utc)
+    cutoff = _iso(now - timedelta(days=7))
+    conn = get_connection()
+    try:
+        events = [dict(row) for row in conn.execute(
+            """SELECT e.*, (SELECT COUNT(*) FROM event_articles x WHERE x.event_id=e.id) news_source_count,
+                      (SELECT MIN(a.source_tier) FROM event_articles x JOIN articles a ON a.id=x.article_id WHERE x.event_id=e.id) lowest_source_tier
+               FROM events e WHERE COALESCE(e.updated_at,e.last_seen_at,e.occurred_at,e.event_time,e.created_at)>=?
+               ORDER BY COALESCE(e.updated_at,e.last_seen_at,e.occurred_at,e.event_time,e.created_at) DESC""",
+            (cutoff,),
+        ).fetchall()]
+        rejection_counts: dict[str, int] = {}
+        matched_count = 0
+        passed_count = 0
+        samples = []
+        for event in events:
+            event["_entity_names"] = " ".join(row["name"] for row in conn.execute(
+                "SELECT e.name FROM event_entity_mentions m JOIN entities e ON e.id=m.entity_id WHERE m.event_id=?",
+                (event["id"],),
+            ).fetchall())
+            matched, reasons = _matches(rule, event)
+            if not matched:
+                reason = "rule_match"
+                rejection_counts[reason] = rejection_counts.get(reason, 0) + 1
+                continue
+            matched_count += 1
+            source = event.get("lowest_source_tier") or "undeclared"
+            allowed, gate = alert_gate_decision(
+                event, now=now, source_tier=source, has_news_source=bool(event.get("news_source_count")),
+                story_phase=event.get("escalation_trend"), max_age_hours=get_settings().alert_max_age_hours,
+                min_severity=rule.get("min_severity"), min_importance=rule.get("min_importance"),
+                allow_low_tier_source=bool(rule.get("allow_low_tier_source")),
+            )
+            if not allowed:
+                rejection_counts[gate] = rejection_counts.get(gate, 0) + 1
+                continue
+            passed_count += 1
+            if len(samples) < 5:
+                samples.append({"event_id": event["id"], "title": event["title"], "country_code": event.get("country_code"), "severity": event.get("severity"), "reasons": reasons})
+    finally:
+        conn.close()
+    return {"events_considered": len(events), "would_match": matched_count,
+            "would_pass_noise_gates": passed_count, "rejection_reasons": rejection_counts,
+            "samples": samples}
 
 
 @router.delete("/alert-rules/{rule_id}", status_code=204)

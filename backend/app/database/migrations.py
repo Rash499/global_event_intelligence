@@ -943,6 +943,116 @@ def _m013_evaluation_runs(conn: sqlite3.Connection) -> None:
     add_index(conn, "idx_evaluation_case_results_run", "evaluation_case_results(run_id)")
 
 
+def _m019_alert_rule_thresholds(conn: sqlite3.Connection) -> None:
+    """Add optional per-rule importance threshold without rewriting data."""
+    add_column(conn, "alert_rules", "min_importance", "REAL")
+
+
+def _m020_alert_lifecycle_and_operations(conn: sqlite3.Connection) -> None:
+    """Add alert lifecycle, diagnostic, rule-match, and delivery ledgers."""
+    add_column(conn, "alerts", "last_updated_at", "TEXT")
+    add_column(conn, "alerts", "occurrence_count", "INTEGER NOT NULL DEFAULT 1")
+    add_column(conn, "alerts", "peak_severity", "REAL")
+    add_column(conn, "alerts", "last_notified_severity", "REAL")
+    add_column(conn, "alerts", "snoozed_until", "TEXT")
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS alert_updates (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            alert_id INTEGER NOT NULL REFERENCES alerts(id) ON DELETE CASCADE,
+            occurred_at TEXT NOT NULL,
+            severity REAL,
+            event_state TEXT,
+            country_code TEXT,
+            trigger TEXT NOT NULL,
+            evidence TEXT NOT NULL DEFAULT '{}'
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS alert_rule_matches (
+            alert_id INTEGER NOT NULL REFERENCES alerts(id) ON DELETE CASCADE,
+            rule_id INTEGER NOT NULL REFERENCES alert_rules(id) ON DELETE CASCADE,
+            matched_at TEXT NOT NULL,
+            PRIMARY KEY(alert_id, rule_id)
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS alert_recipient_suppressions (
+            event_id INTEGER NOT NULL,
+            recipient_key TEXT NOT NULL,
+            suppressed_until TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY(event_id, recipient_key)
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS alert_convergence_cells (
+            cell_key TEXT PRIMARY KEY,
+            alert_id INTEGER NOT NULL REFERENCES alerts(id) ON DELETE CASCADE,
+            last_sent_at TEXT NOT NULL,
+            score REAL NOT NULL DEFAULT 0,
+            severity TEXT NOT NULL DEFAULT 'medium'
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS alert_evaluations (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            started_at TEXT NOT NULL,
+            duration_ms REAL NOT NULL DEFAULT 0,
+            events_considered INTEGER NOT NULL DEFAULT 0,
+            candidates INTEGER NOT NULL DEFAULT 0,
+            created INTEGER NOT NULL DEFAULT 0,
+            updated INTEGER NOT NULL DEFAULT 0,
+            rejection_counts TEXT NOT NULL DEFAULT '{}'
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS notification_channels (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id TEXT,
+            channel TEXT NOT NULL,
+            enabled INTEGER NOT NULL DEFAULT 0,
+            config TEXT NOT NULL DEFAULT '{}',
+            quiet_start TEXT,
+            quiet_end TEXT,
+            timezone TEXT NOT NULL DEFAULT 'UTC',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            UNIQUE(user_id, channel)
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS alert_deliveries (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            alert_id INTEGER NOT NULL REFERENCES alerts(id) ON DELETE CASCADE,
+            channel_id INTEGER REFERENCES notification_channels(id) ON DELETE SET NULL,
+            status TEXT NOT NULL DEFAULT 'pending',
+            attempts INTEGER NOT NULL DEFAULT 0,
+            next_attempt_at TEXT,
+            last_error TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )
+    """)
+    add_index(conn, "idx_alert_updates_alert", "alert_updates(alert_id, occurred_at DESC)")
+    add_index(conn, "idx_alert_evaluations_started", "alert_evaluations(started_at DESC)")
+    add_index(conn, "idx_alert_deliveries_retry", "alert_deliveries(status, next_attempt_at)")
+
+
+def _m021_alert_rule_matching(conn: sqlite3.Connection) -> None:
+    """Add optional structured matching criteria to alert rules."""
+    add_column(conn, "events", "region", "TEXT")
+    add_column(conn, "alert_rules", "exclude_keywords", "TEXT")
+    add_column(conn, "alert_rules", "country_codes", "TEXT")
+    add_column(conn, "alert_rules", "region", "TEXT")
+    add_column(conn, "alert_rules", "latitude", "REAL")
+    add_column(conn, "alert_rules", "longitude", "REAL")
+    add_column(conn, "alert_rules", "radius_km", "REAL")
+    add_column(conn, "alert_rules", "min_corroboration", "INTEGER")
+    add_column(conn, "alert_rules", "min_source_tier", "INTEGER")
+    add_column(conn, "alert_rules", "allow_low_tier_source", "INTEGER NOT NULL DEFAULT 0")
+    add_column(conn, "alert_rules", "muted_until", "TEXT")
+
+
 MIGRATIONS: list[Migration] = [
     Migration(1, "bootstrap_schema", _m001_bootstrap),
     Migration(2, "article_provenance", _m002_article_provenance),
@@ -962,6 +1072,9 @@ MIGRATIONS: list[Migration] = [
     Migration(16, "analyst_intelligence", _m016_analyst_intelligence),
     Migration(17, "alert_watchlists", _m017_alert_watchlists),
     Migration(18, "historical_explorer_indexes", _m018_historical_explorer_indexes),
+    Migration(19, "alert_rule_thresholds", _m019_alert_rule_thresholds),
+    Migration(20, "alert_lifecycle_and_operations", _m020_alert_lifecycle_and_operations),
+    Migration(21, "alert_rule_matching", _m021_alert_rule_matching),
 ]
 
 LATEST_VERSION = max(m.version for m in MIGRATIONS)

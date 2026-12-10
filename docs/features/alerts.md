@@ -1,68 +1,23 @@
 # Alerts
 
-Status: `IMPLEMENTED` (in-app delivery; no external notification
-channel exists).
+Status: **partially implemented**. Rule evaluation, an in-app inbox, lifecycle updates, diagnostics, and rule preview are present. External delivery and the complete planned UI remain outstanding.
 
-## Purpose
+## Rules and evaluation
 
-Tell the user when newly collected reporting matches what they care
-about — without alert fatigue from duplicates, syndication echoes,
-or stale stories.
+Rules support legacy single-country plus country-list, category/subcategory, region, radius, entity/alias, keyword and exclusion terms, severity/confidence/importance/magnitude, corroboration, source-tier, event-state, enabled, quiet-hours, and situation criteria. Keyword matching uses Unicode-aware token boundaries. Rule CRUD includes GET/POST/PATCH/DELETE; POST preview samples the preceding seven days and returns matched counts, gate counts, rejection reasons, and up to five events.
 
-## User-facing functionality
+Evaluation runs synchronously after ingestion. Candidate selection uses a seven-day bound, a per-rule activity watermark with overlap, latest reporting activity (`last_seen_at`/`updated_at`), and configurable maximum age. The old evaluation-wide cooldown is removed. Candidate rows are severity/importance/activity ranked, capped at a configurable 20 new alerts per evaluation, and matching rule IDs/reasons are retained in alert evidence. Suppression and entity mentions are preloaded for candidate event IDs.
 
-- Alert rules (country, category/subcategory, min severity,
-  confidence, magnitude, event state, entity, keywords) — create,
-  list, delete.
-- Alerts inbox with status transitions, per-user alert preferences
-  and sensitivity.
-- Saved searches alongside rules.
-- Signed-out use is allowed: rules store `user_id = NULL` (shared);
-  signed-in users' rules are theirs. (Known semantics — see
-  Limitations.)
+Configured global thresholds apply when a rule omits its threshold. Explicit rule severity and importance are honored. Tier 3/4 news is still gated unless a rule explicitly allows lower-tier sources. See [alert gates](../alert-gates.md).
 
-## Implementation
+## Lifecycle and diagnostics
 
-- Evaluation is **synchronous at the end of each ingestion cycle**
-  (`alerts/evaluator.py: evaluate_all_rules(limit=400)`), not a
-  separate daemon.
-- Gates, in order: recency window, importance floor, severity vs
-  per-user sensitivity, source tier, story phase, per-event
-  deduplication (`alert_event_suppressions`), global cooldown.
-- Freshness uses the event's latest known activity timestamp, falling
-  back in order through `last_seen_at`, `occurred_at`, `event_time`,
-  and `created_at`. Invalid preferred timestamps fall through to the
-  next valid value; naive values are interpreted as UTC. The SQL
-  candidate window uses the same field priority and ignores invalid
-  timestamp strings rather than allowing them to mask valid fallbacks.
-- Evaluator emits structured summary logs for start/completion and
-  counts for candidate events, enabled rules, freshness/rule rejects,
-  event deduplication and global cooldown exclusions. Rule/event values
-  that fail numeric/data parsing are skipped and logged without ending
-  the whole batch.
-  Full spec: [../alert-gates.md](../alert-gates.md).
-- API: `GET/POST /api/alert-rules`, `DELETE /api/alert-rules/{id}`,
-  `GET /api/alerts`, `POST /api/alerts/{id}/status`,
-  `GET/PUT /api/alerts/preferences`,
-  `GET/POST/DELETE /api/saved-searches` (`api/intelligence.py`).
-- Frontend: `AlertsView.jsx`, `AlertToast.jsx`.
+Severity/state/corroboration/casualty/magnitude escalation can update an existing alert and write timeline rows; withdrawn or stale fading events can auto-resolve. Alert snooze and temporary rule mute endpoints are present. Spatial convergence cells are keyed and deduped, with a 24-hour cooldown unless score/severity increases.
 
-## Database and external dependencies
+Endpoints include `GET/POST/PATCH/DELETE /api/alert-rules`, `POST /api/alert-rules/preview`, `GET /api/alerts` (cursor and filters), status/snooze actions, `GET /api/alerts/diagnostics`, and `GET /api/alerts/explain`. The existing `{items, by_status}` response is preserved with additive pagination metadata. Evaluation-run and lifecycle evidence are persisted.
 
-`alert_rules`, `alerts`, `alert_event_suppressions`,
-`user_alert_preferences`, `saved_searches`. No external delivery
-dependency (no email/webhook/push exists).
+## Database and limitations
 
-## Tests
+Migrations 19–21 are additive. New tables/columns cover rule thresholds/matching, matched rules, alert update history, convergence cells, recipient suppression keys, evaluation runs, notification channel configuration/delivery attempts, snooze, and lifecycle counters. Delivery channel persistence exists, but channel sending, retries, digests, quiet-hour delivery routing, test notifications, and Web Push service-worker integration are not implemented. No alert-channel secrets are configured in the repository.
 
-Backend alert-gate tests and `AlertsView`-adjacent suites; E2E
-covers the alerts surface render and accessibility.
-
-## Known limitations
-
-- Delivery is in-app only; nothing is pushed when the app is closed.
-- Anonymous rules are shared (`user_id = NULL`) — acceptable for the
-  single-operator deployment; must be revisited before any
-  multi-tenant use.
-- Evaluation happens on ingestion cycles, so with the scheduler off,
-  alerts only appear after manual collection runs.
+The frontend has not yet been upgraded to the full requested rule editor, live preview, advanced filters/pagination, grouped updates, snooze/mute controls, unread count, or critical-alert toast. The alert lifecycle E2E workflow and manual accessibility review are outstanding. Do not treat axe or automated tests as proof of WCAG conformance.

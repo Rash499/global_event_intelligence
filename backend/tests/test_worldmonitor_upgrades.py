@@ -88,7 +88,7 @@ def _alert_event(now, **overrides):
 
 def test_alert_recency_gate_uses_fake_clock():
     now = datetime(2026, 2, 1, tzinfo=timezone.utc)
-    ok, reason = alert_gate_decision(_alert_event(now - timedelta(minutes=16)), now=now)
+    ok, reason = alert_gate_decision(_alert_event(now - timedelta(hours=7)), now=now)
     assert (ok, reason) == (False, "recency_gate")
 
 
@@ -127,12 +127,11 @@ def test_alert_story_phase_and_event_dedup_gates():
     assert alert_gate_decision(_alert_event(now), now=now, last_event_alert_at=now - timedelta(minutes=5))[1] == "event_dedup"
 
 
-def test_global_cooldown_and_critical_override_only_for_high():
+def test_global_cooldown_is_not_applied_to_other_candidates():
     now = datetime(2026, 2, 1, tzinfo=timezone.utc)
     recent_alert = now - timedelta(seconds=20)
-    assert alert_gate_decision(_alert_event(now, severity=7), now=now, last_global_alert_at=recent_alert, last_global_severity=7)[1] == "global_cooldown"
-    assert alert_gate_decision(_alert_event(now, severity=9), now=now, last_global_alert_at=recent_alert, last_global_severity=7)[0] is True
-    assert alert_gate_decision(_alert_event(now, severity=9), now=now, last_global_alert_at=recent_alert, last_global_severity=9)[1] == "global_cooldown"
+    assert alert_gate_decision(_alert_event(now, severity=7), now=now, last_global_alert_at=recent_alert, last_global_severity=7) == (True, "allowed")
+    assert alert_gate_decision(_alert_event(now, severity=9), now=now, last_global_alert_at=recent_alert, last_global_severity=9) == (True, "allowed")
 
 
 def test_anomaly_z_score_bands():
@@ -233,3 +232,24 @@ def test_digest_snapshot_cache_age_and_invalidation(conn):
     assert read_snapshot("test-digest", max_age_seconds=60, now=now) is None
     invalidate_snapshots()
     assert read_snapshot("test-digest", now=now) is None
+
+
+def test_alert_keyword_matching_uses_unicode_word_boundaries_and_exclusions():
+    from app.alerts.evaluator import _matches
+
+    rule = {"keywords": "war", "exclude_keywords": "warehouse"}
+    assert _matches(rule, {"title": "A warehouse expansion", "summary": "", "country_code": "LK"})[0] is False
+    assert _matches(rule, {"title": "A war begins", "summary": "", "country_code": "LK"})[0] is True
+    assert _matches({"keywords": "café"}, {"title": "CAFÉ — report", "summary": ""})[0] is True
+
+
+def test_alert_country_radius_and_corroboration_rule_matching():
+    from app.alerts.evaluator import _matches
+
+    event = {"country_code": "LK", "latitude": 7.0, "longitude": 80.0,
+             "independent_source_count": 3, "title": "Incident", "summary": ""}
+    matching = {"country_codes": '["LK", "IN"]', "latitude": 7.0,
+                "longitude": 80.0, "radius_km": 20, "min_corroboration": 3}
+    assert _matches(matching, event)[0] is True
+    assert _matches({**matching, "radius_km": 1}, {**event, "longitude": 81.0})[0] is False
+    assert _matches({**matching, "min_corroboration": 4}, event)[0] is False
