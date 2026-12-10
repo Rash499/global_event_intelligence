@@ -1038,6 +1038,11 @@ def _m020_alert_lifecycle_and_operations(conn: sqlite3.Connection) -> None:
     add_index(conn, "idx_alert_deliveries_retry", "alert_deliveries(status, next_attempt_at)")
 
 
+def _m022_remove_unused_alert_recipient_suppressions(conn: sqlite3.Connection) -> None:
+    """Drop the unused recipient-suppression table after confirming no code references it."""
+    conn.execute("DROP TABLE IF EXISTS alert_recipient_suppressions")
+
+
 def _m021_alert_rule_matching(conn: sqlite3.Connection) -> None:
     """Add optional structured matching criteria to alert rules."""
     add_column(conn, "events", "region", "TEXT")
@@ -1075,6 +1080,7 @@ MIGRATIONS: list[Migration] = [
     Migration(19, "alert_rule_thresholds", _m019_alert_rule_thresholds),
     Migration(20, "alert_lifecycle_and_operations", _m020_alert_lifecycle_and_operations),
     Migration(21, "alert_rule_matching", _m021_alert_rule_matching),
+    Migration(22, "remove_unused_alert_recipient_suppressions", _m022_remove_unused_alert_recipient_suppressions),
 ]
 
 LATEST_VERSION = max(m.version for m in MIGRATIONS)

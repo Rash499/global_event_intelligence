@@ -1165,7 +1165,6 @@ class AlertRuleRequest(BaseModel):
     enabled: bool = True
     country_code: str | None = None
     country_codes: list[str] | None = Field(None, max_length=100)
-    region: str | None = Field(None, max_length=120)
     latitude: float | None = Field(None, ge=-90, le=90)
     longitude: float | None = Field(None, ge=-180, le=180)
     radius_km: float | None = Field(None, gt=0, le=20000)
@@ -1577,10 +1576,10 @@ def create_alert_rule(payload: AlertRuleRequest, user=Depends(get_optional_user)
             INSERT INTO alert_rules (
                 user_id, name, enabled, country_code, category, subcategory,
                 min_severity, min_confidence, min_magnitude, event_state, entity, keywords,
-                quiet_hours, situation_id, min_importance, country_codes, region,
+                quiet_hours, situation_id, min_importance, country_codes,
                 latitude, longitude, radius_km, exclude_keywords, min_corroboration,
                 min_source_tier, allow_low_tier_source
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 user["id"] if user else None,
@@ -1599,7 +1598,6 @@ def create_alert_rule(payload: AlertRuleRequest, user=Depends(get_optional_user)
                 payload.situation_id,
                 payload.min_importance,
                 json.dumps([code.upper() for code in payload.country_codes]) if payload.country_codes else None,
-                payload.region,
                 payload.latitude,
                 payload.longitude,
                 payload.radius_km,

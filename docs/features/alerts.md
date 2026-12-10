@@ -4,7 +4,7 @@ Status: **partially implemented**. Rule evaluation, an in-app inbox, lifecycle u
 
 ## Rules and evaluation
 
-Rules support legacy single-country plus country-list, category/subcategory, region, radius, entity/alias, keyword and exclusion terms, severity/confidence/importance/magnitude, corroboration, source-tier, event-state, enabled, quiet-hours, and situation criteria. Keyword matching uses Unicode-aware token boundaries. Rule CRUD includes GET/POST/PATCH/DELETE; POST preview samples the preceding seven days and returns matched counts, gate counts, rejection reasons, and up to five events.
+Rules support legacy single-country plus country-list, category/subcategory, radius, entity/alias, keyword and exclusion terms, severity/confidence/importance/magnitude, corroboration, source-tier, event-state, enabled, quiet-hours, and situation criteria. Region matching is intentionally not exposed because event region values are not reliably populated by ingestion. Keyword matching uses Unicode-aware token boundaries. Rule CRUD includes GET/POST/PATCH/DELETE; POST preview samples the preceding seven days and returns matched counts, gate counts, rejection reasons, and up to five events.
 
 Evaluation runs synchronously after ingestion. Candidate selection uses a seven-day bound, a per-rule activity watermark with overlap, latest reporting activity (`last_seen_at`/`updated_at`), and configurable maximum age. The old evaluation-wide cooldown is removed. Candidate rows are severity/importance/activity ranked, capped at a configurable 20 new alerts per evaluation, and matching rule IDs/reasons are retained in alert evidence. Suppression and entity mentions are preloaded for candidate event IDs.
 
