@@ -147,6 +147,62 @@ test("global map is a map-only, responsive workspace", async ({ page, request })
   expect(columns.trim().split(/\s+/)).toHaveLength(1);
 });
 
+test("workspace routes keep one main landmark and a valid skip-link target", async ({ page, request }) => {
+  await loginAndOpen(page, request);
+
+  const skipLink = page.getByRole("link", { name: "Skip to main content" });
+  await page.keyboard.press("Tab");
+  await expect(skipLink).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe("main-content");
+
+  const routeLabels = [
+    "Global Map",
+    "Events",
+    "Countries",
+    "Entities",
+    "Historical Intelligence",
+    "Analytics Overview",
+    "Alerts",
+    "Providers",
+    "Reports",
+    "System",
+    "Evaluation",
+    "Overview",
+  ];
+  const navigation = page.getByRole("navigation", { name: "Workspace" });
+
+  for (const label of routeLabels) {
+    await navigation.getByRole("button", { name: label, exact: true }).click();
+    await expect.poll(() => page.evaluate(() => {
+      const mains = [...document.querySelectorAll("main")];
+      const targets = document.querySelectorAll("#main-content");
+      const skip = document.querySelector('a.skip-link[href="#main-content"]');
+      return {
+        mainCount: mains.length,
+        targetCount: targets.length,
+        nestedMain: mains.some((main) => main.querySelector("main")),
+        targetIsMain: targets.length === 1 && targets[0].tagName === "MAIN",
+        skipTargetExists: Boolean(skip && document.getElementById("main-content")),
+      };
+    }), `landmark structure on ${label}`).toEqual({
+      mainCount: 1,
+      targetCount: 1,
+      nestedMain: false,
+      targetIsMain: true,
+      skipTargetExists: true,
+    });
+
+    const accessibility = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+      .analyze();
+    const serious = accessibility.violations.filter((violation) =>
+      ["critical", "serious"].includes(violation.impact || "")
+    );
+    expect(serious, `${label} axe violations: ${JSON.stringify(serious.map(({ id, nodes }) => ({ id, count: nodes.length })))}`).toEqual([]);
+  }
+});
+
 test("event queue opens the dedicated event investigation page", async ({ page, request }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await loginAndOpen(page, request);
@@ -158,6 +214,7 @@ test("event queue opens the dedicated event investigation page", async ({ page, 
   const title = (await eventLink.textContent())?.trim();
   await eventLink.click();
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  await expect(page.getByText("Operational priority", { exact: true })).toBeVisible();
 });
 
 test("mobile map stays clear of intelligence overlays", async ({ page, request }) => {

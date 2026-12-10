@@ -1,5 +1,5 @@
 """Viewport bounds for /api/map/events (frontend performance Phase 1)."""
-from tests.factories import insert_event
+from datetime import datetime, timezone
 
 # Factory PLACES cycle includes Japan (35.7, 139.7), Sri Lanka (7.9, 80.8),
 # Kenya (1.3, 36.8), Brazil (-14.2, -51.9), UK (54.7, -3.4) etc. Insert
@@ -7,12 +7,15 @@ from tests.factories import insert_event
 
 
 def located(conn, title, lat, lng, **overrides):
+    # Keep rows inside the endpoint's default 7-day window regardless of
+    # the calendar date on which this test suite runs.
+    timestamp = datetime.now(timezone.utc).isoformat()
     fields = {
         "title": title, "summary": "", "category": "conflict_security",
         "country": "X", "country_code": "JP", "latitude": lat, "longitude": lng,
         "location_precision": "exact", "severity": 5.0, "confidence": 0.5,
-        "importance": 5, "occurred_at": "2026-12-02T10:00:00Z",
-        "event_time": "2026-12-02T10:00:00Z", "created_at": "2026-12-02T10:00:00Z",
+        "importance": 5, "occurred_at": timestamp,
+        "event_time": timestamp, "created_at": timestamp,
     }
     fields.update(overrides)
     names = ",".join(fields)

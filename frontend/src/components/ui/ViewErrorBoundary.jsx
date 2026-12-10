@@ -29,7 +29,7 @@ export default class ViewErrorBoundary extends Component {
     const { error } = this.state;
     if (error) {
       return (
-        <main className="app app-page">
+        <div className="app app-page">
           <div className="ws-error" role="alert">
             <strong>This workspace hit an unexpected error</strong>
             <p>{error?.message || "Something went wrong while rendering this view."}</p>
@@ -41,7 +41,7 @@ export default class ViewErrorBoundary extends Component {
               Try again
             </button>
           </div>
-        </main>
+        </div>
       );
     }
     return this.props.children;

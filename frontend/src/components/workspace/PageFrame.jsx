@@ -1,13 +1,10 @@
 /**
- * Shared page frame for the non-map workspaces.
+ * Shared page frame for workspace routes.
  *
- * Every route outside the map repeated `<main className="app app-page">` with
- * no shared contract, so page padding, landmarks and the footer were decided
- * per case. This gives those routes one wrapper: a single `<main>` landmark,
- * consistent padding (owned by `.app-page`), and the same footer placement.
- *
- * The map route deliberately does not use this: its canvas is full-bleed and
- * has its own layout in MapView.
+ * Workspace pages share one main landmark, a unique skip-link target,
+ * consistent page styling, and the same footer placement. The map keeps its
+ * full-bleed layout inside this main; MapView itself is a non-semantic layout
+ * container so the route never creates a nested main landmark.
  */
 export default function PageFrame({ children, footer = null, className = "" }) {
   return (
