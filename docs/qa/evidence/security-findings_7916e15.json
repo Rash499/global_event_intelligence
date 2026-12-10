@@ -1,0 +1,179 @@
+{
+  "target_sha": "7916e15c0463ce434dc4e02c34782e7964596c10",
+  "source_boundary": "All source review and probes below use the archived exact-target tree at /tmp/gei-fullqa-7916e15. No application or dependency files were changed.",
+  "overall_security_disposition": "NOT CLEARED FOR PUBLIC PRODUCTION SIGN-OFF. One unauthenticated information disclosure is reproduced; the report HTML exporter preserves a javascript: href (potential stored script URL injection; browser execution was not tested); CSV formula cells are preserved; and forwarded-IP rate-limit trust is deployment-dependent. Scanner advisories and static findings are triaged separately from confirmed exploits.",
+  "fresh_findings": [
+    {
+      "id": "SEC-CURRENT-01",
+      "title": "Anonymous system-status endpoint discloses operational configuration",
+      "severity": "P2",
+      "status": "Confirmed on exact target with production-mode TestClient probe",
+      "evidence": {
+        "request": "Anonymous GET /api/system/status",
+        "status_code": 200,
+        "fields_present": ["database path", "migration/integrity/size details", "scheduler and AI configuration", "CORS origins", "demo/SSRF settings", "retention and version"],
+        "secret_or_bearer_token_observed": false,
+        "GET /api/health": 200,
+        "GET /docs": 404,
+        "GET /openapi.json": 404
+      },
+      "impact_boundary": "Operational metadata disclosure only in this probe; no credential, filesystem read, or data theft was demonstrated.",
+      "recommended_action": "Expose only minimal liveness publicly; require authorization for detailed diagnostics or redact sensitive operational fields in production."
+    },
+    {
+      "id": "SEC-CURRENT-02",
+      "title": "Forwarded-IP rate-limit identity can be rotated when all proxies are trusted",
+      "severity": "P2 conditional",
+      "status": "Configuration and synthetic behavior reproduced; deployment exposure unknown",
+      "evidence": {
+        "target_configuration": "backend/Dockerfile starts Uvicorn with --proxy-headers --forwarded-allow-ips *; docker-compose.yml publishes backend port 8000.",
+        "synthetic_probe": "With trust-all proxy headers, caller-supplied X-Forwarded-For values rotated rate-limit identity; a nonmatching trusted-host control did not.",
+        "external_ingress_or_proxy_checked": false
+      },
+      "impact_boundary": "A limiter bypass is plausible if an untrusted caller can reach the backend directly or if the edge forwards caller-supplied XFF unvalidated. A correctly isolated backend behind a proxy that overwrites XFF may mitigate it; production topology was unavailable.",
+      "recommended_action": "Restrict forwarded-header trust to explicit proxy addresses, prevent direct backend exposure, and verify that the ingress overwrites rather than appends untrusted identity headers."
+    },
+    {
+      "id": "SEC-CURRENT-03",
+      "title": "HTML report export preserves an untrusted javascript: source URL",
+      "severity": "P1 candidate; treat as high-priority until safely neutralized",
+      "status": "Unsafe anchor output reproduced; execution in a real browser was not tested",
+      "evidence": {
+        "synthetic_source_url": "javascript:alert(1)",
+        "article_normalization": "normalize_article() accepted the javascript: URL.",
+        "export_response": "GET /api/reports/{report_id}/export?format=html returned 200 with Content-Disposition inline and retained href=\"javascript:alert(1)\".",
+        "html_attribute_escaping": "Present, but escaping does not reject the javascript: scheme.",
+        "browser_execution": "Not tested"
+      },
+      "impact_boundary": "This is confirmed unsafe output and a credible stored script-URL injection path when an inline export is opened from the application origin. The audit did not verify browser execution, deployed origin/CSP enforcement, or a live untrusted-feed attack chain; do not label it a confirmed XSS exploit.",
+      "recommended_action": "Allowlist http/https at normalization and HTML rendering boundaries, render non-HTTP(S) URLs as plain text, and add a browser regression test. Review the permissive inline-script CSP separately."
+    },
+    {
+      "id": "SEC-CURRENT-04",
+      "title": "Report CSV preserves formula-prefixed event and source titles",
+      "severity": "P2 candidate",
+      "status": "Synthetic output reproduced; spreadsheet execution was not tested",
+      "evidence": {
+        "synthetic_title_shape": "=HYPERLINK(...) (synthetic only)",
+        "exporter": "Report CSV uses csv.writer; a formula-prefixed event title and source title were preserved in the CSV response.",
+        "http_content_disposition": "attachment"
+      },
+      "impact_boundary": "Spreadsheet applications may interpret formula-leading cells when an analyst opens an export. No spreadsheet application was launched, and no real user/provider data was used.",
+      "recommended_action": "Neutralize formula-leading cells (including =, +, -, and @, with leading whitespace/control handling appropriate to supported spreadsheet clients) and test round-trip exports. The separate evaluation-run CSV exporter was inspected but not probed for formula cells."
+    },
+    {
+      "id": "SEC-CURRENT-05",
+      "title": "Dependency advisories in development/test packages and backend test tooling",
+      "severity": "P2 supply-chain disposition required",
+      "status": "Reproduced by exact-target lockfile/requirements audits",
+      "evidence": {
+        "npm_production_tree": {"vulnerabilities": 0, "dependencies_count": 133},
+        "npm_full_tree": {"total": 7, "critical": 2, "moderate": 5, "high": 0, "affected_nodes": ["vitest", "tinypool", "@vitest/coverage-v8", "@vitest/mocker", "glob", "minimatch", "test-exclude"], "fix_requires_major_vitest_5_1_2": true},
+        "python": {"package": "pytest==8.4.2", "advisory": "PYSEC-2026-1845 / CVE-2025-71176 / GHSA-6w46-j5rx-g56g", "pip_audit_duplicate_rows": 2, "unique_advisories": 1, "reported_fixed_version": "9.0.3"},
+        "packaging": "backend/Dockerfile installs the complete backend/requirements.txt, which includes pytest.",
+        "container_package_inventory": "Not generated; Docker image was not built."
+      },
+      "impact_boundary": "These are package advisories, not proof of a remotely exploitable application path. Production-only npm audit is clean; pytest is test tooling but is installed into the configured backend image unless packaging is separated.",
+      "recommended_action": "Obtain owner disposition, update compatible tooling or separate test/runtime requirements, then rerun the exact lockfile audits and CI."
+    },
+    {
+      "id": "SEC-CURRENT-06",
+      "title": "SPA bearer token stored in localStorage",
+      "severity": "P2 design/threat-model risk",
+      "status": "Confirmed in exact-target source; exploit not demonstrated",
+      "evidence": {"source": "frontend/src/services/authSession.jsx reads and writes gei.auth.access_token through window.localStorage.", "backend_session_lifetime": "30 days", "xss_or_token_theft": "Not demonstrated"},
+      "impact_boundary": "Same-origin script execution can read this token; the audit did not establish an XSS source beyond the separate report-output concern and did not demonstrate token theft.",
+      "recommended_action": "Review token persistence/lifetime against the deployment threat model, CSP, session revocation, and any planned frontend remediation."
+    }
+  ],
+  "bandit": {
+    "tool": "Bandit 1.9.4",
+    "scope": "Archived backend/app Python source",
+    "scan_result_count": 85,
+    "severity_counts": {"HIGH": 1, "MEDIUM": 74, "LOW": 10},
+    "confidence_counts": {"HIGH": 12, "MEDIUM": 66, "LOW": 7},
+    "test_id_counts": {"B608": 71, "B314": 3, "B405": 2, "B105": 2, "B112": 2, "B311": 2, "B110": 2, "B324": 1},
+    "triage": [
+      {
+        "test_id": "B608",
+        "count": 71,
+        "result_severity": "MEDIUM",
+        "triage_status": "All reported sites manually reviewed by SQL-construction family and source file; no confirmed SQL injection found.",
+        "assessment": "The warnings are dynamic query strings assembled from fixed SQL fragments, bound parameter values, generated placeholder lists, compile-time/module constants, or identifier maps/tuples. In particular: case table names are selected from _ITEM_TABLES and patch fields come from a fixed tuple; migration identifiers come from a fixed migration tuple; RAG, interaction, alert-evaluator, report, and map ID lists produce only question-mark placeholders while binding every value; event ordering is selected from a Literal/constant mapping; alert list column names come from a fixed tuple; alert update columns come from validated Pydantic model fields; historical sort expressions are from EXPLORER_SORTS and direction collapses to ASC/DESC; filters append fixed predicates and bind user values.",
+        "review_caveat": "app/database/queries.py::select_events is a generic internal helper that accepts where_clause/order_clause strings. Its current app call sites pass fixed predicates and/or validated sort expressions; no current route forwards raw client SQL. Refactoring this helper to typed filters would reduce future misuse risk.",
+        "counts_by_file": {
+          "app/alerts/evaluator.py": 4,
+          "app/api/cases.py": 3,
+          "app/api/intelligence.py": 14,
+          "app/api/interactions.py": 3,
+          "app/database/db.py": 3,
+          "app/database/migrations.py": 1,
+          "app/database/queries.py": 1,
+          "app/evaluation/store.py": 3,
+          "app/intelligence/anomaly.py": 4,
+          "app/intelligence/historical.py": 11,
+          "app/intelligence/insights.py": 5,
+          "app/intelligence/situations.py": 3,
+          "app/rag/documents.py": 4,
+          "app/rag/indexer.py": 3,
+          "app/rag/retriever.py": 1,
+          "app/rag/service.py": 1,
+          "app/rag/vector_store.py": 2,
+          "app/realtime/queries.py": 1,
+          "app/reports/builder.py": 4
+        }
+      },
+      {
+        "test_id": "B314/B405",
+        "count": 5,
+        "result_severity": "3 MEDIUM B314 parse sites and 2 LOW B405 import sites",
+        "triage_status": "Residual defense-in-depth risk; not cleared as a false positive.",
+        "assessment": "ElementTree parses external provider XML in backend/app/ingestion/providers/context.py (OFAC and State Department; response caps 16 MB and 4 MB) and backend/app/ingestion/providers/structured.py (CAP; response cap 4 MB). Python 3.11.2 was used. Size caps reduce unbounded input; no malicious-entity/expansion execution test was run. No exploit was demonstrated.",
+        "recommended_action": "Consider defusedxml or explicit parser hardening and bounded-depth/entity regression tests, especially for configurable CAP feeds."
+      },
+      {
+        "test_id": "B324",
+        "count": 1,
+        "result_severity": "HIGH",
+        "triage_status": "Contextually a non-security use; scanner finding not an observed security weakness.",
+        "assessment": "MD5 in app/rag/embeddings.py::_hash_token creates deterministic feature-hash indices/signs for offline embeddings; it is not used for authentication, integrity, signatures, or secret storage. Collision quality is a feature-quality issue, not a cryptographic trust boundary here.",
+        "recommended_action": "Optionally mark hashlib.md5(..., usedforsecurity=False) to clarify intent and make scanner output less ambiguous."
+      },
+      {
+        "test_id": "B105",
+        "count": 2,
+        "result_severity": "LOW",
+        "triage_status": "False positive by value/context.",
+        "assessment": "One flagged string is the HTTP auth scheme label 'bearer'; the other is the UI mask marker '••••••'. Neither is a credential."
+      },
+      {
+        "test_id": "B112",
+        "count": 2,
+        "result_severity": "LOW",
+        "triage_status": "Reliability/observability concern in unreferenced legacy helpers; not a confirmed security exploit.",
+        "assessment": "Broad catch-and-continue occurs in app/ingestion/rss.py and app/ingestion/google_news.py. Repository search found no application or test call sites for these legacy functions; the registered providers in providers/news.py record and log failures instead.",
+        "recommended_action": "Remove or modernize unused helpers, or make their failure accounting explicit if they are reintroduced."
+      },
+      {
+        "test_id": "B311",
+        "count": 2,
+        "result_severity": "LOW",
+        "triage_status": "False positive for cryptographic-randomness risk.",
+        "assessment": "random.uniform is used only for provider retry jitter and scheduler start staggering, not tokens, secrets, or security decisions."
+      },
+      {
+        "test_id": "B110",
+        "count": 2,
+        "result_severity": "LOW",
+        "triage_status": "Cleanup-path suppression; not a confirmed security issue.",
+        "assessment": "Exceptions are suppressed while closing optional SQLite/vector-store handles so cleanup does not raise."
+      }
+    ],
+    "summary": "Bandit triage is complete for all 85 emitted results. No SQL injection or credential issue was confirmed from these alerts. XML parsing remains a defense-in-depth hardening lead; B608 warnings are explained by reviewed construction patterns and current call sites."
+  },
+  "limitations": [
+    "No dynamic penetration test, live provider call, production network scan, browser execution of the report URL, or container image scan was performed.",
+    "Bandit is a static pattern scanner; triage does not prove the absence of all security defects.",
+    "The evaluation-run CSV exporter was inspected but not subjected to a synthetic formula-injection probe."
+  ]
+}

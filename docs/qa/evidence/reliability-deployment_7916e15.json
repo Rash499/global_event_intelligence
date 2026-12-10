@@ -1,0 +1,69 @@
+{
+  "target_sha": "7916e15c0463ce434dc4e02c34782e7964596c10",
+  "deployment_assessment": {
+    "verdict": "Not validated for production deployment",
+    "docker_available": false,
+    "podman_available": false,
+    "compose_schema_validation": "not run",
+    "image_build_or_container_start": "not run",
+    "production_frontend_artifact_served": "not run",
+    "production_reverse_proxy_tls_or_ingress": "not tested",
+    "live_provider_or_external_ai_service": "not tested",
+    "backup_restore_rpo_rto_drill": "not run"
+  },
+  "static_configuration_review": {
+    "backend_dockerfile": {
+      "non_root_user": true,
+      "healthcheck_directive": true,
+      "installs_complete_requirements_file": true,
+      "uvicorn_proxy_headers_enabled": true,
+      "forwarded_allow_ips": "*",
+      "assessment": "Non-root and healthcheck directives are present but were not executed in a built image. Trusting forwarded headers from all peers requires a correctly isolated backend/proxy boundary."
+    },
+    "docker_compose": {
+      "backend_host_port": "8000:8000",
+      "frontend_image": "node:22.22.2",
+      "frontend_command": "npm install && npm run dev -- --host 0.0.0.0",
+      "assessment": "This Compose frontend is a Vite development server with a source bind mount, not a verified production-serving artifact. Compose itself was not run."
+    }
+  },
+  "isolated_database_probes": {
+    "database_engine": "SQLite 3.40.1",
+    "registered_and_applied_migrations": 23,
+    "latest_applied_version": 23,
+    "second_init_noop": true,
+    "integrity_check": "ok",
+    "foreign_key_violations": 0,
+    "concurrent_writes": {"threads": 8, "attempted": 200, "succeeded": 200, "errors": 0},
+    "migration_failure_rollback_unit_tests": "covered by backend suite",
+    "operational_backup_or_restore": "not tested",
+    "production_database": "not used"
+  },
+  "reliability_observations": [
+    {
+      "id": "REL-TEST-ORDER-01",
+      "status": "reproduced test-isolation failure",
+      "details": "Reordered provider/pipeline selection: 40 passed, 1 failed because a prior test left runner._last_run['rss'] set. The failing test passed alone; normal full backend suite passed 472/472.",
+      "classification": "Test-order reliability defect, not a demonstrated application runtime defect."
+    },
+    {
+      "id": "REL-PROXY-01",
+      "status": "conditional deployment risk",
+      "details": "Trust-all forwarded headers let synthetic X-Forwarded-For values rotate the rate-limit identity. Actual deployed proxy trust boundary is unknown.",
+      "cross_reference": "security-findings_7916e15.json"
+    },
+    {
+      "id": "REL-CI-CTRL-01",
+      "status": "unverified",
+      "details": "Exact-target Actions run 48522834241 passed all three jobs. GitHub branch-protection endpoint returned HTTP 403, so required-check enforcement could not be confirmed."
+    }
+  ],
+  "unverified_operational_areas": [
+    "No production install/build/start or service restart/recovery behavior.",
+    "No TLS termination, ingress origin, proxy header sanitization, secrets injection/rotation, or firewall boundary.",
+    "No persistence-volume behavior, backup retention, restore from backup, rollback, or disaster-recovery objective.",
+    "No multi-worker/replica rate-limit coordination; the implementation is process-local and the test setup was single-node SQLite.",
+    "No actual live provider availability, credential rotation, external AI, or Qdrant service behavior."
+  ],
+  "raw_evidence": ["/tmp/gei-fullqa-7916e15-db-probe.db", "/tmp/gei-fullqa-7916e15-branch-protection.err", "/tmp/gei-fullqa-7916e15-ci-jobs.json"]
+}

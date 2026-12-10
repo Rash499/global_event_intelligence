@@ -1,0 +1,107 @@
+{
+  "manifest_version": 1,
+  "target": {
+    "repository": "Rash499/global_event_intelligence",
+    "ref": "origin/master",
+    "commit": "7916e15c0463ce434dc4e02c34782e7964596c10",
+    "tree": "b3146f1d35d9cd6151b6197f244453f7745191fb",
+    "archive": {
+      "method": "git archive",
+      "tracked_file_count": 708,
+      "uncompressed_tar_bytes": 59043840,
+      "sha256": "3a9f2d551429599793085866b43ca0b0daf40f0d80784f69b68d8d44714d13d5",
+      "extracted_source_payload_bytes_at_capture": 58627817
+    }
+  },
+  "audit_context": {
+    "authoritative_session_date": "2026-12-01 UTC",
+    "artifact_timestamp_note": "Exact-target GitHub and sandbox records contain 2026-12-10 timestamps; these are preserved and are future-dated relative to the authoritative session date. Discrepancy unresolved.",
+    "isolated_source_path": "/tmp/gei-fullqa-7916e15",
+    "active_checkout_branch": "arena/7f336f59-global-event-intelligence",
+    "active_checkout_head": "bfdc4e8f00a138603ed25cd71ae75d5eda4ef68f",
+    "change_scope": "Read-only with respect to application, test, dependency, migration, and lockfile source. QA report/evidence documentation only; unrelated pre-existing worktree changes were preserved.",
+    "container_runtime_available": false,
+    "local_browser_e2e_available": false,
+    "human_accessibility_review_performed": false,
+    "production_deployment_or_restore_drill_performed": false
+  },
+  "summary": {
+    "backend": "472 passed; 79.28% line coverage, 66.05% branches, 76.22% combined coverage.py total; normal-order full suite.",
+    "frontend": "340 passed across 49 files; 88.92% statements/lines, 75.42% branches, 68.39% functions.",
+    "github_actions": "Run 48522834241 at exact target SHA passed Backend tests, Frontend checks, and E2E smoke/accessibility (17 E2E tests). Branch-protection enforcement unknown (API 403).",
+    "release_disposition": "Not cleared for public production sign-off; see report for confirmed findings, candidates, conditional deployment risks, and verification gaps.",
+    "intelligence_evaluation": "Development 28/42 whole-case checks passed; held-out 4/8. Not accepted for unattended or consequential decision-making."
+  },
+  "artifacts": [
+    {
+      "path": "docs/qa/FULL_PROJECT_QA_REPORT_2026-12-10.md",
+      "kind": "primary report",
+      "bytes": 21885,
+      "sha256": "13f0f7c3a78b0285d08fcb1df233817cf1fbb27de257bd46f64f4b1be6b64058"
+    },
+    {
+      "path": "docs/qa/evidence/api-db-contracts_7916e15.json",
+      "kind": "exact-target API/database contract and synthetic export probes",
+      "bytes": 9507,
+      "sha256": "caf7c35463784630898a1b2cc9d39c6a715722bdc388f50332fe8c7e534e8c56"
+    },
+    {
+      "path": "docs/qa/evidence/backend-results_7916e15.md",
+      "kind": "backend test, lint, coverage, and test-order evidence",
+      "bytes": 3787,
+      "sha256": "f4587e4275f97a43e3eb3621766e2a38c4a7e31321c04ef315584a8aff25485b"
+    },
+    {
+      "path": "docs/qa/evidence/ci-accessibility_7916e15.json",
+      "kind": "exact-SHA CI and accessibility verification limits",
+      "bytes": 2648,
+      "sha256": "b0db4bae3c004fe37384f3751f524f1f1735492b4dc3c2fbe80f4ba81b751b09"
+    },
+    {
+      "path": "docs/qa/evidence/frontend-results_7916e15.md",
+      "kind": "frontend tests, lint, build, bundle, and browser limitations",
+      "bytes": 3299,
+      "sha256": "d4dd80904afadcc823cb0f68a57e84d32c6d9c470ae161fc4a90316e0f33a2e3"
+    },
+    {
+      "path": "docs/qa/evidence/intelligence-evaluation_7916e15.json",
+      "kind": "development and held-out deterministic evaluation",
+      "bytes": 4191,
+      "sha256": "1ab5be93c31ac4e0b007e3c93712fc47e32f2e0c947c9953d13909f0f249d5d2"
+    },
+    {
+      "path": "docs/qa/evidence/performance-benchmarks_7916e15.json",
+      "kind": "synthetic backend, transfer, and frontend bundle measurements",
+      "bytes": 2316,
+      "sha256": "539e1bc9dfd9951b5a4c02764a104b2e288567e3b7eda0637217f9bdac234238"
+    },
+    {
+      "path": "docs/qa/evidence/prior-findings_7916e15.md",
+      "kind": "20 historical-finding revalidation matrix with current-target evidence",
+      "bytes": 9164,
+      "sha256": "8813ef8704efa77d86fc2b6d2fbaca155f24f1def15896a1ba0ba46a9f376c3e"
+    },
+    {
+      "path": "docs/qa/evidence/reliability-deployment_7916e15.json",
+      "kind": "isolated SQLite, static deployment, and operational limitations",
+      "bytes": 3627,
+      "sha256": "5c1ce86537e12ef67dc0e9fc67d051c0a72814653b10f1e563bc942436351aac"
+    },
+    {
+      "path": "docs/qa/evidence/security-findings_7916e15.json",
+      "kind": "fresh security findings and complete Bandit triage",
+      "bytes": 13810,
+      "sha256": "8270ea12cd9c1b6977bf25efe640edc1f00d78b60227aa168e2330f43cd42432"
+    }
+  ],
+  "manifest_hashing": {
+    "self_hash_included": false,
+    "reason": "The manifest excludes its own digest to avoid a self-referential hash. Verify this file independently with SHA-256.",
+    "scope_note": "The artifacts array covers the report and nine exact-target evidence summaries created or updated for this audit. Other pre-existing historical QA reports and screenshot evidence under docs/qa are intentionally outside this exact-target manifest."
+  },
+  "source_and_test_limitations": [
+    "All local tests, source review, and probes used the isolated target archive, not active-checkout source.",
+    "No production image/container build or deployment, live provider, external AI service, production database, browser exploit execution, spreadsheet execution, dynamic penetration test, or production network scan.",
+    "A green test/CI result is limited to exercised cases; report and companion evidence distinguish current-target verification from historical signals and unverified areas."
+  ]
+}

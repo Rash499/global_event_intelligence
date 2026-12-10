@@ -1,0 +1,413 @@
+{
+  "target_sha": "7916e15c0463ce434dc4e02c34782e7964596c10",
+  "source": "OpenAPI generated from the archived exact-target source tree; active-checkout application files were not imported.",
+  "openapi": {
+    "path_count": 104,
+    "http_operation_count": 116,
+    "path_methods": {
+      "/api/auth/register": [
+        "POST"
+      ],
+      "/api/auth/login": [
+        "POST"
+      ],
+      "/api/auth/me": [
+        "GET"
+      ],
+      "/api/auth/logout": [
+        "POST"
+      ],
+      "/api/health": [
+        "GET"
+      ],
+      "/api/intelligence/explore": [
+        "GET"
+      ],
+      "/api/intelligence/history": [
+        "GET"
+      ],
+      "/api/intelligence/trends": [
+        "GET"
+      ],
+      "/api/intelligence/categories/history": [
+        "GET"
+      ],
+      "/api/intelligence/countries/history": [
+        "GET"
+      ],
+      "/api/intelligence/compare": [
+        "POST"
+      ],
+      "/api/intelligence/events/{event_id}/timeline": [
+        "GET"
+      ],
+      "/api/intelligence/events/{event_id}/related": [
+        "GET"
+      ],
+      "/api/intelligence/events/{event_id}/sources": [
+        "GET"
+      ],
+      "/api/events": [
+        "GET"
+      ],
+      "/api/events/latest": [
+        "GET"
+      ],
+      "/api/events/history": [
+        "GET"
+      ],
+      "/api/events/{event_id}": [
+        "GET"
+      ],
+      "/api/events/{event_id}/timeline": [
+        "GET"
+      ],
+      "/api/events/{event_id}/image": [
+        "GET"
+      ],
+      "/api/events/seed": [
+        "POST"
+      ],
+      "/api/countries/{country_code}": [
+        "GET"
+      ],
+      "/api/countries/{country_code}/intelligence": [
+        "GET"
+      ],
+      "/api/statistics/global": [
+        "GET"
+      ],
+      "/api/statistics/overview": [
+        "GET"
+      ],
+      "/api/ingestion/run": [
+        "POST"
+      ],
+      "/api/ingestion/status": [
+        "GET"
+      ],
+      "/api/interactions/summary": [
+        "GET"
+      ],
+      "/api/events/{event_id}/interactions": [
+        "GET"
+      ],
+      "/api/events/{event_id}/like": [
+        "POST"
+      ],
+      "/api/events/{event_id}/comments": [
+        "POST"
+      ],
+      "/api/events/{event_id}/comments/{comment_id}": [
+        "DELETE"
+      ],
+      "/api/ai/evidence": [
+        "POST"
+      ],
+      "/api/ai/index": [
+        "POST"
+      ],
+      "/api/dashboard/overview": [
+        "GET"
+      ],
+      "/api/intelligence-gaps": [
+        "GET"
+      ],
+      "/api/providers": [
+        "GET"
+      ],
+      "/api/providers/history": [
+        "GET"
+      ],
+      "/api/taxonomy": [
+        "GET"
+      ],
+      "/api/search": [
+        "GET"
+      ],
+      "/api/countries/{country_code}/risk": [
+        "GET"
+      ],
+      "/api/countries": [
+        "GET"
+      ],
+      "/api/convergence": [
+        "GET"
+      ],
+      "/api/spatial-convergence": [
+        "GET"
+      ],
+      "/api/anomalies": [
+        "GET"
+      ],
+      "/api/anomalies/{anomaly_id}/dismiss": [
+        "POST"
+      ],
+      "/api/entities": [
+        "GET"
+      ],
+      "/api/entities/{entity_id}": [
+        "GET"
+      ],
+      "/api/entities/{entity_id}/graph": [
+        "GET"
+      ],
+      "/api/entity-relationships/{relationship_id}": [
+        "PATCH"
+      ],
+      "/api/alerts/web-push/public-key": [
+        "GET"
+      ],
+      "/api/alerts/channels": [
+        "GET",
+        "POST"
+      ],
+      "/api/alerts/channels/{channel_id}/test": [
+        "POST"
+      ],
+      "/api/alerts/preferences": [
+        "GET",
+        "PUT"
+      ],
+      "/api/alerts": [
+        "GET"
+      ],
+      "/api/alerts/diagnostics": [
+        "GET"
+      ],
+      "/api/alerts/explain": [
+        "GET"
+      ],
+      "/api/alerts/{alert_id}/status": [
+        "POST"
+      ],
+      "/api/alerts/{alert_id}/snooze": [
+        "POST"
+      ],
+      "/api/alert-rules/{rule_id}/mute": [
+        "POST"
+      ],
+      "/api/alerts/{alert_id}/assign": [
+        "POST"
+      ],
+      "/api/alert-rules": [
+        "GET",
+        "POST"
+      ],
+      "/api/alert-rules/{rule_id}": [
+        "DELETE",
+        "PATCH"
+      ],
+      "/api/alert-rules/preview": [
+        "POST"
+      ],
+      "/api/saved-searches": [
+        "GET",
+        "POST"
+      ],
+      "/api/saved-searches/{search_id}": [
+        "DELETE"
+      ],
+      "/api/reports": [
+        "GET",
+        "POST"
+      ],
+      "/api/system/status": [
+        "GET"
+      ],
+      "/api/reports/{report_id}/export": [
+        "GET"
+      ],
+      "/api/map/events": [
+        "GET"
+      ],
+      "/api/evaluation/datasets": [
+        "GET"
+      ],
+      "/api/evaluation/runs": [
+        "GET",
+        "POST"
+      ],
+      "/api/evaluation/runs/{run_id}": [
+        "GET"
+      ],
+      "/api/evaluation/runs/{run_id}/failures": [
+        "GET"
+      ],
+      "/api/evaluation/compare": [
+        "GET"
+      ],
+      "/api/evaluation/runs/{run_id}/export": [
+        "GET"
+      ],
+      "/api/realtime/health": [
+        "GET"
+      ],
+      "/api/realtime/updates": [
+        "GET"
+      ],
+      "/api/realtime/statistics": [
+        "GET"
+      ],
+      "/api/realtime/heatmap": [
+        "GET"
+      ],
+      "/api/realtime/notifications": [
+        "GET"
+      ],
+      "/api/situations": [
+        "GET",
+        "POST"
+      ],
+      "/api/situations/discover": [
+        "POST"
+      ],
+      "/api/situations/{situation_id}": [
+        "GET",
+        "PATCH"
+      ],
+      "/api/situations/{situation_id}/events": [
+        "POST"
+      ],
+      "/api/situations/{situation_id}/merge": [
+        "POST"
+      ],
+      "/api/situations/{situation_id}/split": [
+        "POST"
+      ],
+      "/api/situations/{situation_id}/notes": [
+        "POST"
+      ],
+      "/api/events/{event_id}/claims": [
+        "GET"
+      ],
+      "/api/events/{event_id}/claims/extract": [
+        "POST"
+      ],
+      "/api/claims/{claim_id}": [
+        "PATCH"
+      ],
+      "/api/cases": [
+        "GET",
+        "POST"
+      ],
+      "/api/cases/{case_id}": [
+        "DELETE",
+        "GET",
+        "PATCH"
+      ],
+      "/api/cases/{case_id}/items": [
+        "POST"
+      ],
+      "/api/cases/{case_id}/items/{item_row_id}": [
+        "DELETE"
+      ],
+      "/api/geoint/events.geojson": [
+        "GET"
+      ],
+      "/api/geoint/situations.geojson": [
+        "GET"
+      ],
+      "/api/early-warning": [
+        "GET"
+      ],
+      "/api/impact/countries/{country_code}": [
+        "GET"
+      ],
+      "/api/graph/explore": [
+        "GET"
+      ],
+      "/api/system/pipeline-stages": [
+        "GET"
+      ],
+      "/api/weather/health": [
+        "GET"
+      ],
+      "/api/weather/global": [
+        "POST"
+      ],
+      "/": [
+        "GET"
+      ]
+    },
+    "generated_api_types": {
+      "generation_succeeded": true,
+      "path_count": 104,
+      "drift": false
+    }
+  },
+  "production_mode_smoke": {
+    "anonymous_get_api_health": {
+      "status": 200,
+      "minimal_liveness": true
+    },
+    "anonymous_get_api_system_status": {
+      "status": 200,
+      "database_path_field_present": true,
+      "migration_integrity_size_and_operational_configuration_present": true,
+      "credential_or_bearer_token_observed": false
+    },
+    "get_docs": 404,
+    "get_openapi_json": 404,
+    "database_probe_integrity": "ok"
+  },
+  "route_contract_checks": {
+    "retired_ai_query": {
+      "method": "POST",
+      "path": "/api/ai/query",
+      "status": 404
+    },
+    "current_rag_routes": [
+      "/api/ai/evidence",
+      "/api/ai/index"
+    ],
+    "ai_report_section_reference": "reports/builder.py _ai_section refers to retired POST /api/ai/query (documented current-source drift)."
+  },
+  "synthetic_report_export_probe": {
+    "report_creation_status": 200,
+    "html_export": {
+      "status": 200,
+      "content_type": "text/html; charset=utf-8",
+      "content_disposition": "inline",
+      "javascript_href_preserved": true,
+      "browser_execution_tested": false
+    },
+    "csv_export": {
+      "status": 200,
+      "content_disposition": "attachment",
+      "formula_prefixed_event_title_preserved": true,
+      "formula_prefixed_source_title_preserved": true
+    },
+    "synthetic_values": {
+      "article_url": "javascript:alert(1)",
+      "formula_title_shape": "=HYPERLINK(...)",
+      "real_user_or_live_provider_data_used": false
+    },
+    "separate_evaluation_run_csv_formula_probe": "not performed; code path inspected and uses csv.writer."
+  },
+  "sqlite_probe": {
+    "registered_migrations": 23,
+    "applied_migrations": 23,
+    "current_version": 23,
+    "second_init_noop": true,
+    "integrity_check": "ok",
+    "foreign_key_violations": 0,
+    "concurrent_writes": {
+      "threads": 8,
+      "attempted": 200,
+      "succeeded": 200,
+      "errors": 0
+    },
+    "restore_or_rollback_drill": "not run"
+  },
+  "selected_regression_evidence": {
+    "security_alert_report_status_test_selection": "62 passed, 82 deselected; one Starlette/httpx TestClient deprecation warning.",
+    "alert_channels_followups_situations_selection": "41 passed; one Starlette/httpx TestClient deprecation warning."
+  },
+  "limitations": [
+    "FastAPI/TestClient and disposable SQLite only; no production database or live providers.",
+    "No real browser execution of HTML export link; output preservation is proven, script execution is not.",
+    "No deployment ingress or reverse-proxy configuration was available.",
+    "Paths and response details are intentionally redacted in this evidence file."
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "target_sha": "7916e15c0463ce434dc4e02c34782e7964596c10",
+  "engine": "deterministic",
+  "dataset_runs": {
+    "development": {
+      "run_id": "eval-20261210T102641Z-e03482ab",
+      "dataset": "golden_dev",
+      "version": "1.1.0",
+      "split": "development",
+      "cases": 42,
+      "reviewed_cases": 41,
+      "unreviewed_cases": 1,
+      "duplicate_pairs": 10,
+      "source_scenarios": 5,
+      "counts": {"passed_cases": 28, "failed_cases": 14, "errors": 0, "skipped": 0},
+      "metrics": {
+        "classification_accuracy": 0.7857,
+        "classification_macro_f1": 0.582,
+        "classification_weighted_f1": 0.8083,
+        "deduplication": {"precision": 1.0, "recall": 0.2, "f1": 0.3333, "false_negative_rate": 0.8, "tp": 1, "fp": 0, "fn": 4, "tn": 5},
+        "clustering": {"pairwise_precision": 0.6667, "pairwise_recall": 0.25, "pairwise_f1": 0.3636, "purity": 0.9762, "adjusted_rand_index": 0.3604},
+        "geography": {"country_accuracy": 0.8529, "country_cases": 34, "unresolved_accuracy": 0.875, "unresolved_cases": 8, "coordinate_validity": 1.0, "coordinate_error_km_mean": 597.21, "coordinate_error_km_median": 0.39},
+        "importance": {"mae": 1.5714, "rmse": 2.0471, "spearman": 0.5192, "exact_accuracy": 0.2143, "within_one_accuracy": 0.5476, "band_accuracy": 0.619},
+        "confidence_calibration": {"brier_score": 0.2275, "ece": 0.1373},
+        "source_verification": {"accuracy": 1.0, "scenarios": 5},
+        "runtime_ms": {"mean": 10.803, "median": 4.89, "p95": 21.151}
+      },
+      "failed_case_ids": ["dev-008", "dev-014", "dev-004", "dev-013", "dev-023", "dev-024", "dev-021", "dev-012", "dev-026", "dev-032", "dev-029", "dev-036", "dev-037", "dev-038"],
+      "multilingual_tag": {"cases": 2, "passed": 2, "pass_rate": 1.0},
+      "baseline_comparison": "Measured development metrics matched the checked-in baseline; this is a non-regression comparison, not evidence that absolute quality is sufficient."
+    },
+    "held_out": {
+      "run_id": "eval-20261210T102641Z-199e40f5",
+      "dataset": "golden_holdout",
+      "version": "1.0.0",
+      "split": "held_out",
+      "cases": 8,
+      "reviewed_cases": 8,
+      "unreviewed_cases": 0,
+      "duplicate_pairs": 1,
+      "source_scenarios": 1,
+      "counts": {"passed_cases": 4, "failed_cases": 4, "errors": 0, "skipped": 0},
+      "metrics": {
+        "classification_accuracy": 0.625,
+        "classification_macro_f1": 0.4545,
+        "classification_weighted_f1": 0.625,
+        "deduplication": {"precision": 0.0, "recall": 0.0, "f1": 0.0, "tp": 0, "fp": 0, "fn": 0, "tn": 1},
+        "clustering": {"pairwise_precision": 0.0, "pairwise_recall": 0.0, "pairwise_f1": 0.0, "purity": 1.0, "adjusted_rand_index": 1.0},
+        "geography": {"country_accuracy": 0.8333, "country_cases": 6, "unresolved_accuracy": 1.0, "unresolved_cases": 2, "coordinate_validity": 1.0, "coordinate_error_km_mean": 0.49, "coordinate_error_km_median": 0.46},
+        "importance": {"mae": 2.25, "rmse": 2.7839, "spearman": -0.1494, "exact_accuracy": 0.25, "within_one_accuracy": 0.375, "band_accuracy": 0.375},
+        "confidence_calibration": {"brier_score": 0.1999, "ece": 0.3357},
+        "source_verification": {"accuracy": 1.0, "scenarios": 1},
+        "runtime_ms": {"mean": 32.408, "median": 13.587, "p95": 174.949}
+      },
+      "failed_case_ids": ["hold-006", "hold-003", "hold-004", "hold-005"]
+    }
+  },
+  "interpretation": {
+    "quality_disposition": "Not accepted as evidence for unattended or consequential decision-making. Human review remains required until absolute thresholds are defined and a larger reviewed holdout meets them.",
+    "limits": ["42 development cases include one unreviewed case.", "Eight held-out cases are too few for a generalization claim.", "Evaluation CLI completion exit status is zero even when cases fail; check case counts and metrics, not process exit alone.", "These curated fixtures do not establish real-world incident truth or live provider coverage."]
+  },
+  "raw_logs": ["/tmp/gei-fullqa-7916e15-eval-dev.json", "/tmp/gei-fullqa-7916e15-eval-holdout.json", "/tmp/gei-fullqa-7916e15-eval-dev.log", "/tmp/gei-fullqa-7916e15-eval-holdout.log"]
+}

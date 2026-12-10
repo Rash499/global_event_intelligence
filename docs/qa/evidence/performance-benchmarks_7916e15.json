@@ -1,0 +1,39 @@
+{
+  "target_sha": "7916e15c0463ce434dc4e02c34782e7964596c10",
+  "environment": {"os": "Debian 12", "python": "3.11.2", "node": "22.22.3", "npm": "10.9.8", "sqlite": "3.40.1", "cpu_count": 2, "memory_approx_gb": 4},
+  "measurements": [
+    {
+      "name": "Alert evaluator synthetic SQLite benchmark",
+      "test_result": "3 passed, 1 Starlette TestClient deprecation warning; 12.45 s for selected performance tests",
+      "workload": {"events": 5000, "matching_rules": 50, "alerts_created": 5000, "rule_matches": 250000},
+      "elapsed_seconds": 10.261,
+      "interpretation": "Single isolated SQLite microbenchmark on a 2-vCPU/~4-GB sandbox. Not an SLA, production load test, or capacity guarantee."
+    },
+    {
+      "name": "Map response transfer-size probe",
+      "workload": {"synthetic_events": 1500, "coordinate_precision_rows": 1200, "country_only_rows": 300},
+      "decoded_bytes": 796906,
+      "gzip_bytes": 26133,
+      "compression_ratio": 30.49,
+      "interpretation": "All 1,500 synthetic events were returned. Text compressibility is fixture-dependent; no real user/provider payload was measured."
+    },
+    {
+      "name": "Frontend production build bundle budget",
+      "build_status": "pass with Vite large-chunk warning",
+      "eager_entry_gzip_kb_budget_tool": 128.5,
+      "eager_budget_kb": 250,
+      "eager_budget_status": "pass",
+      "lazy_globe_raw_kb_budget_tool": 1717.2,
+      "lazy_globe_gzip_kb_budget_tool": 489.9,
+      "vite_globe_raw_kb": 1758.37,
+      "vite_globe_gzip_kb": 501.67,
+      "interpretation": "The budget script and Vite build report different compressed sizes due to different accounting; figures are intentionally not conflated. Globe is lazy-loaded and excluded from the eager-JS budget, but still large on first map use."
+    }
+  ],
+  "not_measured": [
+    "Browser Web Vitals, field telemetry, map-ready latency on a physical device, cold/warm CDN behavior, and low-end mobile hardware.",
+    "Production database throughput, sustained/soak behavior, production p95/p99 route latency, and multi-instance scaling.",
+    "Live upstream provider latency or failure rates."
+  ],
+  "raw_logs": ["/tmp/gei-fullqa-7916e15-benchmarks-isolated.log", "/tmp/gei-fullqa-7916e15-backend-performance.log", "/tmp/gei-fullqa-7916e15-frontend-build-bundle.log"]
+}
