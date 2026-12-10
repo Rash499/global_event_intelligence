@@ -4,7 +4,7 @@ import App from "./App";
 import { AuthProvider } from "./components/auth/AuthContext";
 import "./styles/index.css";
 
-if (window.location.protocol === "https:" && "serviceWorker" in navigator) {
+if (window.isSecureContext && "serviceWorker" in navigator) {
   navigator.serviceWorker.register("/service-worker.js").catch(() => {
     // Push is optional; failure must not prevent the application from rendering.
   });

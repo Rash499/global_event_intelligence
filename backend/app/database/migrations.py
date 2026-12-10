@@ -1043,6 +1043,16 @@ def _m022_remove_unused_alert_recipient_suppressions(conn: sqlite3.Connection) -
     conn.execute("DROP TABLE IF EXISTS alert_recipient_suppressions")
 
 
+def _m023_alert_vapid_keys(conn: sqlite3.Connection) -> None:
+    """Persist the server-side VAPID keypair used for Web Push subscriptions."""
+    conn.execute("""CREATE TABLE IF NOT EXISTS alert_vapid_keys (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        private_key_pem TEXT NOT NULL,
+        public_key TEXT NOT NULL,
+        created_at TEXT NOT NULL
+    )""")
+
+
 def _m021_alert_rule_matching(conn: sqlite3.Connection) -> None:
     """Add optional structured matching criteria to alert rules."""
     add_column(conn, "events", "region", "TEXT")
@@ -1081,6 +1091,7 @@ MIGRATIONS: list[Migration] = [
     Migration(20, "alert_lifecycle_and_operations", _m020_alert_lifecycle_and_operations),
     Migration(21, "alert_rule_matching", _m021_alert_rule_matching),
     Migration(22, "remove_unused_alert_recipient_suppressions", _m022_remove_unused_alert_recipient_suppressions),
+    Migration(23, "alert_vapid_keys", _m023_alert_vapid_keys),
 ]
 
 LATEST_VERSION = max(m.version for m in MIGRATIONS)

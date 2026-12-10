@@ -15,6 +15,7 @@ Serves the data the workspace needs, computed from stored records only:
 
 from __future__ import annotations
 
+import base64
 import json
 from datetime import datetime, timedelta, timezone
 
@@ -1187,6 +1188,36 @@ class AlertRuleRequest(BaseModel):
     situation_id: int | None = None
 
 
+_CHANNEL_SECRET_MASK = "••••••"
+
+
+def _channel_secret_key(channel: str, key: str) -> bool:
+    normalized = key.lower()
+    if any(fragment in normalized for fragment in ("token", "secret", "password", "private_key")):
+        return True
+    return (channel == "webhook" and key == "url") or (channel == "ntfy" and key == "topic_url")
+
+
+@router.get("/alerts/web-push/public-key")
+def get_web_push_public_key():
+    from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat, PublicFormat
+    from py_vapid import Vapid
+
+    with write_connection() as conn:
+        row = conn.execute("SELECT public_key FROM alert_vapid_keys WHERE id=1").fetchone()
+        if row is None:
+            vapid = Vapid()
+            vapid.generate_keys()
+            public_raw = vapid.public_key.public_bytes(Encoding.X962, PublicFormat.UncompressedPoint)
+            public_key = base64.urlsafe_b64encode(public_raw).decode("ascii").rstrip("=")
+            private_pem = vapid.private_key.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption()).decode("ascii")
+            conn.execute("INSERT INTO alert_vapid_keys(id,private_key_pem,public_key,created_at) VALUES(1,?,?,?)",
+                         (private_pem, public_key, _iso(datetime.now(timezone.utc))))
+        else:
+            public_key = row["public_key"]
+    return {"public_key": public_key}
+
+
 @router.get("/alerts/channels")
 def list_alert_channels(user=Depends(require_user)):
     conn = get_connection()
@@ -1201,7 +1232,7 @@ def list_alert_channels(user=Depends(require_user)):
             config = json.loads(row.get("config") or "{}")
         except (TypeError, ValueError):
             config = {}
-        row["config"] = {key: ("••••••" if any(secret in key.lower() for secret in ("token", "secret", "password", "private_key")) and value else value)
+        row["config"] = {key: (_CHANNEL_SECRET_MASK if _channel_secret_key(row["channel"], key) and value else value)
                          for key, value in config.items()}
     return {"items": rows}
 
@@ -1218,6 +1249,15 @@ def save_alert_channel(payload: dict = Body(...), user=Depends(require_user)):
     enabled = bool(payload.get("enabled", True))
     now = _iso(datetime.now(timezone.utc))
     with write_connection() as conn:
+        existing = conn.execute("SELECT config FROM notification_channels WHERE user_id=? AND channel=?", (user["id"], channel)).fetchone()
+        if existing:
+            try:
+                stored_config = json.loads(existing["config"] or "{}")
+            except (TypeError, ValueError):
+                stored_config = {}
+            for key, value in stored_config.items():
+                if _channel_secret_key(channel, key) and (key not in config or config.get(key) == _CHANNEL_SECRET_MASK):
+                    config[key] = value
         conn.execute("""INSERT INTO notification_channels(user_id,channel,enabled,config,quiet_start,quiet_end,timezone,created_at,updated_at)
             VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id,channel) DO UPDATE SET enabled=excluded.enabled,config=excluded.config,
             quiet_start=excluded.quiet_start,quiet_end=excluded.quiet_end,timezone=excluded.timezone,updated_at=excluded.updated_at""",
