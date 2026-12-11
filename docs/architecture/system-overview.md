@@ -76,7 +76,7 @@ flowchart LR
    and convergence; digest snapshots are invalidated/refreshed
    ([intelligence-pipeline.md](intelligence-pipeline.md)).
 3. **Store** — everything lands in the single SQLite database
-   (migrations 1–18); the RAG indexer refreshes local embeddings over
+   (migrations 1–25); the RAG indexer refreshes local embeddings over
    the same store.
 4. **Serve** — FastAPI exposes the stored data under `/api/*`; every
    figure the UI shows traces to one of these endpoints (no client-side
@@ -104,8 +104,13 @@ flowchart LR
   `alerts/`, `rag/`, `weather/`, `reports/`) → `database/`
   ([backend-architecture.md](backend-architecture.md)).
 - **Persistence**: one SQLite file (`backend/data/events.db` by
-  default), migrations 1–18, pre-migration backups
-  ([database-design.md](database-design.md)).
+  default), migrations 1–25, cross-process migration locking, WAL-aware
+  pre-migration snapshots and retention safeguards
+  ([database-design.md](database-design.md),
+  [database recovery runbook](../runbooks/database-recovery.md)).
+- **Health and operations**: `/api/health` is the minimal public
+  liveness endpoint; detailed `/api/system/status` requires an admin
+  session and includes database, scheduler, AI and configuration diagnostics.
 - **Ingestion** is synchronous inside a collection cycle, triggered
   manually (`POST /api/ingestion/run`, any signed-in user), by the optional
   in-process scheduler, or at seed time

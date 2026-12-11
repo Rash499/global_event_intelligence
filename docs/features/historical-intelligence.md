@@ -46,44 +46,43 @@ range filtering, LIKE search, provider filtering.
 
 ## 4. Database structure
 
-Single SQLite DB, migrations 1–17. `events` carries `event_time` (legacy
-primary), `occurred_at` + `occurred_at_precision` (migration 003,
-backfilled), `created_at`, `updated_at`, `article_count`, `importance`,
-`severity`, `confidence`, `provider_keys`, `data_sources`. Articles link
-via `event_articles`; actors via `entities` + `event_entity_mentions`.
-Indexes exist on `event_time`, country+time, category+time, severity,
-priority — **not** on `occurred_at`, the column the rest of the app now
-treats as canonical.
+Single SQLite DB, currently migrations 1–25. `events` carries legacy
+`event_time`, canonical `occurred_at` + `occurred_at_precision`
+(migration 003, backfilled), `created_at`, `updated_at`, `article_count`,
+`importance`, `severity`, `confidence`, `provider_keys`, and `data_sources`.
+Articles link via `event_articles`; actors via `entities` and
+`event_entity_mentions`. Migration 018 adds occurrence-time range indexes;
+migration 024 adds a composite expression index matching the recent event
+feed's `COALESCE(occurred_at, event_time), id` order.
 
 ## 5. Existing filtering/search capabilities
 
-Historical API: range + single country + single category only; ordering
-fixed to importance; no search; no pagination (limit only); statistics
-and events computed from the same predicates. `/api/events` (live queue)
-has richer filtering but a different contract and "recent events"
-semantics — not a substitute for the historical explorer.
+The historical explorer is `GET /api/intelligence/explore`; its filters,
+statistics, trends, facets, and event results share occurrence-time
+predicates. It supports a bounded date range, search and filters, selectable
+sorts, and page-based pagination with a total. The `/api/events` live feed is
+a separate endpoint with its own recent-event semantics and cursor pagination.
 
-## 6. Identified issues
+## 6. Original gap analysis
 
-1. **Timestamp semantics (correctness, brief §4.3/§14):** historical
-   queries filter on `COALESCE(event_time, created_at)` — falling back
-   to *ingestion* time when occurrence time is missing, while the rest of
-   the app uses `COALESCE(occurred_at, event_time)`. Events can appear in
-   the wrong historical window. Missing occurrence timestamps must be
-   excluded transparently, never silently replaced by ingestion time.
-2. **Averages fabricate precision:** `AVG(confidence)` with
-   `COALESCE(...,0)` presents missing scores as 0 in stats; the rest of
-   the product renders missing as "not assessed".
-3. No custom date range, search, multi-select filters, sorting options,
-   or pagination; results capped at top-12 bars in the UI.
-4. Statistics only partially synchronized: trends/categories/countries
-   endpoints ignore the country/category filters the history endpoint
-   accepts.
-5. `history` endpoint returns unbounded-ish event lists ordered only by
-   importance; no total counts, so the UI cannot paginate honestly.
-6. Events are not clickable — no path to the existing EventInvestigation.
-7. UI styling diverges from the product design system (gradients, glow),
-   the exact aesthetic the brief says to avoid.
+These issues describe the pre-implementation state and are retained as
+historical context, not a current defect list. The implementation record below
+describes the shipped behavior and its tests.
+
+1. Historical queries once fell back to ingestion time when occurrence time
+   was missing. The explorer now uses `COALESCE(occurred_at, event_time)` and
+   reports records without occurrence time rather than inventing a date.
+2. Missing confidence was once coerced to zero in aggregates. Current reporting
+   treats missing values as unassessed and reports coverage.
+3. The original explorer lacked custom ranges, search, multi-select filters,
+   sorting and pagination; these are now implemented below.
+4. Statistics and facets once diverged from event filters. The current explorer
+   shares predicate construction across these results.
+5. The original history response had weak pagination/count semantics. The
+   explorer now returns a total and bounded pages.
+6. The original cards lacked event-detail navigation; current cards link to
+   event investigation.
+7. The UI redesign is implemented on shared workspace primitives and tokens.
 
 ## 7. Reusable components
 
@@ -174,7 +173,7 @@ providers (all outside this round's scope or unsupported by data).
   missing values shown as "not assessed"/"unresolved", click-through to
   the existing EventInvestigation.
 
-## 12. Proposed implementation plan
+## 12. Original implementation plan (completed)
 
 Phase 1 (backend): occurrence-timestamp canonicalization
 (`COALESCE(occurred_at, event_time)`, missing → excluded + counted),
