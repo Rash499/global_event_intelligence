@@ -55,28 +55,43 @@ def _own_case(conn, case_id: int, user_id: int) -> dict:
 
 
 def _case_detail(conn, case: dict) -> dict:
-    items = []
-    for row in conn.execute(
-        "SELECT * FROM case_items WHERE case_id = ? ORDER BY created_at, id",
-        (case["id"],),
-    ).fetchall():
-        item = dict(row)
-        table = _ITEM_TABLES[item["item_type"]]
-        target = conn.execute(
-            f"SELECT * FROM {table} WHERE id = ?", (item["item_id"],)
-        ).fetchone()
+    items = [
+        dict(row)
+        for row in conn.execute(
+            "SELECT * FROM case_items WHERE case_id = ? ORDER BY created_at, id",
+            (case["id"],),
+        ).fetchall()
+    ]
+    targets_by_type = {item_type: {} for item_type in ITEM_TYPES}
+    for item_type, table in _ITEM_TABLES.items():
+        item_ids = list(
+            dict.fromkeys(
+                item["item_id"] for item in items if item["item_type"] == item_type
+            )
+        )
+        # Keep well below SQLite's bound-variable limit even for unusually
+        # large analyst cases, while reducing the normal path to one lookup
+        # per referenced type rather than one lookup per item.
+        for offset in range(0, len(item_ids), 500):
+            batch = item_ids[offset : offset + 500]
+            placeholders = ",".join("?" for _ in batch)
+            targets = conn.execute(
+                f"SELECT * FROM {table} WHERE id IN ({placeholders})", batch
+            ).fetchall()
+            targets_by_type[item_type].update({target["id"]: dict(target) for target in targets})
+
+    for item in items:
+        target = targets_by_type[item["item_type"]].get(item["item_id"])
         if target is None:
             item["target"] = None
             item["target_missing"] = True
         else:
-            target = dict(target)
             item["target"] = {
                 "id": target["id"],
                 "title": target.get("title") or target.get("name") or target.get("value"),
                 "category": target.get("category") or target.get("entity_type") or target.get("claim_type"),
                 "status": target.get("status") or target.get("verification_status"),
             }
-        items.append(item)
     return {**case, "items": items, "item_count": len(items)}
 
 
