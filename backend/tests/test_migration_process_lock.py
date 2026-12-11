@@ -9,6 +9,8 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+from app.database.migrations import LATEST_VERSION
+
 
 def test_concurrent_processes_apply_each_migration_once(tmp_path):
     database_path = tmp_path / "shared-migrations.db"
@@ -40,6 +42,6 @@ finally:
     with ThreadPoolExecutor(max_workers=2) as pool:
         results = list(pool.map(lambda _: run_worker(), range(2)))
 
-    assert sorted(len(result["applied"]) for result in results) == [0, 23]
-    assert all(result["to_version"] == 23 for result in results)
+    assert sorted(len(result["applied"]) for result in results) == [0, LATEST_VERSION]
+    assert all(result["to_version"] == LATEST_VERSION for result in results)
     assert database_path.with_suffix(".db.migrate.lock").exists()
