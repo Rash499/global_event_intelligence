@@ -1079,6 +1079,55 @@ def _m024_event_feed_order_index(conn: sqlite3.Connection) -> None:
     )
 
 
+def _m025_situation_event_foreign_keys(conn: sqlite3.Connection) -> None:
+    """Enforce the lifecycle of the situation-event membership junction."""
+    orphan_counts = conn.execute(
+        """
+        SELECT
+            SUM(CASE WHEN s.id IS NULL THEN 1 ELSE 0 END) AS missing_situation,
+            SUM(CASE WHEN e.id IS NULL THEN 1 ELSE 0 END) AS missing_event
+        FROM situation_events se
+        LEFT JOIN situations s ON s.id = se.situation_id
+        LEFT JOIN events e ON e.id = se.event_id
+        WHERE s.id IS NULL OR e.id IS NULL
+        """
+    ).fetchone()
+    if orphan_counts and any(orphan_counts):
+        logger.warning(
+            "Migration 025 found orphan situation memberships (missing situation: %d, missing event: %d); removing unreachable links",
+            orphan_counts[0] or 0,
+            orphan_counts[1] or 0,
+        )
+
+    conn.execute(
+        """CREATE TABLE situation_events_new (
+            situation_id INTEGER NOT NULL REFERENCES situations(id) ON DELETE CASCADE,
+            event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+            relationship TEXT NOT NULL DEFAULT 'related_event',
+            confidence REAL,
+            reason TEXT,
+            signals TEXT NOT NULL DEFAULT '[]',
+            added_by INTEGER,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            PRIMARY KEY (situation_id, event_id)
+        )"""
+    )
+    conn.execute(
+        """INSERT INTO situation_events_new (
+                situation_id, event_id, relationship, confidence, reason,
+                signals, added_by, created_at
+            )
+            SELECT se.situation_id, se.event_id, se.relationship, se.confidence,
+                   se.reason, se.signals, se.added_by, se.created_at
+            FROM situation_events se
+            JOIN situations s ON s.id = se.situation_id
+            JOIN events e ON e.id = se.event_id"""
+    )
+    conn.execute("DROP TABLE situation_events")
+    conn.execute("ALTER TABLE situation_events_new RENAME TO situation_events")
+    add_index(conn, "idx_situation_events_event", "situation_events(event_id)")
+
+
 def _m021_alert_rule_matching(conn: sqlite3.Connection) -> None:
     """Add optional structured matching criteria to alert rules."""
     add_column(conn, "events", "region", "TEXT")
@@ -1119,6 +1168,7 @@ MIGRATIONS: list[Migration] = [
     Migration(22, "remove_unused_alert_recipient_suppressions", _m022_remove_unused_alert_recipient_suppressions),
     Migration(23, "alert_vapid_keys", _m023_alert_vapid_keys),
     Migration(24, "event_feed_order_index", _m024_event_feed_order_index),
+    Migration(25, "situation_event_foreign_keys", _m025_situation_event_foreign_keys),
 ]
 
 LATEST_VERSION = max(m.version for m in MIGRATIONS)
