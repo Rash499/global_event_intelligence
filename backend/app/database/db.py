@@ -54,9 +54,21 @@ def _safe_round(value, digits):
         return None
 
 
+def _secure_sqlite_file(path: Path) -> None:
+    """Restrict SQLite database and sidecar files to the owning OS user."""
+    if os.name == "posix" and path.exists():
+        path.chmod(0o600)
+
+
 def get_connection(db_path: Path | None = None) -> sqlite3.Connection:
     """Return a configured connection (row factory, busy timeout, WAL)."""
     path = Path(db_path) if db_path else current_db_path()
+    if os.name == "posix":
+        # Create new databases with restrictive permissions and correct any
+        # overly broad mode on an existing database before SQLite opens it.
+        descriptor = os.open(path, os.O_CREAT | os.O_RDWR, 0o600)
+        os.close(descriptor)
+        _secure_sqlite_file(path)
     conn = sqlite3.connect(path, timeout=BUSY_TIMEOUT_MS / 1000)
     conn.row_factory = sqlite3.Row
     # Registered on every connection so aggregate rounding stays NULL-safe on
@@ -73,6 +85,9 @@ def get_connection(db_path: Path | None = None) -> sqlite3.Connection:
         except sqlite3.Error:
             # A database on a filesystem without WAL support still works.
             logger.warning("WAL mode unavailable for %s; continuing", path)
+    if os.name == "posix":
+        _secure_sqlite_file(Path(f"{path}-wal"))
+        _secure_sqlite_file(Path(f"{path}-shm"))
     return conn
 
 
@@ -151,6 +166,8 @@ def backup_database(reason: str = "manual", source_path: Path | None = None) -> 
         destination_conn = None
         source_conn.close()
         source_conn = None
+        if os.name == "posix":
+            _secure_sqlite_file(temporary_path)
         os.replace(temporary_path, target)
         temporary_path = None
         return {"created": True, "path": str(target)}
