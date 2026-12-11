@@ -1,36 +1,60 @@
-# Database QA Report
+# Database Reliability QA Report
 
-## Scope
+Updated: 2026-12-11. This report reflects the current code and executions performed for the SQLite reliability hardening change; it does not reuse the historical counts that were in the previous version of this file.
 
-The active application uses SQLite and rejects non-SQLite `DATABASE_URL` schemes in settings validation. Database tests, manual smoke, and performance checks used temporary SQLite files; no existing or production database was migrated, altered, or used for destructive checks.
+## Scope and safety
 
-## Automated migration and data-integrity coverage
+SQLite remains the only supported persistence backend. No production data, developer database, or non-disposable database was used for destructive testing. Test fixtures and the retention benchmark created temporary databases; migration tests used `tmp_path` files. Frontend source and behavior were not changed. The CI workflow was extended only with a Windows database test job.
 
-The active backend suite passed **371 tests**. Existing `test_foundation.py` coverage includes fresh migrations, migration idempotence, legacy database adoption, failed-migration rollback, rerun behavior, and foreign-key cascades. Test fixtures call the real migration runner against isolated `tmp_path` databases.
+## Current schema and migration verification
 
-A separate fresh-database API smoke applied migrations **001–014**. After auth/session operations, checks returned:
+- `LATEST_VERSION` is **25** (migrations 001–025).
+- The complete backend suite exercised fresh initialization, legacy adoption, repeated migration execution/idempotency, failed-migration rollback, migration recovery on rerun, and foreign-key behavior using temporary SQLite databases.
+- Linux cross-process migration serialization is exercised by `test_migration_process_lock.py`, which starts two independent Python worker processes against one disposable database and confirms one process applies the pending sequence while the other observes it already applied.
+- The Windows locking implementation has a focused unit test that exercises byte-range acquisition/release through a simulated `msvcrt` API. A native Windows runner has been added to CI; native execution is **pending CI**, and is not claimed as locally executed evidence.
+- Historical migration definitions and version numbers were not changed.
 
-- `PRAGMA integrity_check`: `ok`.
-- `PRAGMA foreign_key_check`: zero violating rows.
-- `schema_migrations`: 14 entries.
+## Test execution evidence
 
-The system-status route (which calls `PRAGMA quick_check`) was exercised in production-mode smoke and returned 200; the JSON integrity field was not separately captured. A disposable pre-migration backup was created by startup in the temporary directory; no restore test was performed.
+Executed on Linux, Python 3.11.2, using the backend virtual environment:
 
-## Schema and compatibility findings
+- Full backend suite with database coverage: **494 passed**, one pre-existing Starlette/httpx deprecation warning; command: `pytest --cov=app.database --cov-report=term-missing -q`.
+- Focused database/migration set: **17 passed**; includes backup, permissions, synthetic retention stress, concurrent migration process, orphan relationship migration, situation retention, and situation foreign-key constraints.
+- Ruff: `ruff check app tests scripts` — passed.
+- `git diff --check` — passed.
 
-- The codebase currently implements SQLite as its only supported persistence backend; PostgreSQL/MySQL compatibility was not tested and is not claimed.
-- Migrations are versioned and idempotent, and the tests exercise adoption/rollback paths. The live-production upgrade path, large legacy files, backup restoration, disk-full behavior, and multi-process locking were not tested.
-- Database module line coverage from the coverage XML: `app/database/db.py` **69.00%** (61.11% branches), `migrations.py` **96.36%** (88.24% branches), and `queries.py` **92.00%** (66.67% branches). Core migration lines are better covered than all runtime database branches.
-- The 1,500-event performance dataset and all smoke identities were synthetic and disposable.
+Coverage from the complete run (not the focused subset):
 
-## Operational/security observation
+| Module | Line coverage |
+| --- | ---: |
+| `app/database/db.py` | 89% |
+| `app/database/migrations.py` | 94% |
+| `app/database/queries.py` | 92% |
+| Database package total | 92% |
 
-Unauthenticated `GET /api/system/status` in `ENVIRONMENT=production` returned database metadata including the absolute DB path, migration health, and size, alongside CORS/security configuration. This is documented as `SEC-003`; consider making operational detail admin-only or redacting it while preserving the minimal liveness endpoint.
+These figures are line coverage; branch coverage was not measured in this run.
 
-## Limitations
+## Integrity, backup, restore, and interruption checks
 
-No real production database access, schema migration, rollback of an actual deployment, restore drill, concurrent multi-process write stress, WAL recovery test, or alternative database engine was attempted. Docker/Compose were unavailable. The QA run did not change data outside disposable SQLite files.
+- Backup regression tests use disposable WAL databases and cover committed WAL-only rows, active readers and writers, explicit backup failure, destination failure, interrupted backup cleanup, and required pre-migration backup failure blocking migration.
+- Backup tests validate snapshots/restores with `PRAGMA integrity_check` and `PRAGMA foreign_key_check`; the current full run and focused tests passed.
+- The failure-injection retention test confirms a failure during parent deletion rolls back earlier child/link deletes transactionally.
+- Migration failure/rollback and safe rerun are exercised by existing migration tests. A hard process kill at every migration statement boundary and native Windows process-termination recovery were not simulated in this run.
+
+## Retention scalability measurement
+
+A disposable benchmark inserted **20,000 expired events and 100 current events**, then ran `purge_expired_events(retention_days=30)`. It deleted all 20,000 expired records, retained all 100 current records, completed in **0.267 seconds** on the current Linux sandbox, returned `integrity_check = ok`, and reported **zero** foreign-key violations. This is a single local measurement, not a before/after comparison or production capacity claim.
+
+The regression test inserts 1,600 expired rows to exercise a set larger than traditional SQLite bind-variable limits. Retention now stages candidate IDs in a connection-local temporary table, uses set-based subqueries for deletes, records affected situations in a second temporary table, and recomputes situation aggregates in bounded chunks. The complete operation remains under the existing `BEGIN IMMEDIATE` write transaction.
+
+## Platform and remaining limitations
+
+- Linux is locally validated, including actual cross-process migration startup.
+- Windows locking is unit-tested with a simulated `msvcrt` interface and has a native Windows CI job configured; native runner results must pass before platform compatibility is confirmed.
+- POSIX-specific behaviors such as `fcntl` locking and file mode restrictions were not tested on other POSIX variants.
+- No production-sized database, disk-full/device failure, forced process termination during each migration statement, restore of a real deployment backup, or long-duration concurrent read/write soak was performed.
+- Benchmark timing is environment-specific and has no baseline comparison.
 
 ## Conclusion
 
-Fresh-schema creation, migration ledger, and SQLite integrity checks passed in isolation. Production upgrade/restore and horizontal write reliability remain unverified; this report does not certify a production data migration.
+The Linux regression suite, database-specific tests, SQLite integrity checks, backup/restore tests, and synthetic large-retention measurement passed. Windows native compatibility remains contingent on the new Windows CI job. This report does not certify production readiness, migration of a production database, or production recovery objectives.

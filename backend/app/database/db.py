@@ -203,30 +203,33 @@ def purge_expired_events(retention_days: int | None = None) -> int:
     """
     days = max(1, retention_days or HISTORICAL_RETENTION_DAYS)
     with write_connection() as conn:
-        expired_ids = [
-            row["id"]
-            for row in conn.execute(
-                """
-                SELECT id
-                FROM events
-                WHERE julianday(
-                    CASE
-                        WHEN event_time IS NULL
-                          OR TRIM(event_time) = ''
-                          OR julianday(event_time) IS NULL
-                        THEN created_at
-                        ELSE event_time
-                    END
-                ) < julianday('now', '-' || ? || ' days')
-                """,
-                (days,),
-            ).fetchall()
-        ]
-
-        if not expired_ids:
+        # Stage expired IDs in a connection-local table. This avoids loading
+        # every ID into Python and keeps SQL parameter counts independent of
+        # retention volume while remaining inside this write transaction.
+        conn.execute(
+            "CREATE TEMP TABLE IF NOT EXISTS expired_event_ids (event_id INTEGER PRIMARY KEY)"
+        )
+        conn.execute("DELETE FROM expired_event_ids")
+        conn.execute(
+            """
+            INSERT INTO expired_event_ids(event_id)
+            SELECT id
+            FROM events
+            WHERE julianday(
+                CASE
+                    WHEN event_time IS NULL
+                      OR TRIM(event_time) = ''
+                      OR julianday(event_time) IS NULL
+                    THEN created_at
+                    ELSE event_time
+                END
+            ) < julianday('now', '-' || ? || ' days')
+            """,
+            (days,),
+        )
+        expired_count = conn.execute("SELECT COUNT(*) FROM expired_event_ids").fetchone()[0]
+        if not expired_count:
             return 0
-
-        placeholders = ",".join("?" for _ in expired_ids)
         # Tables keyed by event_id, plus relationship/graph tables whose event
         # column is named differently. Only tables that actually carry the
         # column are touched, so the purge keeps working as the schema grows.
@@ -243,8 +246,7 @@ def purge_expired_events(retention_days: int | None = None) -> int:
         for table in child_tables:
             if _table_exists(conn, table) and _column_exists(conn, table, "event_id"):
                 conn.execute(
-                    f"DELETE FROM {table} WHERE event_id IN ({placeholders})",
-                    expired_ids,
+                    f"DELETE FROM {table} WHERE event_id IN (SELECT event_id FROM expired_event_ids)"
                 )
         for table, column in (
             ("event_relationships", "source_event_id"),
@@ -252,37 +254,48 @@ def purge_expired_events(retention_days: int | None = None) -> int:
         ):
             if _table_exists(conn, table) and _column_exists(conn, table, column):
                 conn.execute(
-                    f"DELETE FROM {table} WHERE {column} IN ({placeholders})",
-                    expired_ids,
+                    f"DELETE FROM {table} WHERE {column} IN (SELECT event_id FROM expired_event_ids)"
                 )
 
-        affected_situations: list[int] = []
-        if _table_exists(conn, "situation_events"):
-            if _table_exists(conn, "situations"):
-                affected_situations = [
-                    row["situation_id"]
-                    for row in conn.execute(
-                        f"""
-                        SELECT DISTINCT se.situation_id
-                        FROM situation_events se
-                        JOIN situations s ON s.id = se.situation_id
-                        WHERE se.event_id IN ({placeholders})
-                        """,
-                        expired_ids,
-                    ).fetchall()
-                ]
+        has_situation_ids = (
+            _table_exists(conn, "situation_events") and _table_exists(conn, "situations")
+        )
+        if has_situation_ids:
             conn.execute(
-                f"DELETE FROM situation_events WHERE event_id IN ({placeholders})",
-                expired_ids,
+                "CREATE TEMP TABLE IF NOT EXISTS affected_situation_ids "
+                "(situation_id INTEGER PRIMARY KEY)"
+            )
+            conn.execute("DELETE FROM affected_situation_ids")
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO affected_situation_ids(situation_id)
+                SELECT se.situation_id
+                FROM situation_events se
+                JOIN situations s ON s.id = se.situation_id
+                WHERE se.event_id IN (SELECT event_id FROM expired_event_ids)
+                """
+            )
+        if _table_exists(conn, "situation_events"):
+            conn.execute(
+                "DELETE FROM situation_events WHERE event_id IN (SELECT event_id FROM expired_event_ids)"
             )
 
-        conn.execute(f"DELETE FROM events WHERE id IN ({placeholders})", expired_ids)
+        conn.execute("DELETE FROM events WHERE id IN (SELECT event_id FROM expired_event_ids)")
 
-        if affected_situations:
+        if has_situation_ids:
             from ..intelligence.situations import recompute_situation
 
-            for situation_id in affected_situations:
-                recompute_situation(conn, situation_id)
+            last_situation_id = -9223372036854775808
+            while rows := conn.execute(
+                """
+                SELECT situation_id FROM affected_situation_ids
+                WHERE situation_id > ? ORDER BY situation_id LIMIT 500
+                """,
+                (last_situation_id,),
+            ).fetchall():
+                for row in rows:
+                    last_situation_id = row["situation_id"]
+                    recompute_situation(conn, last_situation_id)
 
         # Prune orphan articles (no event links) older than the article window.
         conn.execute(
@@ -296,7 +309,7 @@ def purge_expired_events(retention_days: int | None = None) -> int:
             """,
             (max(1, settings.retention_article_days),),
         )
-        return len(expired_ids)
+        return expired_count
 
 
 def _column_exists(conn: sqlite3.Connection, table: str, column: str) -> bool:
