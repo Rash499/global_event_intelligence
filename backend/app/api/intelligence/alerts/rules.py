@@ -30,22 +30,41 @@ def alert_rules(user=Depends(get_optional_user)):
                 (owner_id,),
             ).fetchall()
         ]
+        stats_by_rule = {}
+        if rows:
+            rule_ids = [rule["id"] for rule in rows]
+            placeholders = ",".join("?" for _ in rule_ids)
+            stats_by_rule = {
+                row["rule_id"]: row
+                for row in conn.execute(
+                    f"""
+                    WITH rule_alerts AS (
+                        SELECT a.rule_id, a.id, a.status
+                        FROM alerts a
+                        WHERE a.rule_id IN ({placeholders})
+                        UNION
+                        SELECT m.rule_id, a.id, a.status
+                        FROM alert_rule_matches m
+                        JOIN alerts a ON a.id = m.alert_id
+                        WHERE m.rule_id IN ({placeholders})
+                    )
+                    SELECT rule_id, COUNT(*) AS fired,
+                        SUM(CASE WHEN status = 'acknowledged' THEN 1 ELSE 0 END) AS acknowledged,
+                        SUM(CASE WHEN status = 'dismissed' THEN 1 ELSE 0 END) AS dismissed,
+                        SUM(CASE WHEN status = 'resolved' THEN 1 ELSE 0 END) AS resolved
+                    FROM rule_alerts
+                    GROUP BY rule_id
+                    """,
+                    [*rule_ids, *rule_ids],
+                ).fetchall()
+            }
+
         for rule in rows:
-            stats = conn.execute(
-                """SELECT COUNT(DISTINCT a.id) fired,
-                    COUNT(DISTINCT CASE WHEN a.status='acknowledged' THEN a.id END) acknowledged,
-                    COUNT(DISTINCT CASE WHEN a.status='dismissed' THEN a.id END) dismissed,
-                    COUNT(DISTINCT CASE WHEN a.status='resolved' THEN a.id END) resolved
-                   FROM alerts a WHERE a.rule_id=? OR EXISTS(
-                     SELECT 1 FROM alert_rule_matches m WHERE m.alert_id=a.id AND m.rule_id=?)""",
-                (rule["id"], rule["id"]),
-            ).fetchone()
-            fired = int(stats["fired"] or 0)
-            acknowledged, dismissed, resolved = (
-                int(stats["acknowledged"] or 0),
-                int(stats["dismissed"] or 0),
-                int(stats["resolved"] or 0),
-            )
+            stats = stats_by_rule.get(rule["id"])
+            fired = int(stats["fired"] or 0) if stats else 0
+            acknowledged = int(stats["acknowledged"] or 0) if stats else 0
+            dismissed = int(stats["dismissed"] or 0) if stats else 0
+            resolved = int(stats["resolved"] or 0) if stats else 0
             dismissed_share = dismissed / fired if fired else 0.0
             rule["stats"] = {
                 "fired": fired,
