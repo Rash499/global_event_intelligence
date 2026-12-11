@@ -7,8 +7,9 @@ configuration is the only source of truth.
 from __future__ import annotations
 
 import logging
-import shutil
+import os
 import sqlite3
+import tempfile
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -110,11 +111,18 @@ def read_connection(db_path: Path | None = None):
         conn.close()
 
 
-def backup_database(reason: str = "manual") -> dict:
-    """Copy the database file next to itself with a timestamped name.
+def _run_sqlite_backup(source: sqlite3.Connection, destination: sqlite3.Connection) -> None:
+    """Copy one consistent SQLite snapshot, including committed WAL pages."""
+    source.backup(destination, pages=256, sleep=0.1)
 
-    Called before destructive migrations. SQLite's own backup API is used so a
-    consistent snapshot is taken even with WAL files present.
+
+def backup_database(reason: str = "manual") -> dict:
+    """Create an atomic, SQLite-consistent backup beside the source database.
+
+    The Online Backup API reads committed pages from the database and WAL as a
+    consistent snapshot. A temporary destination is fully written and checked
+    before it replaces the named backup. A raw copy of the main database file
+    is deliberately never used as a fallback: it can omit committed WAL data.
     """
     source = current_db_path()
     if not source.exists():
@@ -122,17 +130,47 @@ def backup_database(reason: str = "manual") -> dict:
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     target = source.with_name(f"{source.stem}.{stamp}.{reason}.bak")
+    source_conn: sqlite3.Connection | None = None
+    destination_conn: sqlite3.Connection | None = None
+    temporary_path: Path | None = None
     try:
-        src = sqlite3.connect(source)
-        dst = sqlite3.connect(target)
-        try:
-            src.backup(dst)
-        finally:
-            dst.close()
-            src.close()
-    except sqlite3.Error:
-        shutil.copy2(source, target)
-    return {"created": True, "path": str(target)}
+        descriptor, temporary_name = tempfile.mkstemp(
+            prefix=f".{target.name}.", suffix=".partial", dir=target.parent
+        )
+        temporary_path = Path(temporary_name)
+        os.close(descriptor)
+        timeout_seconds = BUSY_TIMEOUT_MS / 1000
+        source_conn = sqlite3.connect(source, timeout=timeout_seconds)
+        destination_conn = sqlite3.connect(temporary_path, timeout=timeout_seconds)
+        _run_sqlite_backup(source_conn, destination_conn)
+        check = destination_conn.execute("PRAGMA quick_check").fetchone()
+        if check is None or check[0] != "ok":
+            raise sqlite3.DatabaseError(f"Backup quick_check failed: {check[0] if check else 'no result'}")
+
+        destination_conn.close()
+        destination_conn = None
+        source_conn.close()
+        source_conn = None
+        os.replace(temporary_path, target)
+        temporary_path = None
+        return {"created": True, "path": str(target)}
+    except BaseException as exc:
+        logger.exception("SQLite backup failed for %s", source)
+        if isinstance(exc, Exception):
+            raise RuntimeError(f"SQLite backup failed for {source}: {exc}") from exc
+        raise
+    finally:
+        for connection in (destination_conn, source_conn):
+            if connection is not None:
+                try:
+                    connection.close()
+                except sqlite3.Error:
+                    logger.exception("Could not close a connection after SQLite backup %s", source)
+        if temporary_path is not None:
+            try:
+                temporary_path.unlink(missing_ok=True)
+            except OSError:
+                logger.exception("Could not remove incomplete SQLite backup %s", temporary_path)
 
 
 HISTORICAL_RETENTION_DAYS = max(30, settings.historical_retention_days)

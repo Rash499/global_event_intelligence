@@ -1145,7 +1145,11 @@ def run_migrations(conn: sqlite3.Connection | None = None) -> dict:
         if pending and any(m.backup for m in pending):
             if settings.db_backup_before_migration and not settings.is_test:
                 result = backup_database("premigration")
-                backed_up = result.get("path")
+                if not result.get("created") or not result.get("path"):
+                    raise RuntimeError(
+                        "A pre-migration SQLite backup was required but no complete backup was created"
+                    )
+                backed_up = result["path"]
 
         for migration in pending:
             logger.info(
