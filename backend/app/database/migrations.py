@@ -18,10 +18,11 @@ Rules that the runner enforces:
 
 from __future__ import annotations
 
-import fcntl
+import errno
 import logging
 import os
 import sqlite3
+import time
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -30,6 +31,45 @@ from typing import Callable
 from ..config import settings
 
 logger = logging.getLogger(__name__)
+
+if os.name == "nt":
+    import msvcrt
+else:
+    import fcntl
+
+
+def _lock_migration_file(descriptor: int, *, platform: str | None = None, windows_api=None) -> None:
+    """Acquire an exclusive cross-process lock on the lock file."""
+    platform = platform or os.name
+    windows_api = windows_api or (msvcrt if platform == "nt" else None)
+    if platform == "nt":
+        # msvcrt locks a byte range from the current file position. Ensure byte
+        # zero exists and always lock the same byte across all processes.
+        if os.fstat(descriptor).st_size == 0:
+            os.write(descriptor, b"\0")
+        os.lseek(descriptor, 0, os.SEEK_SET)
+        while True:
+            try:
+                windows_api.locking(descriptor, windows_api.LK_NBLCK, 1)
+                return
+            except OSError as exc:
+                if exc.errno not in (errno.EACCES, errno.EAGAIN, errno.EDEADLK) and getattr(
+                    exc, "winerror", None
+                ) != 33:
+                    raise
+                time.sleep(0.1)
+    else:
+        fcntl.flock(descriptor, fcntl.LOCK_EX)
+
+
+def _unlock_migration_file(descriptor: int, *, platform: str | None = None, windows_api=None) -> None:
+    platform = platform or os.name
+    windows_api = windows_api or (msvcrt if platform == "nt" else None)
+    if platform == "nt":
+        os.lseek(descriptor, 0, os.SEEK_SET)
+        windows_api.locking(descriptor, windows_api.LK_UNLCK, 1)
+    else:
+        fcntl.flock(descriptor, fcntl.LOCK_UN)
 
 
 @dataclass
@@ -1214,12 +1254,17 @@ def _migration_file_lock(conn: sqlite3.Connection):
     database_path = Path(database_file)
     lock_path = database_path.with_suffix(database_path.suffix + ".migrate.lock")
     descriptor = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
+    locked = False
     try:
-        fcntl.flock(descriptor, fcntl.LOCK_EX)
+        _lock_migration_file(descriptor)
+        locked = True
         yield
     finally:
-        fcntl.flock(descriptor, fcntl.LOCK_UN)
-        os.close(descriptor)
+        try:
+            if locked:
+                _unlock_migration_file(descriptor)
+        finally:
+            os.close(descriptor)
 
 
 def run_migrations(conn: sqlite3.Connection | None = None) -> dict:
