@@ -185,7 +185,7 @@ def test_pre_migration_backup_failure_blocks_migration(db_path, monkeypatch):
         ),
     )
 
-    def fail_required_backup(_reason):
+    def fail_required_backup(_reason, *, source_path=None):
         raise RuntimeError("backup failed")
 
     monkeypatch.setattr(database, "backup_database", fail_required_backup)

@@ -116,7 +116,7 @@ def _run_sqlite_backup(source: sqlite3.Connection, destination: sqlite3.Connecti
     source.backup(destination, pages=256, sleep=0.1)
 
 
-def backup_database(reason: str = "manual") -> dict:
+def backup_database(reason: str = "manual", source_path: Path | None = None) -> dict:
     """Create an atomic, SQLite-consistent backup beside the source database.
 
     The Online Backup API reads committed pages from the database and WAL as a
@@ -124,7 +124,7 @@ def backup_database(reason: str = "manual") -> dict:
     before it replaces the named backup. A raw copy of the main database file
     is deliberately never used as a fallback: it can omit committed WAL data.
     """
-    source = current_db_path()
+    source = Path(source_path) if source_path is not None else current_db_path()
     if not source.exists():
         return {"created": False, "reason": "database does not exist yet"}
 

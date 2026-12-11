@@ -21,6 +21,7 @@ from __future__ import annotations
 import logging
 import sqlite3
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Callable
 
 from ..config import settings
@@ -1144,7 +1145,12 @@ def run_migrations(conn: sqlite3.Connection | None = None) -> dict:
 
         if pending and any(m.backup for m in pending):
             if settings.db_backup_before_migration and not settings.is_test:
-                result = backup_database("premigration")
+                database_file = conn.execute("PRAGMA database_list").fetchone()["file"]
+                if not database_file:
+                    raise RuntimeError(
+                        "A pre-migration backup is required, but the active SQLite database is not a file"
+                    )
+                result = backup_database("premigration", source_path=Path(database_file))
                 if not result.get("created") or not result.get("path"):
                     raise RuntimeError(
                         "A pre-migration SQLite backup was required but no complete backup was created"
