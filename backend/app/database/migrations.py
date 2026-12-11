@@ -1070,6 +1070,15 @@ def _m023_alert_vapid_keys(conn: sqlite3.Connection) -> None:
     )""")
 
 
+def _m024_event_feed_order_index(conn: sqlite3.Connection) -> None:
+    """Support the event feed's canonical occurrence-time ordering."""
+    add_index(
+        conn,
+        "idx_events_feed_occurrence",
+        "events(COALESCE(occurred_at, event_time) DESC, id DESC)",
+    )
+
+
 def _m021_alert_rule_matching(conn: sqlite3.Connection) -> None:
     """Add optional structured matching criteria to alert rules."""
     add_column(conn, "events", "region", "TEXT")
@@ -1109,6 +1118,7 @@ MIGRATIONS: list[Migration] = [
     Migration(21, "alert_rule_matching", _m021_alert_rule_matching),
     Migration(22, "remove_unused_alert_recipient_suppressions", _m022_remove_unused_alert_recipient_suppressions),
     Migration(23, "alert_vapid_keys", _m023_alert_vapid_keys),
+    Migration(24, "event_feed_order_index", _m024_event_feed_order_index),
 ]
 
 LATEST_VERSION = max(m.version for m in MIGRATIONS)
