@@ -11,7 +11,7 @@ SQLite remains the only supported persistence backend. No production data, devel
 - `LATEST_VERSION` is **25** (migrations 001–025).
 - The complete backend suite exercised fresh initialization, legacy adoption, repeated migration execution/idempotency, failed-migration rollback, migration recovery on rerun, and foreign-key behavior using temporary SQLite databases.
 - Linux cross-process migration serialization is exercised by `test_migration_process_lock.py`, which starts two independent Python worker processes against one disposable database and confirms one process applies the pending sequence while the other observes it already applied.
-- The Windows locking implementation has a focused unit test that exercises byte-range acquisition/release through a simulated `msvcrt` API. A native Windows runner has been added to CI; native execution is **pending CI**, and is not claimed as locally executed evidence.
+- The Windows locking implementation has a focused unit test that exercises byte-range acquisition/release through a simulated `msvcrt` API. The native Windows GitHub Actions job passed on `windows-latest` for the targeted migration, backup, retention, and lock regressions (PR #136 run 48839052238; 1m05s). This is native Windows CI evidence, not a local Windows execution.
 - Historical migration definitions and version numbers were not changed.
 
 ## Test execution evidence
@@ -50,11 +50,11 @@ The regression test inserts 1,600 expired rows to exercise a set larger than tra
 ## Platform and remaining limitations
 
 - Linux is locally validated, including actual cross-process migration startup.
-- Windows locking is unit-tested with a simulated `msvcrt` interface and has a native Windows CI job configured; native runner results must pass before platform compatibility is confirmed.
+- Windows locking passed the native Windows CI regression job as well as the simulated lock-backend unit test. Forced process termination while holding the migration lock was not specifically tested (the lock relies on OS handle release).
 - POSIX-specific behaviors such as `fcntl` locking and file mode restrictions were not tested on other POSIX variants.
 - No production-sized database, disk-full/device failure, forced process termination during each migration statement, restore of a real deployment backup, or long-duration concurrent read/write soak was performed.
 - Benchmark timing is environment-specific and has no baseline comparison.
 
 ## Conclusion
 
-The Linux regression suite, database-specific tests, SQLite integrity checks, backup/restore tests, and synthetic large-retention measurement passed. Windows native compatibility remains contingent on the new Windows CI job. This report does not certify production readiness, migration of a production database, or production recovery objectives.
+The Linux regression suite, database-specific tests, SQLite integrity checks, backup/restore tests, synthetic large-retention measurement, and targeted native Windows CI regression job passed. This report does not certify production readiness, migration of a production database, or production recovery objectives.
