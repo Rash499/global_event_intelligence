@@ -1,107 +1,57 @@
 # Database Design
 
-Status: `IMPLEMENTED`. One SQLite database is the system's store of
-record. Implementation: `backend/app/database/db.py` (connections),
-`migrations.py` (schema), `queries.py` (read models).
+Status: `IMPLEMENTED`. SQLite is the system of record. Runtime code lives in `backend/app/database/db.py` (connections, backups and retention), `migrations.py` (versioned schema), and `queries.py` (shared event read models).
 
-## Engine and configuration
+## Engine, files, and configuration
 
-- SQLite via `DATABASE_URL` (default `sqlite:///./data/events.db`,
-  relative to `backend/`). Non-SQLite URLs are rejected at startup.
-- Connections (`get_connection`): row factory,
-  `PRAGMA foreign_keys = ON`, `PRAGMA busy_timeout =
-  DB_BUSY_TIMEOUT_MS` (30000), WAL when `DB_WAL_ENABLED` (default on;
-  failures degrade gracefully on filesystems without WAL support).
-- Reads use `get_connection`; writes use `write_connection`
-  (transaction-aware context manager).
+- SQLite via `DATABASE_URL` (default `sqlite:///./data/events.db`, relative to `backend/`). Other database URLs are rejected.
+- `get_connection()` enables `PRAGMA foreign_keys=ON`, configures the busy timeout, registers the NULL-safe `round()` function, and enables WAL when `DB_WAL_ENABLED=true`. WAL may gracefully fall back on filesystems that do not support it.
+- On POSIX, the database file is created/restricted to mode `0600` before SQLite opens it; existing `-wal`/`-shm` sidecars are restricted on connection open. Backup snapshots are owner-only before publication. The process does not change file ownership. Non-POSIX permission behavior is platform-managed.
+- Reads use `get_connection()`; transaction-scoped writes use `write_connection()` (`BEGIN IMMEDIATE`).
 
-## Tables
+## Tables and relationship intent
 
-Verify exact columns in `migrations.py` before relying on them.
+See the migration DDL for the exact current schema. Core areas include:
 
 | Area | Tables |
 | --- | --- |
-| Events | `events`, `event_locations`, `event_timeline`, `event_relationships`, `event_claims` |
-| Articles | `articles`, `event_articles` |
-| Entities | `entities`, `entity_aliases`, `event_entity_mentions`, `entity_relationships` |
-| Ingestion | `providers`, `collection_runs` |
-| Alerts | `alerts`, `alert_rules`, `alert_event_suppressions`, `user_alert_preferences` |
-| Users | `users` (incl. `role`), `auth_sessions` (token hashes only), `event_likes`, `event_comments`, `saved_searches`, `watchlists` |
-| Analysis | `anomalies`, `region_baselines`, `region_baseline_samples`, `digest_snapshots`, `reports` |
-| RAG | `rag_documents` (+ related index tables in `rag/schema.py`) |
-| System | `schema_migrations` (the migration ledger) |
+| Event record and sources | `events`, `articles`, `event_articles`, `event_claims`, `event_locations`, `event_timeline`, `event_relationships` |
+| Entity graph | `entities`, `entity_aliases`, `event_entity_mentions`, `entity_relationships` |
+| Situations | `situations`, `situation_events`, `situation_notes`, `situation_history` |
+| Investigations | `cases`, `case_items` |
+| Alerts | `alert_rules`, `alerts`, `alert_rule_matches`, `alert_updates`, delivery/channel tables |
+| Users | `users`, `auth_sessions`, `event_likes`, `event_comments`, saved searches and watchlists |
+| Operations/analysis | `providers`, `collection_runs`, `schema_migrations`, anomalies, baselines, reports, evaluation tables |
 
-```mermaid
-erDiagram
-    events ||--o{ event_articles : "reported by"
-    articles ||--o{ event_articles : "linked"
-    events ||--o{ event_timeline : "evolves"
-    events ||--o{ event_relationships : "relates"
-    events ||--o{ event_entity_mentions : "mentions"
-    entities ||--o{ event_entity_mentions : "mentioned in"
-    events ||--o{ event_locations : "located"
-    users ||--o{ auth_sessions : "holds"
-    users ||--o{ alert_rules : "owns (nullable)"
-    providers ||--o{ collection_runs : "collected by"
-```
+`event_articles` is the event-to-source many-to-many relation. `situation_events` is a true membership junction and has cascading foreign keys to both parent tables (migration 025). Other tables with declared foreign keys are recorded in migration DDL; do not infer an FK merely from an integer column name.
 
-Relationships to know:
+Some references are intentionally not constrained: `case_items` is polymorphic across events/situations/entities/claims and preserves analyst references when a target is removed; situation notes/history are audit records; merged situations retain their `merged_into_id` history. Their application behavior is not equivalent to cascade-delete membership links.
 
-- `event_articles` is the many-to-many spine between events and
-  reporting; per-source `image_url`, publisher metadata, tier and
-  state-affiliation ride on `articles`.
-- The `events` row is the canonical, deduplicated record. It carries
-  denormalized assessment fields (`severity`, `importance`,
-  `priority_score`, `confidence`, plus JSON strings
-  `severity_components`, `confidence_components`,
-  `confidence_explanation` — parsed to objects by the API serializer,
-  never render them raw in the frontend).
-- `digest_snapshots` holds scheduler-precomputed country-risk /
-  convergence digests (invalidated on ingest) — see
-  [../digest-cache.md](../digest-cache.md).
+The canonical event row carries deduplicated content and denormalized assessments such as severity, importance, priority, confidence, and JSON component fields. Treat these as derived values; serializers parse JSON fields before returning them.
 
-## Migrations and transactions
+## Migrations and concurrent startup
 
-- Ordered migrations 1–12 in `migrations.py`, tracked in
-  `schema_migrations`. Applied at startup; already-applied migrations
-  never run again.
-- **One transaction per migration**: schema changes and the ledger
-  insert commit or roll back together. Scripts run
-  statement-by-statement inside the transaction — never
-  `executescript()` (it implicitly commits). A failed migration
-  (SQLite error **or** a bug in the migration function) rolls back
-  and stops startup with a clear error; re-running after a fix
-  resumes safely. Interrupted (killed) migrations are uncommitted
-  transactions and roll back on next open.
-- Migration 6 rebuilds tables with foreign keys temporarily disabled
-  outside its transaction (`PRAGMA foreign_keys` is a no-op inside
-  one). Migration 12 adds `users.role`.
-- A timestamped backup is taken before destructive migrations
-  (`DB_BACKUP_BEFORE_MIGRATION`, `database/db.py: backup_database`).
-- Existing databases are **adopted in place** (the bootstrap schema
-  uses `IF NOT EXISTS`; legacy rows and values are preserved and
-  backfilled, e.g. `events.occurred_at`). Never reset or recreate a
-  real database; tests use temporary databases.
+- Migrations 1–25 are registered in `backend/app/database/migrations.py` and tracked in `schema_migrations`. Applied versions do not run again.
+- Each migration and its ledger insert run transactionally; SQLite errors and migration-code exceptions roll back and stop startup. Migration 6 temporarily disables foreign-key enforcement outside its transaction to rebuild legacy relation tables.
+- Migration runners for a file database serialize through an adjacent `<database>.migrate.lock` advisory lock before reading the ledger and hold it through the migration sequence. The lock file is created with POSIX mode `0600`. In-memory databases are process-local and skip that lock.
+- Destructive migrations marked `backup=True` take a pre-migration snapshot when `DB_BACKUP_BEFORE_MIGRATION=true` (default outside tests). The runner passes the active connection's database path to the backup routine and fails closed if the backup cannot be confirmed. A failed required backup prevents migration application.
+- Existing databases are adopted in place. Never reset or recreate a production database to address a migration problem. Historical migration numbers are immutable; new schema changes use new versions.
 
-## Data access patterns
+## Query and performance conventions
 
-- All SQL is parameterized; read models live in
-  `database/queries.py` (e.g. map event selects carry `image_url`,
-  engagement counts with `LEFT JOIN ... GROUP BY` — join fan-out
-  overcounts are a known bug class; add `COUNT(DISTINCT ...)` where
-  grouping joins multiply rows).
-- `sqlite3.Row` has no `.get()` — rows are converted with `dict(row)`.
-- Indexes: primary keys plus query-path indexes created in migrations
-  (`add_index`, `idx_*`); event listing is cursor-paginated.
+- SQL values are bound parameters; dynamic identifiers/order clauses must come from fixed allowlists.
+- Shared event reads live in `database/queries.py`. Be careful with joins that multiply rows; use distinct aggregates where required.
+- Add indexes through migrations and validate important plans with `EXPLAIN QUERY PLAN`. The default recent-event feed order has a matching expression index; occurrence-range queries have dedicated expression indexes. The API event feed is cursor-paginated.
+- `sqlite3.Row` has no `.get()`; convert to `dict(row)` before using mapping helpers.
 
-## Retention and backup
+## Retention and referential integrity
 
-- Retention purge (`HISTORICAL_RETENTION_DAYS`,
-  `RETENTION_ARTICLE_DAYS`, both default 365) runs as a periodic
-  lifespan task. Deleting events cascades to their links (FK
-  `ON DELETE CASCADE` where declared).
-- Backup: timestamped file copies via `backup_database()` before
-  destructive migrations. There is **no** scheduled/off-site backup
-  system — see
-  [../runbooks/database-recovery.md](../runbooks/database-recovery.md)
-  for the manual recovery procedure.
+- The retention task removes expired events and their explicit dependent rows. Declared `ON DELETE CASCADE` constraints also apply. Situation membership links to expired events are removed before event deletion; affected situations are recomputed from surviving events. Empty situations are retained with zero derived event/source counts.
+- Do not delete old migrations, bypass the retention service, or assume that all historical records are governed by the same cascade policy. Case references and audit history are intentionally retained.
+- Run `PRAGMA foreign_key_check` after restore and when investigating referential-integrity failures.
+
+## Backup and recovery limits
+
+`backup_database()` uses SQLite's Online Backup API, which includes committed WAL data. It writes to a same-directory temporary database, runs `PRAGMA quick_check`, closes resources, restricts permissions, and atomically publishes the timestamped `.bak` snapshot. It never falls back to copying only the main database file. Failures are explicit and incomplete temporary files are removed.
+
+Pre-migration snapshots are automatic only for migrations marked destructive; there is no scheduled or off-site backup service. Operators must establish and monitor their own backup retention/off-site process. Follow [the database recovery runbook](../runbooks/database-recovery.md) for live consistent backup, verification, and restoration steps.
