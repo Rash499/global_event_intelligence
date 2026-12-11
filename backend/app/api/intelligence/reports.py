@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter
 from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from ...database.db import get_connection, write_connection
-from ..auth import get_optional_user, require_user
+from ..auth import get_optional_user, require_admin, require_user
 import json
 from ...config import settings
 
@@ -46,7 +46,7 @@ def list_reports(limit: int = Query(20, ge=1, le=100), user=Depends(get_optional
 
 
 @router.get("/system/status")
-def system_status():
+def system_status(_admin=Depends(require_admin)):
     """Operational status: database, migrations, scheduler, AI availability."""
     from ...database.migrations import verify_migrations
     from ...scheduler.runner import schedule_state
