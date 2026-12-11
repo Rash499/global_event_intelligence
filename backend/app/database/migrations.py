@@ -587,49 +587,62 @@ def _m006_foreign_keys(conn: sqlite3.Connection) -> None:
     """Recreate ``event_articles``/``event_likes``/``event_comments`` with
     ``ON DELETE CASCADE``.
 
-    Existing rows are copied across verbatim; no record is dropped. Rows that
-    point at a deleted event are removed (they were already unreachable) after
-    being counted in the log.
+    Valid relationship rows are preserved. Rows whose event or article parent
+    no longer exists are unreachable orphans: count and log them, then exclude
+    them from the rebuilt foreign-key tables.
     """
-    for table, ddl, copy_columns in (
-            (
-                "event_articles",
-                """CREATE TABLE event_articles_new (
-                    event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
-                    article_id INTEGER NOT NULL REFERENCES articles(id) ON DELETE CASCADE,
-                    PRIMARY KEY(event_id, article_id)
-                )""",
-                "event_id, article_id",
-            ),
-            (
-                "event_likes",
-                """CREATE TABLE event_likes_new (
-                    event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
-                    user_id TEXT NOT NULL,
-                    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-                    PRIMARY KEY(event_id, user_id)
-                )""",
-                "event_id, user_id, created_at",
-            ),
-            (
-                "event_comments",
-                """CREATE TABLE event_comments_new (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
-                    user_id TEXT NOT NULL,
-                    author TEXT,
-                    body TEXT NOT NULL,
-                    created_at TEXT DEFAULT CURRENT_TIMESTAMP
-                )""",
-                "id, event_id, user_id, author, body, created_at",
-            ),
+    for table, ddl, copy_columns, valid_parent_predicate in (
+        (
+            "event_articles",
+            """CREATE TABLE event_articles_new (
+                event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+                article_id INTEGER NOT NULL REFERENCES articles(id) ON DELETE CASCADE,
+                PRIMARY KEY(event_id, article_id)
+            )""",
+            "event_id, article_id",
+            "EXISTS (SELECT 1 FROM events e WHERE e.id = event_articles.event_id) "
+            "AND EXISTS (SELECT 1 FROM articles a WHERE a.id = event_articles.article_id)",
+        ),
+        (
+            "event_likes",
+            """CREATE TABLE event_likes_new (
+                event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+                user_id TEXT NOT NULL,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY(event_id, user_id)
+            )""",
+            "event_id, user_id, created_at",
+            "EXISTS (SELECT 1 FROM events e WHERE e.id = event_likes.event_id)",
+        ),
+        (
+            "event_comments",
+            """CREATE TABLE event_comments_new (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+                user_id TEXT NOT NULL,
+                author TEXT,
+                body TEXT NOT NULL,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            )""",
+            "id, event_id, user_id, author, body, created_at",
+            "EXISTS (SELECT 1 FROM events e WHERE e.id = event_comments.event_id)",
+        ),
     ):
         if table not in _tables(conn):
             continue
+        orphan_count = conn.execute(
+            f"SELECT COUNT(*) FROM {table} WHERE NOT ({valid_parent_predicate})"
+        ).fetchone()[0]
+        if orphan_count:
+            logger.warning(
+                "Migration 006 found %d orphan rows in %s; removing unreachable relationships",
+                orphan_count,
+                table,
+            )
         conn.execute(ddl)
         conn.execute(
             f"INSERT OR IGNORE INTO {table}_new ({copy_columns}) "
-            f"SELECT {copy_columns} FROM {table}"
+            f"SELECT {copy_columns} FROM {table} WHERE {valid_parent_predicate}"
         )
         conn.execute(f"DROP TABLE {table}")
         conn.execute(f"ALTER TABLE {table}_new RENAME TO {table}")
