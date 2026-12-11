@@ -572,10 +572,39 @@ def test_entity_extraction_keeps_types_separate():
     assert "country" in types
 
 
-def test_system_status_reports_migrations_and_scheduler(client):
-    body = client.get("/api/system/status").json()
+def test_system_status_requires_admin_and_retains_public_health(client, conn):
+    assert client.get("/api/system/status").status_code == 401
+    health = client.get("/api/health")
+    assert health.status_code == 200
+    assert health.json() == {
+        "status": "ok",
+        "service": "global-event-intelligence-api",
+    }
+
+    registered = client.post(
+        "/api/auth/register",
+        json={
+            "email": "status-operator@example.com",
+            "password": "long-demo-password",
+            "display_name": "Status Operator",
+        },
+    )
+    assert registered.status_code == 201
+    token = registered.json()["access_token"]
+    assert client.get(
+        "/api/system/status", headers={"Authorization": f"Bearer {token}"}
+    ).status_code == 403
+
+    conn.execute("UPDATE users SET role = 'admin' WHERE email = ?", ("status-operator@example.com",))
+    conn.commit()
+    response = client.get(
+        "/api/system/status", headers={"Authorization": f"Bearer {token}"}
+    )
+    assert response.status_code == 200
+    body = response.json()
     assert body["database"]["available"] is True
     assert body["database"]["migrations"]["up_to_date"] is True
+    assert body["database"]["path"]
     assert "jobs" in body["scheduler"]
     assert body["security"]["demo_data_enabled"] is False
 
