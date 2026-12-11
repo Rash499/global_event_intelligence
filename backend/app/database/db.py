@@ -239,7 +239,33 @@ def purge_expired_events(retention_days: int | None = None) -> int:
                     expired_ids,
                 )
 
+        affected_situations: list[int] = []
+        if _table_exists(conn, "situation_events"):
+            if _table_exists(conn, "situations"):
+                affected_situations = [
+                    row["situation_id"]
+                    for row in conn.execute(
+                        f"""
+                        SELECT DISTINCT se.situation_id
+                        FROM situation_events se
+                        JOIN situations s ON s.id = se.situation_id
+                        WHERE se.event_id IN ({placeholders})
+                        """,
+                        expired_ids,
+                    ).fetchall()
+                ]
+            conn.execute(
+                f"DELETE FROM situation_events WHERE event_id IN ({placeholders})",
+                expired_ids,
+            )
+
         conn.execute(f"DELETE FROM events WHERE id IN ({placeholders})", expired_ids)
+
+        if affected_situations:
+            from ..intelligence.situations import recompute_situation
+
+            for situation_id in affected_situations:
+                recompute_situation(conn, situation_id)
 
         # Prune orphan articles (no event links) older than the article window.
         conn.execute(
