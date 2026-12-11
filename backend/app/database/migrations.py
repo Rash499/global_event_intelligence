@@ -18,8 +18,11 @@ Rules that the runner enforces:
 
 from __future__ import annotations
 
+import fcntl
 import logging
+import os
 import sqlite3
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
@@ -1126,8 +1129,44 @@ def applied_versions(conn: sqlite3.Connection) -> list[dict]:
     ]
 
 
+@contextmanager
+def _migration_file_lock(conn: sqlite3.Connection):
+    """Serialize migration runners across processes for the same SQLite file."""
+    database_file = conn.execute("PRAGMA database_list").fetchone()["file"]
+    if not database_file:
+        # In-memory databases cannot be shared between processes and need no file lock.
+        yield
+        return
+
+    database_path = Path(database_file)
+    lock_path = database_path.with_suffix(database_path.suffix + ".migrate.lock")
+    descriptor = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        fcntl.flock(descriptor, fcntl.LOCK_EX)
+        yield
+    finally:
+        fcntl.flock(descriptor, fcntl.LOCK_UN)
+        os.close(descriptor)
+
+
 def run_migrations(conn: sqlite3.Connection | None = None) -> dict:
-    """Apply pending migrations. Returns a summary for logs/tests."""
+    """Apply pending migrations under a cross-process lock for file databases."""
+    from .db import get_connection
+
+    owns_connection = conn is None
+    if owns_connection:
+        settings.ensure_data_dir()
+        conn = get_connection()
+    try:
+        with _migration_file_lock(conn):
+            return _run_migrations_locked(conn)
+    finally:
+        if owns_connection:
+            conn.close()
+
+
+def _run_migrations_locked(conn: sqlite3.Connection) -> dict:
+    """Apply migrations after acquiring the database's process lock."""
     from .db import backup_database, get_connection
 
     owns_connection = conn is None
