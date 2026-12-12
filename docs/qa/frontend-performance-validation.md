@@ -57,3 +57,34 @@ longer parsed before first paint).
    decision, not code.
 4. The globe view still loads the full priority-ordered window
    (documented: camera bounds are approximate).
+
+## Workstream 5 follow-up — current checkout measurement (2026-12-12)
+
+At `fcdb452` before the marker adjustment, a fresh production build
+measured the eager JS at **128.6 KiB gzip** and the on-demand Globe
+chunk at **489.9 KiB gzip** (1,717.2 KiB raw). The existing eager-only
+budget could not catch growth in this large lazy asset. `perf:bundle`
+now enforces both the 250 KiB eager ceiling and a 550 KiB gzip ceiling
+for exactly one lazy `Globe-*` chunk; its current checkout result is
+128.6 / 489.9 KiB and passes. The approximately 12% Globe headroom is
+a regression tripwire, not a performance target.
+
+The event marker radial resolution was reduced from 20 to 10 segments.
+This halves the requested radial segment count for each repeated marker
+cylinder while retaining a smooth silhouette at the map's display
+scale. A hook test pins the configured value. Build/typecheck, Biome,
+the full frontend suite (350 tests), and the map preparation smoke
+passed. The 5,000-event normalization+clustering test completed in
+18 ms in this local run; that jsdom timing is a local smoke, not a
+browser rendering or GPU result.
+
+No browser trace, frame rate, memory, or real-device interaction
+measurement was available in this environment. The local Playwright
+E2E attempt could not launch any of its 18 tests because the required
+Chromium headless-shell executable is not installed; this is an
+environment limitation, not an assertion failure. Therefore the
+geometry change's visual/GPU effect remains to be checked by CI/browser
+or on representative devices; no FPS improvement is claimed.
+Production build still emits Vite's >1,300 kB raw-chunk advisory for
+the intentionally lazy Globe chunk; it remains out of initial preload
+and within the gzip budget.

@@ -30,7 +30,10 @@ export function useEventPoints({ globeRef, events, enabled, onSelectEvent, selec
         // The selected marker stands out by size as well as colour.
         return event.id === selectedId ? base + 0.16 : base;
       })
-      .pointResolution(20)
+      // Marker cylinders are repeated across the dataset; 10 radial segments
+      // retain a smooth silhouette at map scale with half the geometry of the
+      // previous 20-segment setting.
+      .pointResolution(10)
       .pointColor((event) => (event.id === selectedId ? "#ffffff" : getPointColor(event)))
       .pointLabel(getPointLabel)
       .onPointClick((event) => onSelectEvent(event));
