@@ -109,7 +109,8 @@ notes}). Version history and every label correction:
 ## Runs, history, comparison
 
 - A run record has a unique `run_id`, timestamp, dataset
-  name/version/split, config (provider, model, prompt version,
+  name/version/split and canonical-content SHA-256 (covering cases,
+  labels, pairs, scenarios and dataset metadata), config (provider, model, prompt version,
   taxonomy version), counts (passed/failed/errors — failures are
   stored, never discarded), duration, full metrics, and per-case
   results (predicted vs expected + failure explanations).

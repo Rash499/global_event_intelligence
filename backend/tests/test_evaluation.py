@@ -89,6 +89,8 @@ def test_dev_dataset_evaluation_is_complete_and_deterministic():
     second = run_evaluation(dataset)
 
     assert first["counts"]["total"] == len(dataset["cases"]) == 42
+    assert len(first["dataset"]["sha256"]) == 64
+    assert first["dataset"]["sha256"] == second["dataset"]["sha256"]
     assert first["counts"]["errors"] == 0
     # Failed cases are recorded, never silently discarded.
     assert first["counts"]["failed"] == len(first["failures"]) > 0
@@ -102,6 +104,21 @@ def test_dev_dataset_evaluation_is_complete_and_deterministic():
         assert "predicted" in result and "expected" in result
         if result["status"] == "failed":
             assert result["errors"]
+
+
+def test_dataset_fingerprint_changes_when_evaluation_input_changes():
+    dataset = load_dataset("dev")
+    original = run_evaluation(dataset)
+    changed = {
+        **dataset,
+        "cases": [
+            {**dataset["cases"][0], "expected": {**dataset["cases"][0]["expected"], "importance": 0}}
+        ],
+        "duplicate_pairs": [],
+        "source_scenarios": [],
+    }
+    changed_record = run_evaluation(changed)
+    assert original["dataset"]["sha256"] != changed_record["dataset"]["sha256"]
 
 
 def test_engine_never_receives_expected_labels():
@@ -263,6 +280,7 @@ def test_evaluation_api_run_persist_compare_export(client, conn):
     assert created_response.status_code == 201
     created = created_response.json()
     assert created["counts"]["total"] == 42
+    assert len(created["dataset"]["sha256"]) == 64
     assert created["held_out_warning"] is None
     run_id = created["run_id"]
 
@@ -273,6 +291,7 @@ def test_evaluation_api_run_persist_compare_export(client, conn):
     detail = client.get(f"/api/evaluation/runs/{run_id}")
     assert detail.status_code == 200
     assert detail.json()["counts"]["total"] == 42
+    assert detail.json()["dataset"]["sha256"] == created["dataset"]["sha256"]
 
     failures = client.get(f"/api/evaluation/runs/{run_id}/failures")
     assert failures.status_code == 200

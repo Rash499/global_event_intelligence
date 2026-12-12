@@ -15,6 +15,8 @@ model/prompt configurations against the identical cases.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import time
 import uuid
 from collections import defaultdict
@@ -104,6 +106,14 @@ def run_evaluation(dataset: dict, config: dict | None = None, *, classify_fn=Non
         config.setdefault("provider", "custom")
 
     cases = list(dataset.get("cases", []))
+    # A content digest makes a run traceable to the exact dataset payload,
+    # including labels, duplicate pairs, source scenarios, and metadata.
+    dataset_sha256 = hashlib.sha256(
+        json.dumps(
+            dataset, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        ).encode("utf-8")
+    ).hexdigest()
+    config["dataset_sha256"] = dataset_sha256
     case_by_id = {case["id"]: case for case in cases}
 
     # Independent-publisher counts per cluster (real independence
@@ -388,7 +398,7 @@ def run_evaluation(dataset: dict, config: dict | None = None, *, classify_fn=Non
     record = {
         "run_id": f"eval-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-{uuid.uuid4().hex[:8]}",
         "executed_at": datetime.now(timezone.utc).isoformat(),
-        "dataset": dataset_summary(dataset),
+        "dataset": {**dataset_summary(dataset), "sha256": dataset_sha256},
         "config": config,
         "counts": {
             "total": len(case_results),
