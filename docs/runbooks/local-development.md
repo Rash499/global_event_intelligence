@@ -40,7 +40,7 @@ data — never enable it in production (startup rejects it there).
 | Task | Command |
 | --- | --- |
 | Run collection cycle (admin) | `POST /api/ingestion/run` (UI: System view) or `curl -X POST -H "Authorization: Bearer <admin token>" http://127.0.0.1:8000/api/ingestion/run` |
-| Backup the database | stop the backend, `cp backend/data/events.db backend/data/events-YYYYMMDD.db` (no backup script exists — see [database-recovery.md](database-recovery.md)) |
+| Backup the database | Use the SQLite Online Backup API procedure in [database-recovery.md](database-recovery.md); never copy a live WAL-mode database file directly. |
 | Backend tests | `cd backend && .venv/bin/python -m pytest -q` |
 | Backend lint | `.venv/bin/ruff check app tests scripts` (from `backend/`) |
 | Frontend tests | `cd frontend && npm run test` |
