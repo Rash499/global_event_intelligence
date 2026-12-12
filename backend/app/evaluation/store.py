@@ -83,6 +83,8 @@ def _run_row(row) -> dict:
         "version": data.pop("dataset_version"),
         "split": data.pop("dataset_split"),
     }
+    if data["config"].get("dataset_sha256"):
+        data["dataset"]["sha256"] = data["config"]["dataset_sha256"]
     return data
 
 

@@ -34,7 +34,8 @@ def _headline(record: dict) -> str:
     counts = record["counts"]
     return (
         f"{record['run_id']} dataset={record['dataset']['dataset']} "
-        f"v{record['dataset']['version']} cases={counts['total']} "
+        f"v{record['dataset']['version']} sha256={record['dataset']['sha256']} "
+        f"cases={counts['total']} "
         f"passed={counts['passed']} failed={counts['failed']} errors={counts['errors']}\n"
         f"  classification accuracy={metrics['classification']['accuracy']} "
         f"macro_f1={metrics['classification']['macro_f1']}\n"
