@@ -396,6 +396,7 @@
 /* Collapsed rail: centre the icons, keep the group rules as separators. */
 .ws-rail:not(.is-expanded) .ws-rail-link {
   justify-content: center;
+  min-height: 24px;
   padding: 9px 0;
 }
 

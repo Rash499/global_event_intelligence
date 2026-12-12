@@ -551,7 +551,7 @@ test("AI Assistant is hash-routable, grounded in stored-source UI, and honest wh
       }),
     });
   });
-  await page.route("https://news.example.com/story", (route) => route.fulfill({
+  await context.route("https://news.example.com/story", (route) => route.fulfill({
     status: 200, contentType: "text/html", body: "<title>Stored source</title><h1>Article preview</h1>",
   }));
 
