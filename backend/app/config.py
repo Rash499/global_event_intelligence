@@ -11,6 +11,7 @@ Never commit real secrets.  ``.env.example`` documents every variable.
 
 from __future__ import annotations
 
+import ipaddress
 from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlparse
@@ -51,6 +52,9 @@ class Settings(BaseSettings):
     # ------------------------------------------------------------------
     # Comma separated list of frontend origins allowed to call the API.
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    # Explicit Uvicorn proxy peers; accepts IPs/CIDRs only. Empty disables
+    # forwarded-header trust (including X-Forwarded-For and X-Forwarded-Proto).
+    trusted_proxy_ips: str = ""
     # Demo seed route + fabricated sample data. Never enable in production.
     demo_data_enabled: bool = False
     api_rate_limit_per_minute: int = 240
@@ -329,6 +333,25 @@ class Settings(BaseSettings):
                 "ENVIRONMENT must be one of development, test, production"
             )
         return normalised
+
+    @field_validator("trusted_proxy_ips")
+    @classmethod
+    def _validate_trusted_proxy_ips(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            return ""
+        entries = [entry.strip() for entry in value.split(",")]
+        if any(not entry or entry == "*" for entry in entries):
+            raise ValueError("TRUSTED_PROXY_IPS must contain only explicit IP addresses or CIDRs")
+        normalized = []
+        for entry in entries:
+            try:
+                normalized.append(str(ipaddress.ip_network(entry, strict=False)))
+            except ValueError as exc:
+                raise ValueError(
+                    "TRUSTED_PROXY_IPS entries must be valid IP addresses or CIDRs"
+                ) from exc
+        return ",".join(normalized)
 
     @field_validator("database_url")
     @classmethod

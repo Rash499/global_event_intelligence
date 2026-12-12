@@ -13,13 +13,38 @@ recommendations. Source of truth: `backend/app/security/`,
 | Authorization | `require_user` (401) for likes/comments; `require_admin` (401/403) for `POST /api/ingestion/run` and `POST /api/ai/index`; role is DB-provisioned (`users.role`, migration 12), registration cannot self-assign | `api/auth.py` |
 | SSRF | the only article-URL fetcher validates scheme/host, resolves DNS and rejects loopback/private/link-local/reserved/multicast/CGNAT/documentation ranges incl. IPv4-mapped IPv6, **pins the socket to a validated IP** (Host + TLS SNI/cert identity preserved), revalidates every redirect hop, caps size/content-type/redirects/timeouts; errors never echo internal addresses | `security/ssrf.py` (`safe_fetch`) |
 | Production config guards | startup rejects `ENVIRONMENT=production` with `DEMO_DATA_ENABLED`, wildcard CORS, or `SSRF_ALLOW_PRIVATE_HOSTS=true`; all environments reject non-sqlite `DATABASE_URL`, unknown `ENVIRONMENT`, non-positive rate-limit/timeout values, malformed `OLLAMA_URL`/`QDRANT_URL` | `config.py` validators |
-| Rate limiting | process-local per-identity budgets; stricter write buckets (ingestion/ai-index/seed); identity = client IP or `session:<sha256(token)>` for valid sessions — raw tokens never used/logged | `security/ratelimit.py`, `main.py` |
+| Rate limiting | process-local per-identity budgets; stricter write buckets (ingestion/ai-index/seed); identity = effective peer IP or `session:<sha256(token)>` for valid sessions — forwarded IP is honored only from configured proxy IPs/CIDRs; raw tokens never used/logged | `security/ratelimit.py`, `main.py`, Docker Uvicorn config |
 | Response hygiene | `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`; API errors are generic `{detail}` without internals | `main.py` middleware |
 | SQL injection | parameterized queries everywhere; Pydantic-validated inputs at the boundary | `database/`, `api/` |
 | CORS | explicit allowlist from `CORS_ORIGINS`; wildcard rejected in production | `main.py`, `config.py` |
 | Secrets | configuration via environment only (`.env` git-ignored, `.env.example` placeholders); no secrets in code or logs | `config.py` |
 | RAG trust boundary | retrieved article text is untrusted; injection attempts detected/flagged; citations validated against the DB, unknown references dropped; assistant never fabricates sources | `rag/` |
 | Frontend session expiry | reload-time 401 clears the token (`AuthContext`); mid-session 401 (non-auth endpoints) clears it and dispatches `gei:session-expired` → signed-out UI | `services/api.jsx`, `components/auth/AuthContext.jsx` |
+
+## Reverse-proxy trust and network boundary
+
+Uvicorn proxy-header processing is enabled in the backend container, but the
+trusted peer list is supplied only by `TRUSTED_PROXY_IPS` (comma-separated
+explicit IP addresses/CIDRs). Its default is empty, which means no peer is
+trusted to provide `X-Forwarded-For` or `X-Forwarded-Proto`. Configuration is
+validated at application startup; wildcards, hostnames, and malformed networks
+are rejected. The local direct-run command uses `--no-proxy-headers`.
+
+Compose exposes backend port 8000 only to its internal network (`expose`, not a
+host `ports` mapping); the Vite development server reaches it at `backend:8000`.
+For Compose, supply `TRUSTED_PROXY_IPS` through the shell environment or the
+repository-root Compose `.env` file (Compose does not load `backend/.env`).
+For a production reverse proxy, attach the ingress and backend to a private
+network, set `TRUSTED_PROXY_IPS` to the ingress source IP/CIDR only, and configure
+the proxy to discard caller-supplied forwarding headers and write its own
+forwarded chain. Never use `*` or trust the entire Docker bridge network unless
+all members are controlled ingress proxies. Keep the backend port blocked from
+untrusted networks. Verify the actual ingress path and network ACL separately;
+Compose configuration alone does not prove a deployed firewall boundary.
+
+Uvicorn consumes only the standard `X-Forwarded-For` and
+`X-Forwarded-Proto` headers when the immediate peer is trusted. `X-Real-IP` and
+the standardized `Forwarded` header are not used for rate-limit identity.
 
 ## Security-sensitive changes: classification and approval
 
