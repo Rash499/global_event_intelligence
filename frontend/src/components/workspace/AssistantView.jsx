@@ -202,7 +202,7 @@ export default function AssistantView() {
             <p>{status?.embedding_provider || "Embedding status unknown"} · {status?.vector_store || "Vector index unknown"}</p>
             {status && <p>Index · {status.indexed_documents} documents · {status.pending_documents} pending</p>}
             {statusError && <p role="status">{statusError}</p>}
-            <button type="button" className="assistant-text-button" onClick={() => refreshStatus()} aria-label="Refresh assistant service status">Refresh status</button>
+            <button type="button" className="assistant-text-button" onClick={() => refreshStatus()} aria-label="Refresh assistant service status">Refresh assistant service status</button>
           </div>
         </div>
       </header>
