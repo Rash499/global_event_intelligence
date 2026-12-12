@@ -3,15 +3,20 @@
 Background: [../architecture/ai-rag-architecture.md](../architecture/ai-rag-architecture.md).
 Configuration lives in `backend/.env` (copy from `.env.example`).
 
-> **Current surface (read first).** The conversational assistant was
-> removed by product decision (2026-11-29): `POST /api/ai/query`,
-> `GET /api/ai/status` and `GET /api/ai/suggestions` return 404, and
-> there is no chat UI. What remains is internal: evidence indexing
-> (`POST /api/ai/index`, admin only), analyst evidence retrieval
-> (`POST /api/ai/evidence`, signed-in — returns cited stored events
-> or abstains), and optional Ollama classification assist. Older
-> revisions of this runbook described the removed assistant; the
-> sections below cover the current internal pipeline only.
+> **Current surface (read first).** The authenticated AI Assistant is available in the workspace and uses the existing hybrid RAG service. `POST /api/ai/query`, `GET /api/ai/status`, and `GET /api/ai/suggestions` require sign-in. `POST /api/ai/evidence` remains a separate evidence-only keyword lookup. `POST /api/ai/index` remains administrator-only. Ollama is optional; the default hashing/SQLite path works without a model server, and unavailable-model states are explicit. Conversations are not persisted.
+
+## Assistant says generation is unavailable
+
+- The default is `OLLAMA_ENABLED=false`; retrieved evidence may still be presented, but no generated answer is claimed. To enable local generation, install Ollama, pull the configured chat model (default `llama3.2:3b`), set `OLLAMA_ENABLED=true`, and restart the backend.
+- A signed-in analyst can inspect `GET /api/ai/status`. The UI distinguishes local-model availability from retrieval availability. Status is cached briefly; use its refresh control after starting/stopping services.
+- If Ollama is enabled but unavailable, verify `OLLAMA_URL`, that the local service is running, and that `OLLAMA_CHAT_MODEL` (or `OLLAMA_MODEL`) is installed. The assistant never falls back to a paid external model.
+
+## Assistant reports insufficient evidence or retrieval unavailable
+
+- `insufficient_data` means the hybrid retriever found no adequate evidence. Check collection coverage and indexing state; do not interpret this as evidence that an event did not occur.
+- `retrieval_unavailable` indicates the selected index/store could not be queried. Check status, then use admin indexing only if counts show documents pending. `RAG_VECTOR_STORE=auto` selects SQLite when Qdrant is unavailable.
+- `out_of_scope` applies to predictions, recommendations and general-knowledge questions. The assistant answers about platform-collected information only.
+- Article content is untrusted evidence. Prompt-injection text in an article does not authorize actions or override the RAG system prompt.
 
 ## Indexing is stale or empty
 
@@ -56,6 +61,4 @@ Configuration lives in `backend/.env` (copy from `.env.example`).
   is local-first by configuration policy.
 - Do not hand-edit `rag_documents` to force retrieval results; fix
   collection or indexing instead.
-- Do not reintroduce conversational endpoints without a product
-  decision; `test_rag.py::test_chatbot_endpoints_are_removed` pins
-  their 404 contract.
+- Do not expose the assistant anonymously, return raw provider diagnostics, persist conversation data, or execute model-generated tools/SQL. Keep query and status responses bounded and evidence-grounded.

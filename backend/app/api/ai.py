@@ -1,32 +1,111 @@
-"""Internal AI-processing endpoints.
+"""Authenticated AI assistant, evidence-only retrieval, and admin indexing routes."""
 
-The conversational assistant endpoints (query/status/suggestions)
-were removed on 2026-11-29 by product decision: AI in this platform
-operates as an internal event-intelligence processing engine
-(classification assist, evidence indexing), not as a chatbot. What
-remains here is the administrator-triggered evidence indexing used
-by that internal pipeline. The retrieval library in `app/rag/`
-stays as internal infrastructure; it has no chat surface.
+import logging
+import re
+from urllib.parse import urlsplit
 
-Phase 12 adds exactly one analyst-facing surface and it is not a
-chatbot: deterministic *evidence retrieval*. Given a question-like
-query it returns the stored events that match, each with citations
-to its stored articles. When nothing matches it abstains with an
-empty result and a reason — it never invents an answer, a source,
-a quotation or a coordinate.
-"""
-
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from ..config import settings
 from ..database.db import get_connection
 from ..rag import service as rag_service
 from ..rag.indexer import index_pending
-from ..rag.models import IndexRequest, IndexResult
+from ..rag.models import AiAnswer, AiQueryRequest, AiStatus, IndexRequest, IndexResult, SuggestionList
 from .auth import get_optional_user, require_admin, require_user
 
 router = APIRouter(prefix="/api/ai", tags=["ai"])
+logger = logging.getLogger(__name__)
+
+
+@router.post("/query", response_model=AiAnswer)
+async def assistant_query(payload: AiQueryRequest, user=Depends(require_user)) -> AiAnswer:
+    """Answer with the existing hybrid RAG pipeline and database-validated citations."""
+    try:
+        result = await rag_service.answer(payload, settings)
+        answer = AiAnswer.model_validate(result)
+    except Exception:
+        logger.exception("RAG assistant request failed for user %s", user["id"])
+        raise HTTPException(status_code=503, detail="The assistant is temporarily unavailable.") from None
+
+    # Service failures may contain model-server URLs or provider diagnostics.
+    # Keep the structured status, but return only stable user-safe messages.
+    safe_messages = {
+        "llm_unavailable": "Local answer generation is unavailable. Retrieved platform evidence is shown below.",
+        "retrieval_unavailable": "The evidence retrieval service is temporarily unavailable.",
+        "insufficient_data": "There is not enough matching platform evidence to answer this question.",
+        "disabled": "The assistant is currently disabled by the operator.",
+        "error": "The assistant could not process this question.",
+    }
+    if answer.status in safe_messages:
+        answer.message = safe_messages[answer.status]
+    if answer.status == "ok" and not answer.grounded:
+        answer.status = "insufficient_data"
+        answer.answer = None
+        answer.message = "The generated response could not be grounded in validated citations from retrieved records."
+    # Source links are accepted only from source records the RAG service
+    # marked as database-verified. Plain URLs written by the model are removed;
+    # the evidence panel is the sole place to open verified article links.
+    def is_safe_source(source):
+        parsed = urlsplit(source.url)
+        return (
+            source.verified_in_database
+            and parsed.scheme in {"http", "https"}
+            and parsed.hostname
+            and not parsed.username
+            and not parsed.password
+        )
+
+    answer.sources = [source for source in answer.sources if is_safe_source(source)]
+    for record in answer.evidence:
+        record.sources = [source for source in record.sources if is_safe_source(source)]
+    if answer.answer:
+        url_pattern = re.compile(r"https?://[^\s<>()]+", re.IGNORECASE)
+        if url_pattern.search(answer.answer):
+            answer.answer = url_pattern.sub("[unverified link removed]", answer.answer)
+            answer.validation_warnings.append("Unverified links were removed from the generated text.")
+    if answer.retrieval is not None:
+        answer.retrieval.vector_store_detail = {
+            "sqlite": "SQLite vector index",
+            "qdrant": "Qdrant vector index",
+        }.get(answer.retrieval.vector_store or "", "Configured vector index")
+        answer.retrieval.notes = []
+    return answer
+
+
+@router.get("/status", response_model=AiStatus)
+async def assistant_status(_user=Depends(require_user)) -> AiStatus:
+    """Return cached assistant health without filesystem paths or provider details."""
+    try:
+        raw = AiStatus.model_validate(await rag_service.status(settings))
+    except Exception:
+        logger.exception("RAG status check failed")
+        raise HTTPException(status_code=503, detail="Assistant status is temporarily unavailable.") from None
+
+    notes = []
+    if not raw.enabled:
+        notes.append("The assistant is disabled by configuration.")
+    elif not raw.llm_available:
+        notes.append("Local answer generation is unavailable; evidence retrieval may still work.")
+    if raw.indexed_documents == 0:
+        notes.append("The search index is empty. Collect or index platform data first.")
+    elif raw.pending_documents > 0:
+        notes.append("Some platform documents are not yet indexed.")
+    provider_detail = {
+        "sqlite": "SQLite vector index",
+        "qdrant": "Qdrant vector index",
+    }.get(raw.vector_store or "", "Configured vector index")
+    return raw.model_copy(update={"vector_store_detail": provider_detail, "notes": notes})
+
+
+@router.get("/suggestions", response_model=SuggestionList)
+def assistant_suggestions(_user=Depends(require_user)) -> SuggestionList:
+    """Return service-generated starters, including database-derived prompts only when present."""
+    try:
+        return SuggestionList.model_validate(rag_service.suggestions(settings))
+    except Exception:
+        logger.exception("RAG suggestion generation failed")
+        raise HTTPException(status_code=503, detail="Assistant suggestions are temporarily unavailable.") from None
 
 
 class EvidenceRequest(BaseModel):

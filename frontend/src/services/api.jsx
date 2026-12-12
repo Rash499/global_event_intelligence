@@ -125,6 +125,21 @@ export const getGlobalWeather = async (locations) => {
   return response.data;
 };
 
+export const getAiStatus = async (config = {}) => {
+  const response = await api.get("/ai/status", config);
+  return response.data;
+};
+
+export const getAiSuggestions = async (config = {}) => {
+  const response = await api.get("/ai/suggestions", config);
+  return response.data;
+};
+
+export const askAiAssistant = async (payload, config = {}) => {
+  const response = await api.post("/ai/query", payload, config);
+  return response.data;
+};
+
 export const getEventInteractionSummary = async (eventIds) => {
   const response = await api.get("/interactions/summary", {
     params: { event_ids: eventIds.join(",") },

@@ -39,6 +39,7 @@ const EvaluationView = lazy(() => import("./components/workspace/EvaluationView"
 const SystemView = lazy(() => import("./components/workspace/SystemView"));
 const HistoricalIntelligenceDashboard = lazy(() => import("./components/HistoricalIntelligenceDashboard"));
 const AnalyticsOverviewView = lazy(() => import("./components/workspace/AnalyticsOverviewView"));
+const AssistantView = lazy(() => import("./components/workspace/AssistantView"));
 const WeatherDashboard = lazy(() => import("./components/weather/WeatherDashboard"));
 const CountryMiniMap = lazy(() => import("./components/weather/CountryMiniMap"));
 
@@ -98,6 +99,7 @@ const PAGE_TITLES = {
   entities: "Entities",
   historical: "Historical Intelligence",
   analytics: "Analytics Overview",
+  assistant: "AI Assistant",
   situations: "Situations",
   cases: "Cases",
   alerts: "Alerts",
@@ -486,6 +488,12 @@ function IntelligenceWorkspace({ user, onLogout }) {
         return (
           <PageFrame>
             <AnalyticsOverviewView onNavigate={navigate} />
+          </PageFrame>
+        );
+      case "assistant":
+        return (
+          <PageFrame className="assistant-page-frame">
+            <AssistantView />
           </PageFrame>
         );
       case "overview":

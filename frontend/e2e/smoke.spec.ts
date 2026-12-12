@@ -491,3 +491,111 @@ test("analyse: secondary tabs reach the Analytics Overview and drill-downs work"
   await page.getByRole("button", { name: /Explore the underlying records/ }).click();
   await expect(page.getByRole("heading", { name: "Historical Event Explorer" })).toBeVisible();
 });
+
+test("AI Assistant is hash-routable, grounded in stored-source UI, and honest when generation is unavailable", async ({ page, request, context }) => {
+  const email = `e2e-assistant-${Date.now()}@example.com`;
+  const registered = await request.post(`${api}/api/auth/register`, {
+    data: { display_name: "Assistant Analyst", email, password: "local-demo-password" },
+  });
+  expect(registered.ok()).toBeTruthy();
+  const login = await request.post(`${api}/api/auth/login`, {
+    data: { email, password: "local-demo-password" },
+  });
+  expect(login.ok()).toBeTruthy();
+  const session = await login.json();
+  await page.addInitScript((token) => window.localStorage.setItem("gei.auth.access_token", token), session.access_token);
+
+  let modelUnavailable = false;
+  const submitted = [];
+  await page.route("**/api/ai/status", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({
+      enabled: true,
+      llm_available: !modelUnavailable,
+      chat_model: "local-test-model",
+      embedding_provider: "hashing",
+      vector_store: "sqlite",
+      vector_store_available: true,
+      indexed_documents: 4,
+      pending_documents: 0,
+      notes: [],
+    }),
+  }));
+  await page.route("**/api/ai/suggestions", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ suggestions: [{ id: "latest", label: "Latest major events", question: "What are the latest major global events?", origin: "static" }] }),
+  }));
+  await page.route("**/api/ai/query", async (route) => {
+    const body = route.request().postDataJSON();
+    submitted.push(body);
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        status: "ok",
+        answer: `Stored reports describe the requested development [1].\n\nSources used: [1]`,
+        message: null,
+        sources: [{
+          index: 1, record_number: 1, document_type: "article", event_id: 71,
+          article_id: 81, title: "Stored source report", source: "Example News",
+          url: "https://news.example.com/story", published_at: "2026-12-10T08:00:00Z",
+          verified_in_database: true,
+        }],
+        evidence: [{ record_number: 1, event_id: 71, title: "Reported development", category: "political", country: "Japan" }],
+        retrieved_count: 1,
+        llm_available: !modelUnavailable,
+        llm_model: modelUnavailable ? null : "local-test-model",
+        grounded: true,
+      }),
+    });
+  });
+  await context.route("https://news.example.com/story", (route) => route.fulfill({
+    status: 200, contentType: "text/html", body: "<title>Stored source</title><h1>Article preview</h1>",
+  }));
+
+  await page.goto("/#/assistant");
+  const navigation = page.getByRole("navigation", { name: "Workspace" });
+  await expect(navigation.getByRole("button", { name: "AI Assistant" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "AI Assistant" })).toBeVisible();
+  await expect(page.getByText("Answer generation available")).toBeVisible();
+
+  await page.getByLabel("Ask about platform evidence").fill("What developments were reported in Japan?");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Stored reports describe the requested development")).toBeVisible();
+  const source = page.locator(".assistant-source");
+  await source.locator("summary").click();
+  await expect(source.getByText("Reported development")).toBeVisible();
+  const [articlePage] = await Promise.all([
+    context.waitForEvent("page"),
+    source.getByRole("link", { name: "Open stored article ↗" }).click(),
+  ]);
+  await expect(articlePage.getByRole("heading", { name: "Article preview" })).toBeVisible();
+  await articlePage.close();
+
+  await page.getByLabel("Ask about platform evidence").fill("What about the latest developments?");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => submitted.length).toBe(2);
+  expect(submitted[1].conversation).toEqual([
+    { role: "user", content: "What developments were reported in Japan?" },
+    { role: "assistant", content: "Stored reports describe the requested development [1].\n\nSources used: [1]" },
+  ]);
+
+  await page.getByRole("button", { name: "New conversation" }).click();
+  await expect(page.getByText("Start with a question")).toBeVisible();
+  modelUnavailable = true;
+  await page.getByRole("button", { name: "Refresh assistant service status" }).click();
+  await expect(page.getByText("Evidence-only mode · local model unavailable")).toBeVisible();
+  expect(await page.locator(".assistant-state-dot").getAttribute("class")).toContain("is-limited");
+
+  await navigation.getByRole("button", { name: "Events" }).click();
+  await expect(page).toHaveURL(/#\/events$/);
+  await navigation.getByRole("button", { name: "AI Assistant" }).click();
+  await expect(page).toHaveURL(/#\/assistant$/);
+  await expect(page.getByRole("heading", { name: "AI Assistant" })).toBeVisible();
+
+  const accessibility = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+  const serious = accessibility.violations.filter((violation) => ["critical", "serious"].includes(violation.impact || ""));
+  expect(serious, JSON.stringify(serious.map(({ id, description, nodes }) => ({ id, description, count: nodes.length })))).toEqual([]);
+});

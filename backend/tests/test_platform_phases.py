@@ -128,8 +128,8 @@ def test_evidence_search_abstains_without_evidence(client, conn):
     ).json()
     assert abstained["status"] == "abstained"
     assert abstained["results"] == []
-    # Chat endpoints stay removed (product decision).
-    assert client.post("/api/ai/query", json={"question": "hi"}).status_code == 404
+    # Conversational assistant endpoints require authentication; evidence retrieval does too.
+    assert client.post("/api/ai/query", json={"question": "hi"}).status_code == 401
     assert client.post("/api/ai/evidence", json={"query": "earthquake"}).status_code == 401
 
 

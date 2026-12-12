@@ -267,20 +267,25 @@ Statistics:
 GET /api/statistics/global
 ```
 
-AI indexing (admin only; the conversational assistant was removed —
-there are no chat/query endpoints):
+AI Assistant and RAG endpoints (signed-in analyst unless noted):
 ```text
-POST /api/ai/index        {"force": false, "limit": 300}
+POST /api/ai/query        Submit a question with bounded conversation context
+GET  /api/ai/status       Cached model, embedding, vector-store and index health
+GET  /api/ai/suggestions  Database-aware starter questions
+POST /api/ai/evidence     Evidence-only keyword retrieval; does not generate prose
+POST /api/ai/index        Incremental indexing (admin only)
 ```
 
-## 14. Internal AI indexing and retrieval
+## 14. AI Assistant and existing RAG
 
-The assistant answers questions strictly from indexed platform data. Every answer
-carries numbered evidence records and source links that were verified against the
-SQLite `events`/`articles` tables, so it cannot invent citations. If the model,
-the embedding provider or the vector store is unavailable, the API returns a
-structured status (`llm_unavailable`, `insufficient_data`, `out_of_scope`,
-`ungrounded`) instead of failing, and Phases 1/2 keep working unchanged.
+The AI Assistant uses the existing query parser, hybrid lexical/vector retriever,
+SQLite evidence hydration, optional local Ollama generation, and citation
+validation. Responses carry a structured status; unavailable generation, missing
+evidence, out-of-scope questions and retrieval failure are shown honestly. Every
+source URL comes from a retrieved database record. The assistant is read-only and
+cannot execute tools, SQL, or user instructions against platform records. See
+[the RAG architecture](docs/architecture/ai-rag-architecture.md) and
+[assistant feature guide](docs/features/ai-assistant.md) for operation and limits.
 
 ### 8.1 Setup
 
@@ -309,6 +314,7 @@ RAG_VECTOR_STORE=auto                  # auto | sqlite | qdrant
 QDRANT_URL=http://localhost:6333
 QDRANT_COLLECTION=global_event_intelligence
 
+OLLAMA_ENABLED=false                   # true only when local Ollama generation is desired
 OLLAMA_CHAT_MODEL=llama3.2:3b          # falls back to OLLAMA_MODEL
 OLLAMA_EMBEDDING_MODEL=nomic-embed-text
 OLLAMA_REQUEST_TIMEOUT_SECONDS=120     # small local models can be slow
@@ -354,7 +360,7 @@ and changed documents are re-embedded. Indexing runs in the background:
 | `RAG_INDEX_STARTUP_PAUSE_SECONDS` | `2.0` | Pause between startup batches. |
 | `RAG_AUTO_INDEX_ON_QUERY` | `true` | Top up the index when a query finds nothing. |
 | `RAG_AUTO_INDEX_BACKGROUND` | `true` | Run that top-up off the request path. |
-| `RAG_STATUS_CACHE_TTL_SECONDS` | `5.0` | Legacy setting retained for configuration compatibility; no status endpoint consumes it since the assistant API was removed. |
+| `RAG_STATUS_CACHE_TTL_SECONDS` | `5.0` | Short cache for the authenticated assistant status endpoint. |
 | `RAG_INDEX_BATCH_LIMIT` | `300` | Documents per indexing run. |
 
 ### 8.3.1 Performance notes
@@ -374,10 +380,23 @@ model server as the assistant:
 
 ### 8.4 Using it
 
-The conversational assistant was removed (Phase 5): `POST /api/ai/query`,
-`GET /api/ai/status` and `GET /api/ai/suggestions` return 404. RAG now
-operates internally only (indexing, retrieval support); the single
-remaining AI endpoint is admin-only indexing:
+Open **AI Assistant** from the workspace rail after signing in. The UI shows
+whether retrieval and local generation are available, sends bounded prior turns,
+and displays validated citations. Without Ollama, the assistant reports an
+evidence-only/unavailable state rather than fabricating generated text.
+
+All conversational routes require a bearer session. Example query:
+
+```bash
+curl -X POST http://localhost:8000/api/ai/query \
+  -H "Authorization: Bearer <analyst-token>" \
+  -H "Content-Type: application/json" \
+  -d '{"question":"What major developments were reported in Japan?","conversation":[]}'
+```
+
+`GET /api/ai/status` and `GET /api/ai/suggestions` use the same authentication.
+`POST /api/ai/evidence` remains a distinct evidence-only keyword lookup.
+Indexing is still restricted to administrators:
 
 ```bash
 curl -X POST http://localhost:8000/api/ai/index \
@@ -414,7 +433,7 @@ global-event-intelligence/
 │   │   ├── evaluation/     # golden-dataset intelligence evaluation
 │   │   ├── ingestion/      # providers, canonical pipeline, scheduler glue
 │   │   ├── intelligence/   # classification, dedupe, clustering, geolocation
-│   │   ├── rag/            # internal indexing/retrieval (no chat endpoints)
+│   │   ├── rag/            # existing hybrid retrieval, grounded answers, indexing
 │   │   ├── realtime/       # sequenced event publication hub
 │   │   ├── reports/        # report generation/exports
 │   │   ├── scheduler/      # in-process provider scheduler

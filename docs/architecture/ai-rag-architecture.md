@@ -38,6 +38,15 @@ endpoints.
 | `QDRANT_URL` | `http://localhost:6333` | self-hosted/local Qdrant (validated at startup) |
 | `RAG_INDEX_ON_STARTUP` | `true` | incremental indexing batches after startup |
 
+## Analyst API and request lifecycle
+
+- `POST /api/ai/query` accepts `AiQueryRequest`: question (3–500 characters), at most 8 in-memory conversation turns, optional bounded top-k, and explicit country/category/importance/date overrides. It requires `require_user` and is limited to 20 requests per process-local minute bucket.
+- The API calls `rag_service.answer()` and validates the returned `AiAnswer`. Query parsing and scope checks precede deterministic SQL metrics, hybrid retrieval, evidence hydration, optional generation, and citation validation. No model output is executed or allowed to access the database directly.
+- `GET /api/ai/status` and `GET /api/ai/suggestions` require sign-in. Status uses the service cache and exposes provider names/counts only; freeform diagnostics, paths, and secrets are not returned. Suggestions are provided by the RAG service and data-derived starters appear only if stored events exist.
+- Conversation state is held in the browser only and sent as bounded context. It is not persisted by this feature.
+- `POST /api/ai/evidence` is intentionally different: deterministic keyword matching over recent stored events; it does not invoke the hybrid retriever or generation.
+- `POST /api/ai/index` remains admin-only. Incremental indexing and its single-flight guard are unchanged.
+
 ## Indexing and retrieval
 
 ```mermaid
@@ -67,8 +76,7 @@ flowchart TD
 - **Citation validation**: generated citations are checked against
   database evidence; unknown references are dropped — the answer
   never cites sources that do not exist.
-- **Conversation context**: the last `RAG_MAX_CONVERSATION_TURNS`
-  (6) turns are carried; cached briefly (`RAG_CACHE_TTL_SECONDS` 60).
+- **Conversation context**: the client sends bounded in-memory turns (request maximum 8; service applies the configured `RAG_MAX_CONVERSATION_TURNS`, default 6). Context is not stored in SQLite.
 
 ## Trust boundaries and failure behaviour
 
@@ -82,10 +90,14 @@ flowchart TD
   `test_answer_with_ollama_down_returns_evidence`).
 - Empty or poor retrieval returns an honest "insufficient evidence"
   answer; the assistant does not fabricate citations or findings.
-- `POST /api/ai/index` is admin-only. The conversational endpoints
-  (`POST /api/ai/query`, `GET /api/ai/status`,
-  `GET /api/ai/suggestions`) were removed in Phase 5 and return 404;
-  RAG operates internally only.
+- `POST /api/ai/query`, `GET /api/ai/status`, and
+  `GET /api/ai/suggestions` require an authenticated user. The query
+  endpoint applies a stricter process-local rate limit and returns the
+  existing structured `AiAnswer` statuses. Status output omits raw provider
+  diagnostics, credentials and filesystem details.
+- `POST /api/ai/index` remains administrator-only. `POST /api/ai/evidence`
+  remains a separate deterministic keyword evidence lookup; it is not the
+  hybrid conversational pipeline.
 
 ## Resource notes
 

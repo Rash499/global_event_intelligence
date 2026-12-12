@@ -385,7 +385,7 @@
 .ws-rail { min-height: 0; overscroll-behavior: contain; }
 .ws-rail-groups { flex: 0 0 auto; }
 .ws-rail-group, .ws-rail-link { flex-shrink: 0; }
-.ws-rail-toggle { flex: 0 0 auto; position: sticky; bottom: 0; background: rgba(4, 14, 25, .98); }
+.ws-rail-toggle { flex: 0 0 auto; position: static; background: rgba(4, 14, 25, .98); }
 
 /* Shared fluid sizing: let workspace cards and controls wrap instead of
    forcing a wider-than-viewport layout. */

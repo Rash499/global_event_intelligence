@@ -1,16 +1,24 @@
 /* Generated from FastAPI OpenAPI. Do not edit manually; run npm run types:api. */
 export interface components {
   schemas: {
+    "AiAnswer": { "status"?: "ok" | "insufficient_data" | "out_of_scope" | "llm_unavailable" | "retrieval_unavailable" | "disabled" | "error"; "answer"?: string | null; "message"?: string | null; "sources"?: Array<components["schemas"]["SourceCitation"]>; "evidence"?: Array<components["schemas"]["EvidenceRecord"]>; "retrieved_count"?: number; "metrics"?: components["schemas"]["AnswerMetrics"] | null; "plan"?: components["schemas"]["QueryPlan"] | null; "retrieval"?: components["schemas"]["RetrievalDiagnostics"] | null; "validation_warnings"?: Array<string>; "llm_model"?: string | null; "llm_available"?: boolean; "grounded"?: boolean; "elapsed_ms"?: number; "created_at"?: string };
+    "AiQueryRequest": { "question": string; "conversation"?: Array<components["schemas"]["ConversationTurn"]>; "top_k"?: number | null; "filters"?: components["schemas"]["QueryOverrides"] | null };
+    "AiStatus": { "enabled"?: boolean; "llm_available"?: boolean; "chat_model"?: string | null; "embedding_provider"?: string | null; "embedding_model"?: string | null; "embedding_available"?: boolean; "vector_store"?: string | null; "vector_store_available"?: boolean; "vector_store_detail"?: string | null; "indexed_documents"?: number; "indexed_events"?: number; "pending_documents"?: number; "last_indexed_at"?: string | null; "top_k"?: number; "max_context_documents"?: number; "notes"?: Array<string> };
     "AlertRuleRequest": { "name": string; "enabled"?: boolean; "country_code"?: string | null; "country_codes"?: Array<string> | null; "latitude"?: number | null; "longitude"?: number | null; "radius_km"?: number | null; "exclude_keywords"?: string | null; "min_corroboration"?: number | null; "min_source_tier"?: number | null; "allow_low_tier_source"?: boolean; "category"?: string | null; "subcategory"?: string | null; "min_severity"?: number | null; "min_confidence"?: number | null; "min_importance"?: number | null; "min_magnitude"?: number | null; "event_state"?: string | null; "entity"?: string | null; "keywords"?: string | null; "quiet_hours"?: number; "situation_id"?: number | null };
+    "AnswerMetrics": { "matching_events"?: number; "major_events"?: number; "countries"?: Array<components["schemas"]["CountryCount"]>; "categories"?: Array<components["schemas"]["CategoryCount"]>; "timeline"?: Array<components["schemas"]["TimelinePoint"]>; "date_from"?: string | null; "date_to"?: string | null; "earliest_event_time"?: string | null };
     "CaseCreate": { "title": string; "description"?: string | null };
     "CasePatch": { "title"?: string | null; "description"?: string | null; "status"?: string | null };
+    "CategoryCount": { "category"?: string | null; "count"?: number; "major_count"?: number };
     "ClaimPatch": { "verification_status"?: string | null; "analyst_note"?: string | null };
     "CommentRequest": { "body": string };
     "CompareRequest": { "period_a": components["schemas"]["Period"]; "period_b": components["schemas"]["Period"]; "scope"?: Record<string, unknown> };
+    "ConversationTurn": { "role": "user" | "assistant"; "content": string };
+    "CountryCount": { "country"?: string | null; "country_code"?: string | null; "count"?: number; "major_count"?: number };
     "CreateRequest": { "title": string; "event_ids"?: Array<number> };
     "DiscoverRequest": { "days"?: number };
     "EvaluationRunRequest": { "dataset"?: string };
     "EventActionRequest": { "event_id": number; "action"?: string };
+    "EvidenceRecord": { "record_number": number; "document_type"?: "event" | "article"; "event_id"?: number | null; "title": string; "summary"?: string; "category"?: string | null; "country"?: string | null; "country_code"?: string | null; "importance"?: number | null; "confidence"?: number | null; "corroboration_level"?: string | null; "article_count"?: number | null; "source_count"?: number | null; "source_domains"?: Array<string>; "event_time"?: string | null; "published_at"?: string | null; "relevance"?: number; "matched_on"?: string; "sources"?: Array<components["schemas"]["SourceCitation"]> };
     "EvidenceRequest": { "query": string; "limit"?: number };
     "HTTPValidationError": { "detail"?: Array<components["schemas"]["ValidationError"]> };
     "IndexRequest": { "force"?: boolean; "limit"?: number | null };
@@ -21,10 +29,18 @@ export interface components {
     "NoteRequest": { "body": string };
     "PatchRequest": { "title"?: string | null; "summary"?: string | null; "status"?: string | null };
     "Period": { "start": string; "end": string };
+    "QueryFilters": { "country_codes"?: Array<string>; "region"?: string | null; "categories"?: Array<string>; "min_importance"?: number | null; "date_from"?: string | null; "date_to"?: string | null; "keywords"?: Array<string>; "time_range_label"?: string | null };
+    "QueryOverrides": { "country_code"?: string | null; "category"?: string | null; "min_importance"?: number | null; "days"?: number | null };
+    "QueryPlan": { "question": string; "normalized": string; "tokens"?: Array<string>; "question_type"?: "latest" | "country" | "category" | "historical" | "comparison" | "sources" | "event_details" | "importance" | "aggregate" | "semantic"; "filters"?: components["schemas"]["QueryFilters"]; "comparison_countries"?: Array<string>; "wants_sources"?: boolean; "follow_up"?: boolean; "out_of_scope"?: boolean; "out_of_scope_reason"?: string | null; "prompt_injection_detected"?: boolean };
+    "QuestionSuggestion": { "id": string; "label": string; "question": string; "origin"?: "static" | "data" };
     "RegistrationRequest": { "email": string; "password": string; "display_name": string };
     "RelationshipVerificationRequest": { "verification_status": string };
+    "RetrievalDiagnostics": { "mode"?: "hybrid" | "lexical" | "vector" | "none"; "vector_store"?: string; "vector_store_detail"?: string | null; "vector_search_available"?: boolean; "documents_indexed"?: number; "candidates_scanned"?: number; "top_score"?: number; "relevance"?: "strong" | "moderate" | "limited" | "none"; "filters_applied"?: Record<string, unknown>; "notes"?: Array<string> };
     "SeedRequest": { "confirm"?: boolean };
+    "SourceCitation": { "index": number; "document_type": "event" | "article"; "event_id"?: number | null; "article_id"?: number | null; "title"?: string | null; "source"?: string | null; "url"?: string | null; "published_at"?: string | null; "verified_in_database"?: boolean; "record_number"?: number | null };
     "SplitRequest": { "event_ids": Array<number>; "title"?: string | null };
+    "SuggestionList": { "suggestions"?: Array<components["schemas"]["QuestionSuggestion"]>; "generated_from"?: string; "latest_event_time"?: string | null; "sources_cited"?: number; "computed_by"?: string };
+    "TimelinePoint": { "date"?: string | null; "count"?: number; "major_count"?: number };
     "ValidationError": { "loc": Array<string | number>; "msg": string; "type": string; "input"?: unknown; "ctx"?: Record<string, unknown> };
     "WeatherBatchRequest": { "locations": Array<components["schemas"]["WeatherLocation"]> };
     "WeatherLocation": { "country_code": string; "country": string; "latitude": number; "longitude": number };
@@ -35,6 +51,9 @@ export interface ApiPaths {
   "GET /": unknown;
   "POST /api/ai/evidence": unknown;
   "POST /api/ai/index": components["schemas"]["IndexResult"];
+  "POST /api/ai/query": components["schemas"]["AiAnswer"];
+  "GET /api/ai/status": components["schemas"]["AiStatus"];
+  "GET /api/ai/suggestions": components["schemas"]["SuggestionList"];
   "GET /api/alert-rules": unknown;
   "POST /api/alert-rules": unknown;
   "POST /api/alert-rules/preview": unknown;
