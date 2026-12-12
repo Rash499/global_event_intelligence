@@ -11,7 +11,70 @@ from __future__ import annotations
 
 import csv
 import io
+import ipaddress
+import re
 from html import escape
+from urllib.parse import urlsplit, urlunsplit
+
+_LEADING_CSV_IGNORABLE = re.compile(r"^[\s\x00-\x1f\x7f-\x9f\ufeff]*")
+_CSV_FORMULA_PREFIXES = ("=", "+", "-", "@")
+
+
+def sanitize_csv_cell(value):
+    """Prefix formula-like untrusted strings while preserving typed values.
+
+    Numeric/date values are left to ``csv.writer`` unchanged. For strings, the
+    formula check ignores leading whitespace, control characters, and BOMs;
+    the original text is retained after a leading apostrophe so CSV structure
+    and ordinary report content remain intact.
+    """
+    if not isinstance(value, str) or not value:
+        return value
+    candidate = _LEADING_CSV_IGNORABLE.sub("", value)
+    if candidate.startswith(_CSV_FORMULA_PREFIXES):
+        return "'" + value
+    return value
+
+
+def _csv_row(writer, values):
+    writer.writerow([sanitize_csv_cell(value) for value in values])
+
+
+def _safe_http_url(value) -> str | None:
+    """Return a normalized HTTP(S) URL, or None if it is not a safe link."""
+    if not isinstance(value, str) or not value:
+        return None
+    url = value.strip()
+    if not url or any(char.isspace() or ord(char) < 0x20 or 0x7F <= ord(char) <= 0x9F for char in url):
+        return None
+    if "\\" in url or re.search(r"%(?![0-9a-fA-F]{2})", url):
+        return None
+    try:
+        parsed = urlsplit(url)
+        # Accessing .port validates malformed/out-of-range port syntax.
+        port = parsed.port
+        if parsed.scheme.lower() not in {"http", "https"} or not parsed.netloc or not parsed.hostname:
+            return None
+        if parsed.username is not None or parsed.password is not None:
+            return None
+        if any(char in parsed.netloc for char in "<>\"'`{}|^"):
+            return None
+        host = parsed.hostname
+        if ":" in host:
+            normalized_host = f"[{ipaddress.IPv6Address(host).compressed}]"
+        else:
+            normalized_host = host.encode("idna").decode("ascii").lower()
+            labels = normalized_host.rstrip(".").split(".")
+            if not normalized_host or any(
+                not label or len(label) > 63 or not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?", label)
+                for label in labels
+            ):
+                return None
+        netloc = normalized_host + (f":{port}" if port is not None else "")
+        return urlunsplit((parsed.scheme.lower(), netloc, parsed.path, parsed.query, parsed.fragment))
+    except (ValueError, UnicodeError):
+        return None
+
 
 EVENT_FIELDS = [
     ("id", "event_id"),
@@ -37,31 +100,44 @@ EVENT_FIELDS = [
 def report_to_csv(report: dict) -> str:
     buffer = io.StringIO()
     writer = csv.writer(buffer)
-    writer.writerow(["report_title", report.get("title")])
-    writer.writerow(["generated_at", report.get("generated_at")])
-    writer.writerow(["reporting_period_start", report.get("reporting_period", {}).get("start")])
-    writer.writerow(["reporting_period_end", report.get("reporting_period", {}).get("end")])
-    writer.writerow([])
+    _csv_row(writer, ["report_title", report.get("title")])
+    _csv_row(writer, ["generated_at", report.get("generated_at")])
+    _csv_row(writer, ["reporting_period_start", report.get("reporting_period", {}).get("start")])
+    _csv_row(writer, ["reporting_period_end", report.get("reporting_period", {}).get("end")])
+    _csv_row(writer, [])
 
-    writer.writerow([header for _, header in EVENT_FIELDS])
+    _csv_row(writer, [header for _, header in EVENT_FIELDS])
     for event in report.get("all_events", []):
-        writer.writerow([event.get(key) for key, _ in EVENT_FIELDS])
+        _csv_row(writer, [event.get(key) for key, _ in EVENT_FIELDS])
 
-    writer.writerow([])
-    writer.writerow(["sources"])
-    writer.writerow(["publisher", "publisher_domain", "title", "url", "published_at", "reporting_type", "event_id"])
+    _csv_row(writer, [])
+    _csv_row(writer, ["sources"])
+    _csv_row(writer, ["publisher", "publisher_domain", "title", "url", "published_at", "reporting_type", "event_id"])
     for source in report.get("sources", []):
-        writer.writerow([
+        _csv_row(writer, [
             source.get("publisher"), source.get("publisher_domain"),
             source.get("title"), source.get("url"), source.get("published_at"),
             source.get("reporting_type"), source.get("event_id"),
         ])
 
-    writer.writerow([])
-    writer.writerow(["methodology", report.get("methodology")])
+    _csv_row(writer, [])
+    _csv_row(writer, ["methodology", report.get("methodology")])
     for note in report.get("contradictions_and_uncertainty", []):
-        writer.writerow(["limitation", note])
+        _csv_row(writer, ["limitation", note])
     return buffer.getvalue()
+
+
+def _render_source(source: dict) -> str:
+    publisher = escape(str(source.get("publisher") or source.get("publisher_domain") or "unknown"))
+    title = escape(str(source.get("title") or ""))
+    url = _safe_http_url(source.get("url"))
+    if url:
+        reference = f"<a href=\"{escape(url, quote=True)}\">{title}</a>"
+    else:
+        plain_url = escape(str(source.get("url") or ""))
+        reference = f"{title} · {plain_url}" if plain_url else title
+    published = escape(str(source.get("published_at") or ""))
+    return f"<li>{publisher} — {reference} <span class=\"muted\">{published}</span></li>"
 
 
 def report_to_html(report: dict) -> str:
@@ -77,10 +153,7 @@ def report_to_html(report: dict) -> str:
         for event in report.get("all_events", [])
     )
     source_rows = "".join(
-        f"<li>{escape(str(source.get('publisher') or source.get('publisher_domain') or 'unknown'))}"
-        f" — <a href=\"{escape(str(source.get('url') or ''))}\">{escape(str(source.get('title') or ''))}</a>"
-        f" <span class=\"muted\">{escape(str(source.get('published_at') or ''))}</span></li>"
-        for source in report.get("sources", [])
+        _render_source(source) for source in report.get("sources", [])
     )
     limitations = "".join(
         f"<li>{escape(note)}</li>" for note in report.get("contradictions_and_uncertainty", [])
