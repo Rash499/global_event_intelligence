@@ -20,6 +20,7 @@ from collections import OrderedDict
 WRITE_BUCKETS = {
     "/api/ingestion/run": 6,
     "/api/ai/index": 6,
+    "/api/ai/query": 20,
     "/api/events/seed": 2,
     "/api/reports": 12,
     "/api/alerts": 60,

@@ -28,10 +28,19 @@ describe("workspaceNav", () => {
   });
 
   it("keeps the rail to a manageable number of destinations", () => {
-    // Keep the three primary work areas and their destinations discoverable.
-    expect(workspaceSections.length).toBeLessThanOrEqual(12);
+    // The explicit analyst assistant adds one destination to the existing rail.
+    expect(workspaceSections.length).toBeLessThanOrEqual(13);
     const groups = new Set(workspaceSections.map((section) => section.group));
     expect(groups.size).toBeLessThanOrEqual(3);
+  });
+
+  it("exposes the assistant as a direct hash-routable rail destination", () => {
+    expect(workspaceSections.map((section) => section.id)).toContain("assistant");
+    const assistant = navReducer(initialNavState, { type: "navigate", page: "assistant" });
+    expect(deriveScreen(assistant)).toBe("assistant");
+    expect(deriveActiveView(assistant)).toBe("assistant");
+    expect(navStateToHash(assistant)).toBe("#/assistant");
+    expect(navStateFromHash("#/assistant")?.page).toBe("assistant");
   });
 
   it("exposes Overview and Analytics as direct rail destinations", () => {

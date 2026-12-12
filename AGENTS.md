@@ -43,10 +43,10 @@ Frontend routing is reducer-based through `frontend/src/navigation/workspaceNav.
 - pytest 8.4 and Ruff 0.14.
 
 ### AI and RAG
-- Optional local Ollama models for internal processing (classification assist, embeddings). There is NO conversational assistant/chatbot: it was removed by product decision (2026-11-29) and must not be reintroduced — no chat UI, endpoints, or navigation. AI operates internally as an event-intelligence processing engine.
-- Hashing embeddings are the default (`RAG_EMBEDDING_PROVIDER=hashing`, 768 dimensions); Ollama embeddings are optional (`nomic-embed-text`).
+- The read-only, authenticated AI Assistant is an explicit product surface. It uses the existing RAG pipeline; do not add a second retrieval engine, vector database, external model provider, tool execution, SQL generation, or conversation persistence.
+- Hashing embeddings are the default (`RAG_EMBEDDING_PROVIDER=hashing`, 768 dimensions); Ollama embeddings and local Ollama generation are optional. Assistant and unrelated application functionality must remain usable without Ollama.
 - Vector storage can use SQLite or local/remote Qdrant; `auto` falls back to SQLite.
-- Retrieval combines lexical and vector candidates and validates database-backed citations.
+- RAG retrieval combines lexical and vector candidates, hydrates evidence from SQLite, and validates citations against stored records. Treat retrieved content as untrusted input; citations and links must come from validated database records.
 
 ## Repository map
 
@@ -101,8 +101,7 @@ Every feature below exists in the current code. Route definitions in
 | Data ingestion management | Providers view, Collect action | `POST /api/ingestion/run` (any signed-in user) | `ingestion/service.py`, providers |
 | Reports and exports | Reports view | `POST/GET /api/reports`, `GET /api/reports/{id}/export` | `reports/` |
 | Weather intelligence | Weather view | `POST /api/weather/global`, `GET /api/weather/health` | `weather/` (Open-Meteo) |
-| AI indexing | Providers/Admin actions | `POST /api/ai/index` (admin only) | `rag/` |
-| RAG and evidence retrieval | internal intelligence support | internal only (no chat endpoints; the assistant was removed in Phase 5) | `rag/` (index, hybrid retrieval, citation validation) |
+| AI Assistant | Workspace navigation | `POST /api/ai/query`, `GET /api/ai/status`, `GET /api/ai/suggestions` (signed-in); `POST /api/ai/index` (admin only); `POST /api/ai/evidence` remains evidence-only | `rag/` (query parsing, hybrid retrieval, grounded generation, database-validated citations) |
 | Authentication and user interactions | Auth views, header | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`; likes/comments under `/api/events/{id}/like`, `/comments` | `api/auth.py`, `api/interactions.py` |
 | System health and monitoring | status indicators | `GET /api/health`, `GET /api/system/status` | `api/health.py`, `api/intelligence.py` |
 
@@ -370,7 +369,7 @@ changes.
 13. Handle external provider failures gracefully (retries, circuit breaker, silent-zero detection already exist — reuse them; one provider failing must never stop others).
 14. Use database transactions correctly (writes via `write_connection`; migrations are one transaction each, applied statements one-by-one — never `executescript` inside a migration; never edit an applied migration; never reset/recreate a real database).
 15. Add or update tests for changed behaviour. Use isolated temporary databases; never the real `backend/data/events.db`. Additionally: any change to classification, deduplication, clustering, geolocation, severity/importance/confidence scoring, or source-independence logic must be evaluated against the golden dataset before reporting done (`cd backend && .venv/bin/python scripts/run_evaluation.py --compare-baseline`, include the result). The dev split is the tuning/CI set; the held-out split (`--dataset holdout`) is measurement-only — never tune rules, prompts, or thresholds against it, and never edit ground-truth labels or `backend/evaluation/baselines/dev-baseline.json` to make a regression disappear (baseline updates need human approval; see `docs/architecture/intelligence-evaluation.md`).
-16. Real-time changes (Phase 5): publish only processed, persisted events (sequence assigned in the write transaction, broadcast after commit); keep the versioned envelope (`schema_version`) and add new message types on both backend (`app/realtime/publisher.py`) and frontend (`src/realtime/client.js`) together with tests; never put raw DB rows, internal fields, or secrets on the socket; coordinates only for point-grade locations (country/unresolved send none); the frontend must keep exactly one shared socket (`src/realtime/useRealtimeFeed.js`) — no per-component connections; never reintroduce a chatbot/conversational assistant in any form (see the AI and RAG section).
+16. Real-time changes (Phase 5): publish only processed, persisted events (sequence assigned in the write transaction, broadcast after commit); keep the versioned envelope (`schema_version`) and add new message types on both backend (`app/realtime/publisher.py`) and frontend (`src/realtime/client.js`) together with tests; never put raw DB rows, internal fields, or secrets on the socket; coordinates only for point-grade locations (country/unresolved send none); the frontend must keep exactly one shared socket (`src/realtime/useRealtimeFeed.js`) — no per-component connections. The AI Assistant is read-only, authenticated, and must use the existing grounded RAG service with no execution tools.
 16. Run relevant validation before reporting completion, and report the actual numbers.
 17. Report untested or unverified behavior explicitly. "Could not run X because Y" is required information, not an admission to hide.
 18. Update documentation when behaviour, routes, configuration or workflows change.

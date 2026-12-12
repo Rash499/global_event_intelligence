@@ -63,14 +63,19 @@ explorer and case building. Depth is capped at 2; unknown items
 return 404, unknown types 422. No graph database is introduced —
 SQLite joins over the existing schema.
 
-## Phase 12 — Evidence retrieval (not a chatbot)
-`POST /api/ai/evidence` (sign-in required) returns stored events
-whose title/summary match the query terms, each with its linked
-article citations. When nothing matches it abstains with an explicit
-reason and empty results. No text is generated. The conversational
-chatbot endpoints removed on 2026-11-29 stay removed
-(`test_rag.py::test_chatbot_endpoints_are_removed`); this endpoint
-is retrieval over evidence the platform already holds, nothing more.
+## AI Assistant restoration — existing RAG workspace
+The product decision of 2026-11-29 was explicitly reversed. The signed-in
+AI Assistant workspace now calls the existing RAG pipeline through
+`POST /api/ai/query`, with authenticated `/status` and `/suggestions`
+endpoints. Hybrid lexical/vector retrieval, SQLite evidence hydration,
+optional local Ollama generation, and database-backed citation validation
+remain in `backend/app/rag/`; no second retrieval engine is added.
+
+`POST /api/ai/evidence` remains a separate signed-in keyword-only evidence
+lookup. It returns matched stored events and their linked articles without
+generation, and abstains when nothing matches. `POST /api/ai/index` remains
+administrator-only. See [AI Assistant](ai-assistant.md) for configuration,
+security boundaries, statuses, and known limitations.
 
 ## Phase 14 — Pipeline stage metrics
 `GET /api/system/pipeline-stages` aggregates the per-stage timings
@@ -86,8 +91,7 @@ client-visible failure can be traced to server logs.
 
 ## Phase 13 — Workspace surfaces
 The increments above are reachable in the UI without new rail
-destinations (the ≤10/≤3 navigation guard stands): Overview carries
-the Early warning, Evidence search and GeoJSON export panels —
+destinations: Overview carries the Early warning, Evidence search and GeoJSON export panels —
 including inside the map dock's Summary tab; the Countries view
 carries Impact indicators; Event Investigation carries the
 Connected graph panel next to Claims. Test mocks for these panels
@@ -101,7 +105,8 @@ green, and the mocks now record that.
 `backend/tests/test_platform_phases.py`: GeoJSON precision,
 early-warning bands with evidence, impact labelling, graph
 traversal, ES/FR classification and language detection, pipeline
-stage aggregation, evidence abstention (and chat endpoints still
-404), request-ID echo, alert quiet period + assignment.
+stage aggregation, evidence abstention, request-ID echo, alert quiet
+period + assignment. Assistant API and RAG behavior is covered by
+`backend/tests/test_ai_assistant_api.py` and `backend/tests/test_rag.py`.
 Frontend gates cover the Overview early-warning panel and Countries
 impact panel via the existing view test suites.

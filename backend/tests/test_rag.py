@@ -866,13 +866,11 @@ def client(seeded_db, monkeypatch):
 
 
 
-def test_chatbot_endpoints_are_removed(client):
-    """Product decision (2026-11-29): no conversational assistant.
-    The chat surface must stay gone; the internal indexing endpoint
-    below remains."""
-    assert client.post("/api/ai/query", json={"question": "hi"}).status_code == 404
-    assert client.get("/api/ai/status").status_code == 404
-    assert client.get("/api/ai/suggestions").status_code == 404
+def test_assistant_endpoints_require_authentication(client):
+    """Conversational endpoints are restored but never available anonymously."""
+    assert client.post("/api/ai/query", json={"question": "What happened in Japan?"}).status_code == 401
+    assert client.get("/api/ai/status").status_code == 401
+    assert client.get("/api/ai/suggestions").status_code == 401
 
 
 def test_api_index_endpoint(client, conn):
