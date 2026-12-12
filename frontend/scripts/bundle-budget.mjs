@@ -26,6 +26,9 @@ const BUDGETS = {
   // Eagerly loaded by index.html (entry + modulepreload). Measured
   // after lazy map surfaces; raise only with a recorded reason.
   eagerJsGzipKb: 250,
+  // The globe.gl + Three.js lazy chunk is large, but must remain on-demand.
+  // 550 kB gzip provides ~10% headroom over the current 502 kB measurement.
+  globeJsGzipKb: 550,
 };
 
 const skipBuild = process.argv.includes("--skip-build");
@@ -60,6 +63,18 @@ const allChunks = readdirSync(assetsDir)
   .filter((name) => name.endsWith(".js"))
   .map(sizeOf)
   .sort((a, b) => b.rawKb - a.rawKb);
+const globeChunks = allChunks.filter((chunk) => /^Globe-/.test(chunk.name));
+if (globeChunks.length !== 1) {
+  failures.push(`expected exactly one lazy Globe chunk, found ${globeChunks.length}`);
+} else {
+  const globeChunk = globeChunks[0];
+  if (eager.some((chunk) => chunk.name === globeChunk.name)) {
+    failures.push(`${globeChunk.name} is eager; Globe must stay out of the initial load`);
+  }
+  if (globeChunk.gzipKb > BUDGETS.globeJsGzipKb) {
+    failures.push(`lazy Globe JS ${globeChunk.gzipKb.toFixed(1)} kB gzip exceeds budget ${BUDGETS.globeJsGzipKb} kB`);
+  }
+}
 
 console.log("Bundle report (kB):");
 for (const chunk of allChunks) {
@@ -67,6 +82,9 @@ for (const chunk of allChunks) {
   console.log(`  [${tag}] ${chunk.name.padEnd(42)} raw ${chunk.rawKb.toFixed(1).padStart(8)}  gzip ${chunk.gzipKb.toFixed(1).padStart(7)}`);
 }
 console.log(`Eager JS total: ${eagerGzipKb.toFixed(1)} kB gzip (budget ${BUDGETS.eagerJsGzipKb} kB)`);
+if (globeChunks.length === 1) {
+  console.log(`Lazy Globe JS: ${globeChunks[0].gzipKb.toFixed(1)} kB gzip (budget ${BUDGETS.globeJsGzipKb} kB)`);
+}
 
 if (failures.length) {
   console.error(`\nBundle budget FAILED:\n${failures.map((f) => ` - ${f}`).join("\n")}`);
