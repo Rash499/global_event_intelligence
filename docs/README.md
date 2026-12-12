@@ -79,6 +79,12 @@ their topics):
 - [data-sources.md](data-sources.md) — provider cost/licence posture, deferred sources
 - [map-first-workspace.md](map-first-workspace.md) — map workspace design & refinement history
 
+## QA and release evidence
+
+| Document | Contents |
+| --- | --- |
+| [Full project QA report (2026-12-12)](qa/FULL_PROJECT_QA_REPORT_2026-12-12.md) | Consolidated six-workstream evidence, exact-checkout results, production-readiness decision, and open release gates |
+
 ## Runbooks
 
 | Document | Contents |
