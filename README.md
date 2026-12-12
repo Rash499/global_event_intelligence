@@ -79,7 +79,7 @@ pip install -r requirements.txt
 
 Start:
 ```bash
-uvicorn app.main:app --reload --port 8000
+uvicorn app.main:app --reload --port 8000 --no-proxy-headers
 ```
 
 API:

@@ -11,6 +11,8 @@ VOLUME ["/app/data"]
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=4)"
-# Behind a reverse proxy, forwarded headers make rate-limit identity
-# and client IPs reflect real callers instead of the proxy.
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
+# Forwarded headers are trusted only from explicitly configured peers; the
+# empty default disables trust. Compose/private ingress should set
+# TRUSTED_PROXY_IPS to the exact proxy IPs/CIDRs when a reverse proxy is used.
+ENV TRUSTED_PROXY_IPS=""
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips \"${TRUSTED_PROXY_IPS:-}\""]
