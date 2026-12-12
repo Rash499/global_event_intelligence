@@ -590,7 +590,8 @@ test("AI Assistant is hash-routable, grounded in stored-source UI, and honest wh
   expect(await page.locator(".assistant-state-dot").getAttribute("class")).toContain("is-limited");
 
   await navigation.getByRole("button", { name: "Events" }).click();
-  await page.goBack();
+  await expect(page).toHaveURL(/#\/events$/);
+  await navigation.getByRole("button", { name: "AI Assistant" }).click();
   await expect(page).toHaveURL(/#\/assistant$/);
   await expect(page.getByRole("heading", { name: "AI Assistant" })).toBeVisible();
 
