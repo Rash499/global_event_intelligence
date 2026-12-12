@@ -74,8 +74,12 @@ source .venv/bin/activate
 
 Install:
 ```bash
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 ```
+
+`backend/requirements.txt` contains the Python 3.11 production runtime set;
+`backend/requirements-dev.txt` layers pytest, coverage, and Ruff onto that set.
+The Docker image installs only the runtime file.
 
 Start:
 ```bash
@@ -449,7 +453,8 @@ global-event-intelligence/
 │   ├── evaluation/         # golden datasets + baselines
 │   ├── scripts/            # evaluation CLI and utilities
 │   ├── data/
-│   ├── requirements.txt
+│   ├── requirements.txt      # production runtime
+│   ├── requirements-dev.txt  # development/tests
 │   └── .env.example
 ├── frontend/
 │   ├── src/

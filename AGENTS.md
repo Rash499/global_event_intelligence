@@ -263,7 +263,7 @@ Backend (PowerShell; bash equivalent in the comment):
 cd backend
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1   # bash: source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 uvicorn app.main:app --reload --port 8000
 python -m pytest -q
 python -m ruff check app tests scripts

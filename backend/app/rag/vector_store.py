@@ -91,7 +91,7 @@ def unpack_vector(blob: bytes) -> list[float]:
 
 try:  # Optional acceleration for the exact SQLite scan.
     import numpy as _np
-except ImportError:  # pragma: no cover - numpy ships with the install
+except ImportError:  # pragma: no cover - dependency-free dot-product fallback
     _np = None
 
 
