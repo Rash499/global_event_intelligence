@@ -20,7 +20,7 @@ Verified against `README.md`, `frontend/package.json`,
 # Backend
 cd backend
 python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 cp .env.example .env        # adjust as needed; defaults work locally
 uvicorn app.main:app --host 127.0.0.1 --port 8000
 
@@ -51,6 +51,9 @@ data — never enable it in production (startup rejects it there).
 
 ## Configuration notes
 
+- `backend/requirements.txt` is the runtime-only dependency set used by the
+  container. `backend/requirements-dev.txt` includes that set plus test and
+  lint tools; install it for local development and CI.
 - Copy `backend/.env.example` to `backend/.env`. Key switches:
   `SCHEDULER_ENABLED` (off by default — collection is manual unless
   enabled), `OLLAMA_ENABLED` (off by default),

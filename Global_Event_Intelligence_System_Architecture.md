@@ -166,7 +166,8 @@ backend/
 |   +-- main.py
 |
 +-- data/
-+-- requirements.txt
++-- requirements.txt          # runtime
++-- requirements-dev.txt      # development/tests
 +-- .env.example
 +-- Dockerfile
 ```
@@ -425,7 +426,7 @@ After activation, the terminal should show:
 
 ```powershell
 python -m pip install --upgrade pip
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 ```
 
 ## Start FastAPI
@@ -609,7 +610,7 @@ Fix:
 ```powershell
 cd D:\global_event_intelligenceackend
 .\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 python -m uvicorn app.main:app --reload --port 8000
 ```
 
