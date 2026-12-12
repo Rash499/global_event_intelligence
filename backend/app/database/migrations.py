@@ -749,6 +749,135 @@ def _m014_realtime_sequence(conn: sqlite3.Connection) -> None:
     add_index(conn, "idx_events_realtime_seq", "events(realtime_seq)")
 
 
+def _m015_situations(conn: sqlite3.Connection) -> None:
+    # Situation intelligence (master plan Phase 2). Additive only: a
+    # situation groups DISTINCT events that are developing together
+    # (linked, never merged — events keep their own identity,
+    # sources and scores). Analyst corrections are audited in
+    # situation_history; merged-away situations point at their
+    # survivor via merged_into_id and disappear from listings.
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS situations (
+            id INTEGER PRIMARY KEY,
+            title TEXT NOT NULL,
+            summary TEXT,
+            summary_auto INTEGER NOT NULL DEFAULT 1,
+            status TEXT NOT NULL DEFAULT 'emerging',
+            status_reason TEXT,
+            severity REAL,
+            confidence REAL,
+            primary_country_code TEXT,
+            country_codes TEXT NOT NULL DEFAULT '[]',
+            categories TEXT NOT NULL DEFAULT '[]',
+            event_count INTEGER NOT NULL DEFAULT 0,
+            source_count INTEGER NOT NULL DEFAULT 0,
+            first_event_at TEXT,
+            last_event_at TEXT,
+            merged_into_id INTEGER,
+            created_by INTEGER,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS situation_events (
+            situation_id INTEGER NOT NULL,
+            event_id INTEGER NOT NULL,
+            relationship TEXT NOT NULL DEFAULT 'related_event',
+            confidence REAL,
+            reason TEXT,
+            signals TEXT NOT NULL DEFAULT '[]',
+            added_by INTEGER,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            PRIMARY KEY (situation_id, event_id)
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS situation_notes (
+            id INTEGER PRIMARY KEY,
+            situation_id INTEGER NOT NULL,
+            user_id INTEGER,
+            body TEXT NOT NULL,
+            created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS situation_history (
+            id INTEGER PRIMARY KEY,
+            situation_id INTEGER NOT NULL,
+            user_id INTEGER,
+            action TEXT NOT NULL,
+            details TEXT NOT NULL DEFAULT '{}',
+            created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )
+    """)
+    add_index(conn, "idx_situations_status", "situations(status)")
+    add_index(conn, "idx_situation_events_event", "situation_events(event_id)")
+    add_index(conn, "idx_situation_notes_situation", "situation_notes(situation_id)")
+    add_index(conn, "idx_situation_history_situation", "situation_history(situation_id)")
+
+
+def _m016_analyst_intelligence(conn: sqlite3.Connection) -> None:
+    # Master plan Phases 3, 4 and 9. Additive only.
+    # Phase 3: relationships gain a verification state (confirmed /
+    # inferred / disputed — extraction alone only ever earns
+    # 'inferred') and temporal validity.
+    add_column(conn, "entity_relationships", "verification_status",
+               "TEXT NOT NULL DEFAULT 'inferred'")
+    add_column(conn, "entity_relationships", "valid_from", "TEXT")
+    add_column(conn, "entity_relationships", "valid_to", "TEXT")
+    # Phase 4: claims gain the analyst verification workflow. Claim
+    # confidence, source reliability and event confidence stay
+    # separate fields — a reputable publisher is not proof.
+    add_column(conn, "event_claims", "verification_status",
+               "TEXT NOT NULL DEFAULT 'unverified'")
+    add_column(conn, "event_claims", "verified_by", "INTEGER")
+    add_column(conn, "event_claims", "verified_at", "TEXT")
+    add_column(conn, "event_claims", "analyst_note", "TEXT")
+    add_column(conn, "event_claims", "passage", "TEXT")
+    add_column(conn, "event_claims", "extraction_confidence", "REAL")
+    # Phase 9: investigation cases. Owner-scoped (user_id NOT NULL);
+    # items reference events, situations, entities or claims by id
+    # without copying their content.
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS cases (
+            id INTEGER PRIMARY KEY,
+            user_id INTEGER NOT NULL,
+            title TEXT NOT NULL,
+            description TEXT,
+            status TEXT NOT NULL DEFAULT 'open',
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS case_items (
+            id INTEGER PRIMARY KEY,
+            case_id INTEGER NOT NULL,
+            item_type TEXT NOT NULL,
+            item_id INTEGER NOT NULL,
+            note TEXT,
+            added_by INTEGER,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            UNIQUE (case_id, item_type, item_id)
+        )
+    """)
+    add_index(conn, "idx_cases_user", "cases(user_id)")
+    add_index(conn, "idx_case_items_case", "case_items(case_id)")
+    add_index(conn, "idx_event_claims_event", "event_claims(event_id)")
+
+
+def _m017_alert_watchlists(conn: sqlite3.Connection) -> None:
+    # Advanced alerting (master plan Phase 10). Additive only:
+    # quiet periods per rule, situation watchlists, alert assignment.
+    # Duplicate suppression already exists (INSERT OR IGNORE +
+    # alert_event_suppressions); these columns complete the
+    # watchlist model without touching it.
+    add_column(conn, "alert_rules", "quiet_hours", "INTEGER NOT NULL DEFAULT 0")
+    add_column(conn, "alert_rules", "situation_id", "INTEGER")
+    add_column(conn, "alerts", "assigned_to", "INTEGER")
+
+
 def _m013_evaluation_runs(conn: sqlite3.Connection) -> None:
     # Intelligence evaluation history (Phase 4). Additive only: two
     # new tables, no changes to existing schema or data. Article
@@ -806,6 +935,9 @@ MIGRATIONS: list[Migration] = [
     Migration(12, "user_roles", _m012_user_roles),
     Migration(13, "evaluation_runs", _m013_evaluation_runs),
     Migration(14, "realtime_sequence", _m014_realtime_sequence),
+    Migration(15, "situations", _m015_situations),
+    Migration(16, "analyst_intelligence", _m016_analyst_intelligence),
+    Migration(17, "alert_watchlists", _m017_alert_watchlists),
 ]
 
 LATEST_VERSION = max(m.version for m in MIGRATIONS)

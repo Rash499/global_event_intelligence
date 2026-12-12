@@ -268,6 +268,7 @@ def run_evaluation(dataset: dict, config: dict | None = None, *, classify_fn=Non
         result = {
             "case_id": case["id"],
             "status": "passed" if not errors else "failed",
+            "tags": case.get("tags", []),
             "difficulty": case.get("difficulty"),
             "review_status": case.get("review", {}).get("status", "unreviewed"),
             "predicted": {
@@ -340,6 +341,21 @@ def run_evaluation(dataset: dict, config: dict | None = None, *, classify_fn=Non
     true_cluster_labels = [case.get("cluster_id") for case in ordered]
     pred_cluster_labels = [predicted_cluster_by_case[case["id"]] for case in ordered]
 
+    # Per-tag outcomes: difficult-case classes (syndication,
+    # multilingual, similar-but-distinct, ...) must be visible on
+    # their own — aggregate accuracy hides exactly the failures the
+    # golden set exists to catch.
+    by_tag: dict[str, dict] = {}
+    for result in case_results:
+        for tag in result.get("tags") or []:
+            bucket = by_tag.setdefault(tag, {"cases": 0, "passed": 0})
+            bucket["cases"] += 1
+            bucket["passed"] += int(result["status"] == "passed")
+    for bucket in by_tag.values():
+        bucket["pass_rate"] = (
+            round(bucket["passed"] / bucket["cases"], 4) if bucket["cases"] else None
+        )
+
     classification = metric_lib.classification_metrics(y_true_cls, y_pred_cls)
     classification["by_difficulty"] = {
         level: {
@@ -384,6 +400,7 @@ def run_evaluation(dataset: dict, config: dict | None = None, *, classify_fn=Non
         "duration_seconds": round(elapsed, 3),
         "metrics": {
             "classification": classification,
+            "by_tag": dict(sorted(by_tag.items())),
             "deduplication": metric_lib.pair_decision_metrics(pair_decisions),
             "clustering": metric_lib.pairwise_clustering_metrics(true_cluster_labels, pred_cluster_labels),
             "geography": geo,

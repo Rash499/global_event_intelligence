@@ -1,20 +1,20 @@
 {
-  "run_id": "eval-20261129T165749Z-cd16a92a",
+  "run_id": "eval-20261203T084003Z-ec1064e8",
   "dataset": {
     "dataset": "golden_dev",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "split": "development",
-    "cases": 24,
-    "reviewed_cases": 23,
+    "cases": 42,
+    "reviewed_cases": 41,
     "unreviewed_cases": 1,
-    "duplicate_pairs": 6,
+    "duplicate_pairs": 10,
     "source_scenarios": 5
   },
   "metrics": {
     "classification": {
-      "accuracy": 0.8333,
-      "macro_f1": 0.6718,
-      "weighted_f1": 0.8555,
+      "accuracy": 0.7857,
+      "macro_f1": 0.582,
+      "weighted_f1": 0.8083,
       "per_class": {
         "armed_conflict": {
           "precision": 1.0,
@@ -23,22 +23,22 @@
           "support": 3
         },
         "crime_public_safety": {
-          "precision": 1.0,
-          "recall": 1.0,
-          "f1": 1.0,
-          "support": 1
-        },
-        "cyber_technology": {
-          "precision": 1.0,
+          "precision": 0.5,
           "recall": 0.5,
-          "f1": 0.6667,
+          "f1": 0.5,
           "support": 2
         },
-        "economic_financial": {
+        "cyber_technology": {
           "precision": 1.0,
           "recall": 0.6667,
           "f1": 0.8,
           "support": 3
+        },
+        "economic_financial": {
+          "precision": 1.0,
+          "recall": 0.75,
+          "f1": 0.8571,
+          "support": 4
         },
         "environmental": {
           "precision": 0.0,
@@ -53,16 +53,16 @@
           "support": 1
         },
         "natural_disaster": {
-          "precision": 1.0,
-          "recall": 0.875,
-          "f1": 0.9333,
-          "support": 8
+          "precision": 0.9375,
+          "recall": 0.8824,
+          "f1": 0.9091,
+          "support": 17
         },
         "other": {
-          "precision": 1.0,
-          "recall": 1.0,
-          "f1": 1.0,
-          "support": 1
+          "precision": 0.5,
+          "recall": 0.5,
+          "f1": 0.5,
+          "support": 2
         },
         "political_development": {
           "precision": 0.5,
@@ -74,13 +74,13 @@
           "precision": 1.0,
           "recall": 1.0,
           "f1": 1.0,
-          "support": 2
+          "support": 4
         },
         "public_health": {
           "precision": 1.0,
           "recall": 1.0,
           "f1": 1.0,
-          "support": 1
+          "support": 2
         },
         "severe_weather": {
           "precision": 0.0,
@@ -89,10 +89,10 @@
           "support": 0
         },
         "transportation": {
-          "precision": 0.5,
-          "recall": 1.0,
-          "f1": 0.6667,
-          "support": 1
+          "precision": 0.3333,
+          "recall": 0.3333,
+          "f1": 0.3333,
+          "support": 3
         }
       },
       "confusion_matrix": {
@@ -124,12 +124,12 @@
           "protest_unrest": 0,
           "public_health": 0,
           "severe_weather": 0,
-          "transportation": 0
+          "transportation": 1
         },
         "cyber_technology": {
           "armed_conflict": 0,
           "crime_public_safety": 0,
-          "cyber_technology": 1,
+          "cyber_technology": 2,
           "economic_financial": 0,
           "environmental": 1,
           "international_relations": 0,
@@ -145,7 +145,7 @@
           "armed_conflict": 0,
           "crime_public_safety": 0,
           "cyber_technology": 0,
-          "economic_financial": 2,
+          "economic_financial": 3,
           "environmental": 0,
           "international_relations": 0,
           "natural_disaster": 0,
@@ -193,8 +193,8 @@
           "economic_financial": 0,
           "environmental": 0,
           "international_relations": 0,
-          "natural_disaster": 7,
-          "other": 0,
+          "natural_disaster": 15,
+          "other": 1,
           "political_development": 0,
           "protest_unrest": 0,
           "public_health": 0,
@@ -208,7 +208,7 @@
           "economic_financial": 0,
           "environmental": 0,
           "international_relations": 0,
-          "natural_disaster": 0,
+          "natural_disaster": 1,
           "other": 1,
           "political_development": 0,
           "protest_unrest": 0,
@@ -241,7 +241,7 @@
           "natural_disaster": 0,
           "other": 0,
           "political_development": 0,
-          "protest_unrest": 2,
+          "protest_unrest": 4,
           "public_health": 0,
           "severe_weather": 0,
           "transportation": 0
@@ -257,7 +257,7 @@
           "other": 0,
           "political_development": 0,
           "protest_unrest": 0,
-          "public_health": 1,
+          "public_health": 2,
           "severe_weather": 0,
           "transportation": 0
         },
@@ -278,7 +278,7 @@
         },
         "transportation": {
           "armed_conflict": 0,
-          "crime_public_safety": 0,
+          "crime_public_safety": 1,
           "cyber_technology": 0,
           "economic_financial": 0,
           "environmental": 0,
@@ -288,11 +288,16 @@
           "political_development": 0,
           "protest_unrest": 0,
           "public_health": 0,
-          "severe_weather": 0,
+          "severe_weather": 1,
           "transportation": 1
         }
       },
       "most_confused": [
+        {
+          "expected": "crime_public_safety",
+          "predicted": "transportation",
+          "count": 1
+        },
         {
           "expected": "cyber_technology",
           "predicted": "environmental",
@@ -310,12 +315,12 @@
         },
         {
           "expected": "natural_disaster",
-          "predicted": "severe_weather",
+          "predicted": "other",
           "count": 1
         }
       ],
-      "total": 24,
-      "correct": 20,
+      "total": 42,
+      "correct": 33,
       "by_difficulty": {
         "easy": {
           "total": 15,
@@ -323,62 +328,114 @@
           "accuracy": 0.8
         },
         "hard": {
-          "total": 2,
-          "correct": 2,
-          "accuracy": 1.0
+          "total": 9,
+          "correct": 6,
+          "accuracy": 0.6667
         },
         "medium": {
-          "total": 7,
-          "correct": 6,
-          "accuracy": 0.8571
+          "total": 18,
+          "correct": 15,
+          "accuracy": 0.8333
         }
+      }
+    },
+    "by_tag": {
+      "ambiguous-location": {
+        "cases": 2,
+        "passed": 1,
+        "pass_rate": 0.5
+      },
+      "conflicting-claims": {
+        "cases": 2,
+        "passed": 0,
+        "pass_rate": 0.0
+      },
+      "cross-border": {
+        "cases": 1,
+        "passed": 0,
+        "pass_rate": 0.0
+      },
+      "historical-reference": {
+        "cases": 1,
+        "passed": 0,
+        "pass_rate": 0.0
+      },
+      "maritime": {
+        "cases": 1,
+        "passed": 0,
+        "pass_rate": 0.0
+      },
+      "multilingual": {
+        "cases": 2,
+        "passed": 2,
+        "pass_rate": 1.0
+      },
+      "same-event": {
+        "cases": 4,
+        "passed": 3,
+        "pass_rate": 0.75
+      },
+      "similar-but-distinct": {
+        "cases": 2,
+        "passed": 2,
+        "pass_rate": 1.0
+      },
+      "structured-observation": {
+        "cases": 1,
+        "passed": 1,
+        "pass_rate": 1.0
+      },
+      "syndication": {
+        "cases": 2,
+        "passed": 1,
+        "pass_rate": 0.5
       }
     },
     "deduplication": {
       "precision": 1.0,
-      "recall": 0.3333,
-      "f1": 0.5,
+      "recall": 0.2,
+      "f1": 0.3333,
       "false_positive_rate": 0.0,
-      "false_negative_rate": 0.6667,
+      "false_negative_rate": 0.8,
       "tp": 1,
       "fp": 0,
-      "fn": 2,
-      "tn": 3,
-      "total": 6
+      "fn": 4,
+      "tn": 5,
+      "total": 10
     },
     "clustering": {
-      "pairwise_precision": 1.0,
+      "pairwise_precision": 0.6667,
       "pairwise_recall": 0.25,
-      "pairwise_f1": 0.4,
-      "purity": 1.0,
-      "adjusted_rand_index": 0.3965,
-      "true_clusters": 21,
-      "predicted_clusters": 23
+      "pairwise_f1": 0.3636,
+      "purity": 0.9762,
+      "adjusted_rand_index": 0.3604,
+      "true_clusters": 35,
+      "predicted_clusters": 39
     },
     "geography": {
-      "country_accuracy": 0.7895,
-      "country_cases": 19,
-      "unresolved_accuracy": 0.8,
-      "unresolved_cases": 5,
+      "country_accuracy": 0.8529,
+      "country_cases": 34,
+      "unresolved_accuracy": 0.875,
+      "unresolved_cases": 8,
       "coordinate_validity": 1.0,
       "coordinate_error_km": {
-        "count": 9,
+        "count": 12,
         "median": 0.39,
-        "mean": 796.13
+        "mean": 597.21
       }
     },
     "importance": {
-      "mae": 1.2917,
-      "rmse": 1.5679,
-      "spearman": 0.7564,
-      "exact_accuracy": 0.1667,
-      "within_one_accuracy": 0.6667,
-      "band_accuracy": 0.7083,
-      "total": 24
+      "mae": 1.5714,
+      "rmse": 2.0471,
+      "spearman": 0.5192,
+      "exact_accuracy": 0.2143,
+      "within_one_accuracy": 0.5476,
+      "band_accuracy": 0.619,
+      "total": 42
     },
     "confidence_calibration": {
-      "ece": 0.1869,
-      "brier_score": 0.2449,
+      "ece": 0.1373,
+      "brier_score": 0.2275,
       "reliability_bins": [
         {
           "bin": "0.0-0.1",
@@ -406,21 +463,21 @@
         },
         {
           "bin": "0.4-0.5",
-          "count": 3,
-          "mean_confidence": 0.4717,
-          "accuracy": 0.6667
+          "count": 6,
+          "mean_confidence": 0.4647,
+          "accuracy": 0.3333
         },
         {
           "bin": "0.5-0.6",
-          "count": 13,
-          "mean_confidence": 0.5515,
-          "accuracy": 0.7692
+          "count": 22,
+          "mean_confidence": 0.548,
+          "accuracy": 0.7727
         },
         {
           "bin": "0.6-0.7",
-          "count": 8,
-          "mean_confidence": 0.6336,
-          "accuracy": 0.5
+          "count": 14,
+          "mean_confidence": 0.6403,
+          "accuracy": 0.6429
         },
         {
           "bin": "0.7-0.8",
@@ -441,7 +498,7 @@
           "accuracy": null
         }
       ],
-      "total": 24
+      "total": 42
     },
     "source_verification": {
       "scenarios": 5,
@@ -449,10 +506,10 @@
       "accuracy": 1.0
     },
     "performance": {
-      "count": 24,
-      "mean_ms": 5.77,
-      "median_ms": 3.869,
-      "p95_ms": 9.322
+      "count": 42,
+      "mean_ms": 5.085,
+      "median_ms": 3.933,
+      "p95_ms": 5.525
     }
   },
   "regression_thresholds": {

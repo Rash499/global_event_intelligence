@@ -26,10 +26,40 @@ from ..ingestion.registry import PROVIDERS, provider_interval_seconds
 
 logger = logging.getLogger(__name__)
 
-_running: set[str] = set()
 _next_run: dict[str, datetime] = {}
 _last_run: dict[str, str] = {}
 _next_digest_refresh: datetime | None = None
+
+# Child tasks spawned by the loop (provider jobs, digest refreshes).
+# Tracked so application shutdown can cancel/drain them explicitly
+# instead of leaving untracked work running past the lifespan (REL-01).
+_job_tasks: set[asyncio.Task] = set()
+
+
+def _spawn(coro) -> asyncio.Task:
+    task = asyncio.create_task(coro)
+    _job_tasks.add(task)
+    task.add_done_callback(_job_tasks.discard)
+    return task
+
+
+async def cancel_running_jobs(timeout: float = 10.0) -> None:
+    """Cancel and drain in-flight scheduler child tasks (shutdown)."""
+    tasks = [task for task in _job_tasks if not task.done()]
+    if not tasks:
+        return
+    for task in tasks:
+        task.cancel()
+    try:
+        await asyncio.wait_for(
+            asyncio.gather(*tasks, return_exceptions=True), timeout=timeout
+        )
+    except asyncio.TimeoutError:
+        logger.warning(
+            "[SCHEDULER] %s job task(s) did not finish within %ss of shutdown",
+            len(tasks),
+            timeout,
+        )
 
 
 def _refresh_digest_snapshots() -> None:
@@ -52,10 +82,13 @@ def _refresh_digest_snapshots() -> None:
 
 
 def schedule_state() -> dict:
+    from ..ingestion.coordination import running_providers
+
     return {
         "enabled": settings.scheduler_enabled,
         "tick_seconds": settings.scheduler_tick_seconds,
-        "running": sorted(_running),
+        # Shared coordination state: manual runs are visible here too.
+        "running": running_providers(),
         "jobs": [
             {
                 "provider": key,
@@ -70,14 +103,10 @@ def schedule_state() -> dict:
 
 
 async def _run_job(key: str) -> None:
-    if key in _running:
-        logger.debug("[SCHEDULER] %s still running; skipping this tick", key)
-        return
     provider = PROVIDERS.get(key)
     if provider is None or not provider.is_enabled() or not provider.validate_config()[0]:
         return
 
-    _running.add(key)
     try:
         logger.info("[SCHEDULER] collecting %s", key)
         # Canonical processing path: scheduled collection goes through
@@ -91,6 +120,16 @@ async def _run_job(key: str) -> None:
         from ..ingestion.service import ingest_provider
 
         summary = await ingest_provider(key, trigger="scheduled")
+        if key in (summary.get("providers_skipped") or []):
+            # Another run (manual or scheduled) holds this provider.
+            # The skip is already recorded in collection history by
+            # the service; reschedule at the normal interval without
+            # claiming a run happened.
+            logger.info("[SCHEDULER] %s already running elsewhere; skipped", key)
+            _next_run[key] = datetime.now(timezone.utc) + timedelta(
+                seconds=provider_interval_seconds(key)
+            )
+            return
         _last_run[key] = datetime.now(timezone.utc).isoformat()
         provider_rows = summary.get("providers") or []
         status = provider_rows[0].get("status") if provider_rows else None
@@ -112,8 +151,6 @@ async def _run_job(key: str) -> None:
         _next_run[key] = datetime.now(timezone.utc) + timedelta(
             seconds=provider_interval_seconds(key)
         )
-    finally:
-        _running.discard(key)
 
 
 async def scheduler_loop() -> None:
@@ -133,11 +170,12 @@ async def scheduler_loop() -> None:
             now = datetime.now(timezone.utc)
             due = [key for key, when in _next_run.items() if when <= now]
             for key in due:
-                # Fire and forget: independent jobs, never awaited in sequence.
-                asyncio.create_task(_run_job(key))
+                # Independent jobs, never awaited in sequence — but
+                # tracked in _job_tasks so shutdown can drain them.
+                _spawn(_run_job(key))
                 _next_run[key] = now + timedelta(seconds=provider_interval_seconds(key))
             if _next_digest_refresh is not None and now >= _next_digest_refresh:
-                asyncio.create_task(asyncio.to_thread(_refresh_digest_snapshots))
+                _spawn(asyncio.to_thread(_refresh_digest_snapshots))
                 _next_digest_refresh = now + timedelta(minutes=15)
             await asyncio.sleep(tick)
         except asyncio.CancelledError:

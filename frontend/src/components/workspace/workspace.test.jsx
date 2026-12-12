@@ -81,7 +81,9 @@ describe("CommandPalette", () => {
   it("lists navigation commands before any query", async () => {
     render(<CommandPalette open onClose={() => {}} onNavigate={() => {}} onOpenEvent={() => {}} onOpenCountry={() => {}} />);
     expect(screen.getByRole("dialog", { name: "Search and commands" })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: /Go to Overview/ })).toBeInTheDocument();
+    // Overview is no longer a rail destination; the palette mirrors the rail.
+    expect(screen.getByRole("option", { name: /Go to Global Map/ })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /Go to Overview/ })).toBeNull();
     await waitFor(() => expect(screen.getByLabelText("Search query")).toHaveFocus());
   });
 
@@ -148,5 +150,29 @@ describe("ConfidenceExplanation", () => {
   it("still renders a plain string explanation", () => {
     render(<ConfidenceExplanation explanation="Single-source report." />);
     expect(screen.getByText("Single-source report.")).toBeInTheDocument();
+  });
+});
+
+describe("CommandPalette focus containment (QA UIX-03)", () => {
+  it("pulls Tab focus back inside and Escape closes from anywhere", async () => {
+    const onClose = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <>
+        <button type="button">outside control</button>
+        <CommandPalette open onClose={onClose} onNavigate={() => {}} onOpenEvent={() => {}} onOpenCountry={() => {}} />
+      </>,
+    );
+    const input = screen.getByLabelText("Search query");
+    await waitFor(() => expect(input).toHaveFocus());
+
+    const outside = screen.getByRole("button", { name: "outside control" });
+    outside.focus();
+    await user.tab();
+    expect(input).toHaveFocus();
+
+    outside.focus();
+    await user.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalled();
   });
 });

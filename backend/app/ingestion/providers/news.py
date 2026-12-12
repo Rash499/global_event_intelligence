@@ -205,6 +205,25 @@ class GdeltProvider(SourceProvider):
         # profiles *and* across the base collector's retries of fetch_raw.
         self._last_request_at: float | None = None
 
+    def collect_timeout_seconds(self) -> float:
+        """Budget derived from this provider's own pacing contract.
+
+        fetch_raw walks every query profile sequentially at one
+        request per pacing interval, each request allowed the shared
+        external timeout, with bounded 429 retries per profile. The
+        generic collector budget (75s at defaults) is smaller than
+        that sequence legitimately needs (6 profiles × (5s pace +
+        20s request) = 150s before any throttle retry), which made a
+        merely slow GDELT day fail every attempt with TimeoutError.
+        """
+        profiles = len(GDELT_QUERY_PROFILES)
+        interval = max(0.0, float(self.config.gdelt_request_interval_seconds))
+        request_timeout = max(1.0, float(self.config.external_request_timeout_seconds))
+        throttle_retries = max(0, int(self.config.gdelt_throttle_max_retries))
+        paced = profiles * (interval + request_timeout)
+        throttle_headroom = profiles * throttle_retries * interval
+        return max(super().collect_timeout_seconds(), paced + throttle_headroom)
+
     def _seconds_until_next_request(self, now: float) -> float:
         """How long to wait before the next request is within the pacing rule."""
         interval = max(0.0, float(self.config.gdelt_request_interval_seconds))

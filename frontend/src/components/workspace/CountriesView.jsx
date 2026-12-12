@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { getCountriesSummary, getCountryRisk } from "../../services/api.jsx";
+import { getCountriesSummary, getCountryRisk, getCountryImpact } from "../../services/api.jsx";
 import { useRealtimeFeed } from "../../realtime/useRealtimeFeed";
 import { formatCount, formatNumber, severityColour } from "../../services/format.jsx";
 import useApiResource from "../../hooks/useApiResource";
@@ -13,8 +13,9 @@ const TREND_ARROWS = { rising: "▲", falling: "▼", steady: "→" };
 function LaneTimeline({ timeline }) {
   const days = timeline?.days || [];
   if (!days.length) return null;
-  return (
-    <div className="ws-lane-timeline">
+    // Scrollable region must be keyboard-focusable (QA UIX-04).
+    return (
+    <div className="ws-lane-timeline" tabIndex={0} role="region" aria-label="Seven-day activity timeline">
       <div className="ws-lane-row ws-lane-head" aria-hidden="true">
         <span />
         {days.map((day) => (
@@ -124,6 +125,11 @@ export default function CountriesView({ initialSelection, onSelectEvent }) {
   const summary = useApiResource(() => getCountriesSummary(days), [days]);
   const risk = useApiResource(
     () => getCountryRisk(selected, days),
+    [selected, days],
+    { enabled: Boolean(selected) }
+  );
+  const impact = useApiResource(
+    () => getCountryImpact(selected, days),
     [selected, days],
     { enabled: Boolean(selected) }
   );
@@ -356,6 +362,38 @@ export default function CountriesView({ initialSelection, onSelectEvent }) {
                     </li>
                   ))}
                 </ul>
+              </Panel>
+
+              <Panel title="Impact indicators" eyebrow="REPORTED — NOT MODELLED">
+                  {impact.status === "error" ? (
+                    <p className="ws-muted ws-small">Impact indicators are unavailable right now.</p>
+                  ) : (
+                    <>
+                      <p className="ws-muted ws-small">{impact.data?.method}</p>
+                      {(impact.data?.indicators ?? []).length === 0 ? (
+                        <p className="ws-muted ws-small">No events stored for this country in the period.</p>
+                      ) : (
+                        <ul className="ws-list">
+                          {(impact.data?.indicators ?? []).map((item) => (
+                            <li key={item.category} className="ws-row-actions">
+                              <span>{item.category.replaceAll("_", " ")}</span>
+                              <span className="ws-muted">{item.events} events · max sev {formatNumber(item.max_severity, 1)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      {(impact.data?.reported_claims ?? []).length > 0 && (
+                        <ul className="ws-list">
+                          {(impact.data?.reported_claims ?? []).map((claim) => (
+                            <li key={`${claim.claim_type}-${claim.value}-${claim.verification_status}`} className="ws-row-actions">
+                              <span>Claimed {claim.claim_type}: {claim.value}</span>
+                              <span className="ws-muted">{claim.verification_status} · {formatCount(claim.claims, "claim")}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </>
+                  )}
               </Panel>
 
               {risk.data.timeline && (

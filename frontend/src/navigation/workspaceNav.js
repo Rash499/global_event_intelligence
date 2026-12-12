@@ -21,19 +21,29 @@
  *   dashboard   analytics dashboard (existing feature, kept as-is)
  */
 
+/**
+ * Top-level navigation.
+ *
+ * The app is map-first: the map is home and everything else is either a
+ * supporting workspace or live data docked beside it.
+ *
+ * `overview` is deliberately NOT a rail item. Its content is the map dock's
+ * Summary tab, and its route is still reachable (`navReducer` keeps handling
+ * `{type: "overview"}`, which the History page's "back" action dispatches).
+ * Removing the entry here only removes the competing top-level destination.
+ */
 export const workspaceSections = [
-  { id: "map", label: "Global Map", icon: "◍", group: "Monitor" },
-  { id: "overview", label: "Overview", icon: "◎", group: "Monitor" },
-  { id: "events", label: "Events", icon: "≡", group: "Monitor" },
-  { id: "alerts", label: "Alerts", icon: "⚠", group: "Monitor" },
-  { id: "countries", label: "Countries", icon: "◭", group: "Analyse" },
-  { id: "entities", label: "Entities", icon: "◇", group: "Analyse" },
-  { id: "historical", label: "Historical Intelligence", icon: "⏱", group: "Analyse" },
+  { id: "map", label: "Global Map", group: "Monitor" },
+  { id: "events", label: "Events", group: "Monitor" },
+  { id: "alerts", label: "Alerts", group: "Monitor" },
+  { id: "countries", label: "Countries", group: "Analyse" },
+  { id: "entities", label: "Entities", group: "Analyse" },
+  { id: "historical", label: "Historical Intelligence", group: "Analyse" },
 
-  { id: "reports", label: "Reports", icon: "▤", group: "Intelligence" },
-  { id: "evaluation", label: "Evaluation", icon: "✓", group: "Intelligence" },
-  { id: "providers", label: "Providers", icon: "⇉", group: "Operate" },
-  { id: "system", label: "System", icon: "⚙", group: "Operate" },
+  { id: "reports", label: "Reports", group: "Operate" },
+  { id: "providers", label: "Providers", group: "Operate" },
+  { id: "system", label: "System", group: "Operate" },
+  { id: "evaluation", label: "Evaluation", group: "Operate" },
 ];
 
 /** Sections whose primary surface is the globe/weather map. */
@@ -61,8 +71,15 @@ const cleared = {
 };
 
 const SECTION_PAGES = new Set([
+  // `overview` is not a rail section (it is the map dock's Summary tab) but it
+  // is still a renderable page, so it must stay navigable. `situations`
+  // (Phase 2 Situation Intelligence) is likewise routable without a rail
+  // destination — the rail is deliberately capped (see the guard test);
+  // its entry point is the Overview panel.
   ...workspaceSections.map((section) => section.id),
-  "dashboard",
+  "overview",
+  "situations",
+  "cases",
 ]);
 
 export function navReducer(state, action) {
@@ -81,8 +98,6 @@ export function navReducer(state, action) {
     }
     case "overview":
       return { ...state, ...cleared, page: "overview", mode: "events" };
-    case "dashboard":
-      return { ...state, ...cleared, page: "dashboard" };
     // Kept for backwards compatibility with existing callers/tests.
     // Weather is a layer of the map workspace, so it lands on "map"
     // (it used to land on "overview" back when overview hosted the map).
@@ -125,14 +140,12 @@ export function deriveActiveView(state) {
     if (state.mode === "weather" || state.selectedWeather) return "map";
     return state.page === "overview" ? "overview" : "map";
   }
-  if (state.page === "dashboard") return "overview";
   return state.page;
 }
 
 export function deriveScreen(state) {
   if (state.selectedCountry) return "country";
   if (state.selectedWeather) return "weather-detail";
-  if (state.page === "dashboard") return "dashboard";
   if (state.selectedEvent || state.selectedEventId) return "event";
   return state.page;
 }

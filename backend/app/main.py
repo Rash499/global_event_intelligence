@@ -167,6 +167,15 @@ async def lifespan(app: FastAPI):
                     await task
                 except (asyncio.CancelledError, Exception):  # noqa: BLE001
                     pass
+        # Drain scheduler child jobs (provider collections, digest
+        # refreshes): cancelling the loop alone leaves its spawned
+        # tasks running past shutdown (QA REL-01).
+        try:
+            from .scheduler.runner import cancel_running_jobs
+
+            await cancel_running_jobs()
+        except Exception:  # noqa: BLE001 - shutdown must complete
+            logger.exception("Scheduler job drain failed")
         logger.info("Shutdown complete")
 
 
@@ -178,12 +187,30 @@ app = FastAPI(
         "event correlation, explainable assessments and evidence-grounded AI."
     ),
     lifespan=lifespan,
-    docs_url="/docs",
-    openapi_url="/openapi.json",
+    # Interactive API docs are a development aid; they are not exposed
+    # in production deployments (QA M6).
+    docs_url=None if settings.environment == "production" else "/docs",
+    openapi_url=None if settings.environment == "production" else "/openapi.json",
 )
 
 # Registered first so CORS ends up outermost and decorates error responses.
 app.add_middleware(ErrorResponseMiddleware)
+
+
+@app.middleware("http")
+async def request_id(request: Request, call_next):
+    """Correlation IDs (Phase 15): honour an inbound X-Request-ID or
+    mint one, echo it on every response, and make it available to
+    handlers/log lines via request.state. IDs are opaque — the
+    client's value is reflected only into its own response header."""
+    import uuid
+
+    incoming = request.headers.get("x-request-id") or ""
+    request_id_value = incoming[:64] if incoming else uuid.uuid4().hex
+    request.state.request_id = request_id_value
+    response = await call_next(request)
+    response.headers.setdefault("X-Request-ID", request_id_value)
+    return response
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
@@ -191,6 +218,13 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
 )
+
+# Compress JSON responses (QA Phase 4/6): the map marker payload is
+# ~796 KB uncompressed at 1,500 events and compresses ~6x. Only bodies
+# above 1 KB are touched; WebSocket realtime is unaffected.
+from starlette.middleware.gzip import GZipMiddleware
+
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 
 @app.middleware("http")
@@ -249,6 +283,23 @@ async def security_headers(request: Request, call_next):
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "no-referrer")
+    # Content-Security-Policy (QA H5): the API serves JSON (and the
+    # docs UI in non-production); a restrictive default limits the
+    # blast radius of any injected content. Images may come from
+    # article publishers over https; scripts/styles stay same-origin.
+    response.headers.setdefault(
+        "Content-Security-Policy",
+        "default-src 'self'; img-src 'self' data: https:; "
+        "script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+        "connect-src 'self' ws: wss: https:; frame-ancestors 'none'",
+    )
+    response.headers.setdefault(
+        "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
+    )
+    if settings.environment == "production":
+        response.headers.setdefault(
+            "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+        )
     return response
 
 

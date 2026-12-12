@@ -50,7 +50,10 @@ export default function WorkspaceHeader({
       ? "danger"
       : providerHealth?.degraded > 0
         ? "warn"
-        : providerHealth
+        : // "Feeds OK" requires at least one actually healthy
+          // provider: a fleet that is entirely idle/disabled is not
+          // OK (QA UIX-01).
+          providerHealth && providerHealth.healthy > 0
           ? "ok"
           : "unknown";
   const healthLabel = providerHealth
@@ -75,7 +78,9 @@ export default function WorkspaceHeader({
       {/* No aria-label: the accessible name comes from the visible
           text itself ("Global Intelligence / OPERATIONS WORKSPACE"),
           which is what voice-control users speak (axe
-          label-content-name-mismatch, WCAG 2.5.3). */}
+          label-content-name-mismatch, WCAG 2.5.3). At mobile widths
+          the text is visually hidden (not display:none) so the
+          name still computes (QA UIX-02). */}
       <button className="navbar-brand ws-header-brand" onClick={() => onNavigate?.("map")}>
         <span className="navbar-orbit" aria-hidden="true">
           <i />

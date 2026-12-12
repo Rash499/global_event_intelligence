@@ -29,6 +29,7 @@ from functools import lru_cache
 
 from .taxonomy import (
     CATEGORY_KEYS,
+    KEYWORDS_I18N,
     LEGACY_CATEGORY_MAP,
     TAXONOMY,
     TAXONOMY_VERSION,
@@ -110,7 +111,10 @@ def _score_text(text: str) -> list[_Score]:
             continue
         matched: list[str] = []
         score = 0.0
-        for term in entry["keywords"]:
+        # English taxonomy keywords plus the multilingual set (Phase
+        # 8): an ES/FR/DE report scores on its own vocabulary instead
+        # of falling through to 'other'.
+        for term in (*entry["keywords"], *KEYWORDS_I18N.get(category, ())):
             if _matches(term, text):
                 matched.append(term)
                 score += _term_weight(term)

@@ -7,6 +7,23 @@ run comparisons (see `docs/architecture/intelligence-evaluation.md`).
 
 ## golden_dev
 
+### 1.1.0 — 2026-12-03 (Phase 1 difficult-case expansion)
+- +18 cases (dev-025…dev-042, 24 → 42) and +4 duplicate pairs
+  (6 → 10 pairs), each case carrying `tags` for the difficult class
+  it exercises: syndication, same-event, similar-but-distinct,
+  cross-border, multilingual (es/fr), maritime, ambiguous-location,
+  structured-observation, conflicting-claims, historical-reference.
+- Labels were authored from the text alone and were **not** adjusted
+  to match pipeline output. Measured findings at 1.1.0 (recorded,
+  not hidden): multilingual classification 0/2 (EN-centric keyword
+  classifier — Phase 8), conflicting-claims categories 0/2,
+  cross-border primary-country choice differs (FR vs labelled ES),
+  historical-reference classified as the referenced disaster.
+- Engine now reports `metrics.by_tag` so these classes stay visible.
+- Geolocation gazetteer gained Papua New Guinea (dev-034/035 proved
+  it unresolved); baseline regenerated via `--write-baseline` as a
+  reviewed dataset-change act, per the process below.
+
 ### 1.0.0 — 2026-11-29 (scenario-semantics correction before first baseline)
 - `src-syndicated` renamed `src-aggregated`, expected syndicated
   count corrected 2 → 0: under the platform's documented semantics,

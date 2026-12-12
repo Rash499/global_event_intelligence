@@ -7,7 +7,7 @@ import { getCountryRisk } from "../../../services/api.jsx";
 import { formatCount, formatNumber, severityColour, severityBand } from "../../../services/format.jsx";
 import { formatDateTime } from "../../../services/dateFormat.jsx";
 import { Badge, Empty, ErrorState, Loading, Panel, SourceNote } from "../primitives.jsx";
-import { ConfidenceExplanation } from "../EventInvestigation.jsx";
+import ConfidenceExplanation from "../ConfidenceExplanation.jsx";
 
 const LEGEND = [
   { label: "Critical ≥ 8.5", value: 9 },

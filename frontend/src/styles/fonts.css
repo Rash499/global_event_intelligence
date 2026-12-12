@@ -1,0 +1,76 @@
+/*
+ * Self-hosted UI faces.
+ *
+ * Declared with plain @font-face against files committed in
+ * `frontend/public/fonts/`, deliberately *not* imported from a package.
+ *
+ * Why not `@fontsource`: those imports are bare-specifier CSS imports, which
+ * Vite resolves at transform time and which no part of the normal toolchain
+ * can check — tsc cannot see a CSS side-effect import, Biome does not resolve
+ * it, and a failing resolution only surfaces when a human starts the dev
+ * server. That failed twice in review, both times because the installed tree
+ * and the lockfile had drifted apart. A committed binary has nothing to
+ * resolve, so it cannot drift.
+ *
+ * Latin subsets only: the app does not render cyrillic, greek or vietnamese,
+ * and pulling them costs ~10x the bytes for nothing. Any other script falls
+ * through to the system stack in --font-sans / --font-mono.
+ *
+ * Files are OFL 1.1; the licences are in frontend/licenses/.
+ *   Inter          — Copyright 2016 The Inter Project Authors
+ *   IBM Plex Mono  — Copyright IBM Corp.
+ */
+
+/* ---------------------------------------------------------------- */
+/* Inter — UI and prose                                             */
+/* ---------------------------------------------------------------- */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/inter-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/inter-latin-500-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/inter-latin-600-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/inter-latin-700-normal.woff2") format("woff2");
+}
+
+/* ---------------------------------------------------------------- */
+/* IBM Plex Mono — every number an analyst compares                 */
+/* ---------------------------------------------------------------- */
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/ibm-plex-mono-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/ibm-plex-mono-latin-500-normal.woff2") format("woff2");
+}

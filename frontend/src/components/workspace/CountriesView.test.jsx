@@ -4,6 +4,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const api = vi.hoisted(() => ({
   getCountriesSummary: vi.fn(),
   getCountryRisk: vi.fn(),
+  // Shape mirrors backend/app/intelligence/insights.py country_impact().
+  getCountryImpact: vi.fn(async () => ({
+    country_code: "JP",
+    window_days: 30,
+    method: "Event counts and severities are reported values from ingested sources. Claim figures are attributed claims; they are not confirmed casualties or damage.",
+    indicators: [{ category: "armed_conflict", events: 3, max_severity: 8.4, source: "stored platform events", kind: "reported", uncertainty: "Depends on provider coverage." }],
+    active_situations: 1,
+    reported_claims: [{ claim_type: "deaths", value: "12", verification_status: "unverified", claims: 2 }],
+  })),
 }));
 
 vi.mock("../../services/api.jsx", () => api);

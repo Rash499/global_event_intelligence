@@ -24,7 +24,14 @@ test("login, map loads, alerts view is accessible", async ({ page, request }) =>
   }, session.access_token);
   await page.goto("/");
   const navigation = page.getByRole("navigation", { name: "Workspace" });
-  await expect(navigation.getByRole("button", { name: /Overview/ })).toBeVisible();
+  // The app is map-first: the rail leads with the map and Overview is no
+  // longer a top-level destination (its content is the map dock's Summary
+  // tab). Assert the consolidated set rather than the old 11 items.
+  await expect(navigation.getByRole("button", { name: /Global Map/ })).toBeVisible();
+  await expect(navigation.getByRole("button", { name: /Events/ })).toBeVisible();
+  await expect(navigation.getByRole("button", { name: /Countries/ })).toBeVisible();
+  await expect(navigation.getByRole("button", { name: /Providers/ })).toBeVisible();
+  await expect(navigation.getByRole("button", { name: /^Overview$/ })).toHaveCount(0);
   await navigation.getByRole("button", { name: /Map/ }).click();
   await expect(page.getByText("Spatial convergence", { exact: true })).toBeVisible();
   // Map layers live in the floating toolbar's "More" popover.
@@ -182,6 +189,12 @@ test("mobile: intelligence panel starts collapsed so the map is visible first", 
 });
 
 test("responsive sweep: no horizontal overflow and the map stays usable", async ({ page, request }) => {
+  // Nine resizes plus nine lazy chart chunks in a 60s budget that already
+  // ran out once at 375x812 with the same SHA passing on another runner.
+  // This test measures the map at each width; it does not test how fast
+  // that surface hydrates.
+  test.setTimeout(150_000);
+
   const viewports = [
     { width: 1920, height: 1080 },
     { width: 1600, height: 900 },
@@ -223,10 +236,52 @@ test("responsive sweep: no horizontal overflow and the map stays usable", async 
     });
     expect(overflow.body, `body overflow at ${size.width}x${size.height}`).toBeLessThanOrEqual(1);
     expect(overflow.view, `workspace overflow at ${size.width}x${size.height}: ${JSON.stringify(overflow.worst)}`).toBeLessThanOrEqual(1);
-    const box = await canvas.boundingBox();
+    // Wrapped so a slow resize reports the offending viewport instead of
+    // timing out somewhere inside boundingBox().
+    const box = await canvas
+      .boundingBox({ timeout: 15_000 })
+      .catch(() => null);
+    expect(box, `canvas box measurable at ${size.width}x${size.height}`).not.toBeNull();
     expect(box.width, `map width at ${size.width}x${size.height}`).toBeGreaterThan(size.width * 0.4);
     expect(box.height, `map height at ${size.width}x${size.height}`).toBeGreaterThan(240);
   }
+});
+
+test("dock: tabs are reachable and switch panels at desktop and tablet widths", async ({ page, request }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginAndOpen(page, request);
+
+  const dock = page.getByRole("complementary", { name: /Intelligence dock/ });
+  await expect(dock).toBeVisible();
+
+  // Tab strip is a real tablist with the three panels the reorganization
+  // consolidated: Summary (Overview), Events (the in-view list), Intel.
+  const tablist = dock.getByRole("tablist");
+  await expect(tablist).toBeVisible();
+  const summary = dock.getByRole("tab", { name: /Summary/ });
+  const events = dock.getByRole("tab", { name: /Events/ });
+  const intel = dock.getByRole("tab", { name: /Intel/ });
+  await expect(summary).toBeVisible();
+  await expect(intel).toBeVisible();
+
+  // Keyboard-operable: arrow keys move selection and the panel follows.
+  // Tab order is Summary, Events, Intel, so ArrowLeft from Intel reaches
+  // Events, and Home jumps to the first tab.
+  await intel.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(events).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Home");
+  await expect(summary).toHaveAttribute("aria-selected", "true");
+  await expect(dock.getByRole("tabpanel")).toHaveAttribute("aria-labelledby", await summary.getAttribute("id"));
+
+  await intel.click();
+  await expect(intel).toHaveAttribute("aria-selected", "true");
+
+  // Tablet: the dock overlays rather than stacking below the canvas.
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(dock).toBeVisible();
+  const style = await dock.evaluate((el) => getComputedStyle(el).position);
+  expect(style).toBe("absolute");
 });
 
 test("map dominates the workspace and expands when the panel collapses", async ({ page, request }) => {

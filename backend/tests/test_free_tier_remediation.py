@@ -121,6 +121,49 @@ def test_gdelt_profile_retries_after_429_with_backoff(monkeypatch):
     assert calls["count"] == 3
 
 
+# --- GDELT collection budget ----------------------------------------------
+# Regression: the generic collector budget (ingestion_timeout_seconds × 3
+# = 75s at defaults) was smaller than GDELT's own paced sequence
+# (6 profiles × (5s pacing + 20s request) = 150s before throttle
+# retries), so a merely slow upstream failed every attempt with a bare
+# "TimeoutError: " and the provider showed Unavailable for hours.
+
+def test_gdelt_budget_covers_its_paced_sequence():
+    provider = GdeltProvider(Settings())
+    profiles = len(news_module.GDELT_QUERY_PROFILES)
+    expected = profiles * (5.0 + 20.0) + profiles * 2 * 5.0
+    assert provider.collect_timeout_seconds() == expected == 210.0
+    assert provider.collect_timeout_seconds() > Settings().ingestion_timeout_seconds * 3
+
+
+def test_gdelt_budget_never_below_generic_floor():
+    provider = GdeltProvider(
+        Settings(
+            gdelt_request_interval_seconds=0.0,
+            external_request_timeout_seconds=1.0,
+            ingestion_timeout_seconds=100.0,
+        )
+    )
+    assert provider.collect_timeout_seconds() == 300.0
+
+
+def test_collect_timeout_error_names_the_budget():
+    class SlowProvider(GdeltProvider):
+        def collect_timeout_seconds(self):
+            return 1.2
+
+        async def fetch_raw(self):
+            await asyncio.sleep(60)
+            return []  # pragma: no cover - wait_for cancels first
+
+    provider = SlowProvider(Settings(provider_max_retries=1))
+    result = asyncio.run(provider.collect())
+    assert result.status == "unavailable"
+    assert result.errors == [
+        "Attempt 1: TimeoutError: fetch exceeded its 1s collection budget"
+    ]
+
+
 # --- Embeddings: offline-first -------------------------------------------
 
 def test_embedding_default_is_hashing():

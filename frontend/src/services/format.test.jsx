@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { PALETTE } from "./palette.jsx";
+
 import {
   confidenceBand,
   eventState,
@@ -53,7 +55,7 @@ describe("severity banding", () => {
     expect(severityBand(null)).toBeNull();
     expect(severityBand(undefined)).toBeNull();
     expect(severityBand("")).toBeNull();
-    expect(severityColour(null)).toBe("#4b5f73");
+    expect(severityColour(null)).toBe(PALETTE.sevUnassessed);
   });
 });
 
