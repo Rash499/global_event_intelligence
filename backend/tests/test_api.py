@@ -7,6 +7,8 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from tests.factories import authenticated_headers, create_shared_alert_rule, admin_headers_for_test
+
 
 def _iso(hours_ago: float = 0) -> str:
     return (datetime.now(timezone.utc) - timedelta(hours=hours_ago)).isoformat()
@@ -347,7 +349,7 @@ def test_alert_freshness_prefers_latest_activity_over_old_occurrence(client, see
         "UPDATE events SET occurred_at=?, event_time=?, created_at=?, last_seen_at=?, importance_score=80 WHERE category='natural_disaster' AND country_code='JP'",
         (old, old, old, recent),
     )
-    client.post("/api/alert-rules", json={"name": "Recent Japan activity", "country_code": "JP", "category": "natural_disaster"})
+    create_shared_alert_rule(client, {"name": "Recent Japan activity", "country_code": "JP", "category": "natural_disaster"})
     from app.alerts.evaluator import evaluate_all_rules
 
     assert evaluate_all_rules(now=now) == 1
@@ -363,7 +365,7 @@ def test_alert_freshness_excludes_stale_latest_activity(client, seeded):
         "UPDATE events SET category='stale_alert_test', occurred_at=?, event_time=?, created_at=?, last_seen_at=?, updated_at=?, importance_score=80 WHERE category='natural_disaster' AND country_code='JP'",
         (old, old, old, stale, stale),
     )
-    client.post("/api/alert-rules", json={"name": "Stale Japan", "country_code": "JP", "category": "stale_alert_test"})
+    create_shared_alert_rule(client, {"name": "Stale Japan", "country_code": "JP", "category": "stale_alert_test"})
     from app.alerts.evaluator import evaluate_all_rules
 
     assert evaluate_all_rules(now=now) == 0
@@ -384,9 +386,9 @@ def test_alert_sensitivity_preference_persists_per_account(client):
 
 def test_alert_rule_creation_and_evaluation(client, seeded):
     _refresh_alert_fixture(seeded)
-    created = client.post(
-        "/api/alert-rules",
-        json={"name": "Japan earthquakes", "country_code": "jp", "category": "natural_disaster", "min_severity": 7},
+    created = create_shared_alert_rule(
+        client,
+        {"name": "Japan earthquakes", "country_code": "jp", "category": "natural_disaster", "min_severity": 7},
     )
     assert created.status_code == 201
 
@@ -404,7 +406,7 @@ def test_alert_rule_creation_and_evaluation(client, seeded):
 
 def test_alert_evaluation_is_idempotent(client, seeded):
     _refresh_alert_fixture(seeded)
-    client.post("/api/alert-rules", json={"name": "All disasters", "category": "natural_disaster"})
+    create_shared_alert_rule(client, {"name": "All disasters", "category": "natural_disaster"})
     from app.alerts.evaluator import evaluate_all_rules
 
     first = evaluate_all_rules()
@@ -415,18 +417,23 @@ def test_alert_evaluation_is_idempotent(client, seeded):
 
 def test_alert_status_transitions(client, seeded):
     _refresh_alert_fixture(seeded)
-    client.post("/api/alert-rules", json={"name": "Any disaster", "category": "natural_disaster"})
+    create_shared_alert_rule(client, {"name": "Any disaster", "category": "natural_disaster"})
     from app.alerts.evaluator import evaluate_all_rules
 
     evaluate_all_rules()
     alert_id = client.get("/api/alerts").json()["items"][0]["id"]
 
-    response = client.post(f"/api/alerts/{alert_id}/status", json={"status": "acknowledged"})
+    admin_headers = admin_headers_for_test(client)
+    response = client.post(
+        f"/api/alerts/{alert_id}/status", json={"status": "acknowledged"}, headers=admin_headers
+    )
     assert response.status_code == 200
     alert = client.get("/api/alerts?status=acknowledged").json()["items"][0]
     assert alert["id"] == alert_id
     acknowledged_at = alert["acknowledged_at"]
-    assert client.post(f"/api/alerts/{alert_id}/status", json={"status": "acknowledged"}).status_code == 200
+    assert client.post(
+        f"/api/alerts/{alert_id}/status", json={"status": "acknowledged"}, headers=admin_headers
+    ).status_code == 200
     repeated = client.get("/api/alerts?status=acknowledged").json()["items"][0]
     assert repeated["acknowledged_at"] == acknowledged_at
 
@@ -436,8 +443,9 @@ def test_invalid_alert_status_is_rejected(client, seeded):
 
 
 def test_alert_rule_deletion(client):
-    rule_id = client.post("/api/alert-rules", json={"name": "Temp"}).json()["id"]
-    assert client.delete(f"/api/alert-rules/{rule_id}").status_code == 204
+    rule_id = create_shared_alert_rule(client, {"name": "Temp"}).json()["id"]
+    admin_headers = admin_headers_for_test(client)
+    assert client.delete(f"/api/alert-rules/{rule_id}", headers=admin_headers).status_code == 204
     assert client.get("/api/alert-rules").json()["items"] == []
 
 
@@ -539,15 +547,21 @@ def test_unified_search_across_types(client, seeded):
 
 
 def test_saved_search_lifecycle(client):
-    created = client.post("/api/saved-searches", json={"name": "Japan quakes", "query": "japan", "filters": {"category": "natural_disaster"}})
+    headers = authenticated_headers(client)
+    created = client.post(
+        "/api/saved-searches", headers=headers,
+        json={"name": "Japan quakes", "query": "japan", "filters": {"category": "natural_disaster"}},
+    )
     assert created.status_code == 201
-    listed = client.get("/api/saved-searches").json()["items"]
+    listed = client.get("/api/saved-searches", headers=headers).json()["items"]
     assert listed[0]["filters"]["category"] == "natural_disaster"
-    assert client.delete(f"/api/saved-searches/{created.json()['id']}").status_code == 204
+    assert client.delete(f"/api/saved-searches/{created.json()['id']}", headers=headers).status_code == 204
 
 
 def test_saved_search_requires_a_name(client):
-    assert client.post("/api/saved-searches", json={"query": "x"}).status_code == 422
+    assert client.post(
+        "/api/saved-searches", headers=authenticated_headers(client), json={"query": "x"}
+    ).status_code == 422
 
 
 def test_entity_endpoints(client, seeded, conn):
@@ -775,8 +789,8 @@ def test_alerts_do_not_starve_other_events_or_rules(client, conn):
             (f"Conflict report {index}", "armed_conflict", "LK", 7.1, 0.9, 8, 80,
              timestamp, timestamp, timestamp, timestamp),
         )
-    client.post("/api/alert-rules", json={"name": "Conflict rule A", "category": "armed_conflict"})
-    client.post("/api/alert-rules", json={"name": "Conflict rule B", "category": "armed_conflict"})
+    create_shared_alert_rule(client, {"name": "Conflict rule A", "category": "armed_conflict"})
+    create_shared_alert_rule(client, {"name": "Conflict rule B", "category": "armed_conflict"})
 
     from app.alerts.evaluator import evaluate_all_rules
 
@@ -797,7 +811,7 @@ def test_alert_rule_threshold_overrides_global_severity_and_importance_floors(cl
         ("Small monitored protest", "threshold_override_test", "LK", 4.0, 0.8, 2, 20,
          timestamp, timestamp, timestamp, timestamp, timestamp),
     )
-    response = client.post("/api/alert-rules", json={
+    response = create_shared_alert_rule(client, {
         "name": "Low-threshold monitoring", "category": "threshold_override_test",
         "min_severity": 3.0, "min_importance": 10,
     })
@@ -819,7 +833,7 @@ def test_alert_cursor_filters_diagnostics_and_explain(client, conn):
             (f"Cursor incident {index}", "cursor_alert_test", "LK", 7, 0.9, 8, 80,
              timestamp, timestamp, timestamp, timestamp, timestamp),
         )
-    rule_id = client.post("/api/alert-rules", json={
+    rule_id = create_shared_alert_rule(client, {
         "name": "Cursor test", "category": "cursor_alert_test",
     }).json()["id"]
     from app.alerts.evaluator import evaluate_all_rules
@@ -852,11 +866,13 @@ def test_alert_rule_patch_enable_disable_and_preview(client, conn):
          stamp, stamp, stamp, stamp, stamp),
     )
     body = {"name": "Preview rule", "category": "preview_alert_test"}
-    rule_id = client.post("/api/alert-rules", json=body).json()["id"]
+    rule_id = create_shared_alert_rule(client, body).json()["id"]
     preview = client.post("/api/alert-rules/preview", json=body).json()
     assert preview["would_match"] == 1
     assert preview["would_pass_noise_gates"] == 1
-    patched = client.patch(f"/api/alert-rules/{rule_id}", json={"enabled": False})
+    patched = client.patch(
+        f"/api/alert-rules/{rule_id}", json={"enabled": False}, headers=admin_headers_for_test(client)
+    )
     assert patched.status_code == 200
     assert patched.json()["enabled"] is False
 
@@ -871,7 +887,7 @@ def test_alert_escalation_updates_existing_alert_and_timeline(client, conn):
         ("Escalating event", "escalation_test", "LK", 7.0, .9, 8, 80,
          stamp, stamp, stamp, stamp, stamp),
     ).lastrowid
-    client.post("/api/alert-rules", json={"name": "Escalation rule", "category": "escalation_test"})
+    create_shared_alert_rule(client, {"name": "Escalation rule", "category": "escalation_test"})
     from app.alerts.evaluator import evaluate_all_rules
 
     assert evaluate_all_rules(now=now) == 1

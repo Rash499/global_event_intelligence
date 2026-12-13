@@ -1,5 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
+from tests.factories import create_shared_alert_rule
+
 
 def test_evaluator_cap_eventually_alerts_all_candidates_in_severity_order(client, conn, monkeypatch):
     from app.config import get_settings
@@ -12,7 +14,7 @@ def test_evaluator_cap_eventually_alerts_all_candidates_in_severity_order(client
         severity = 9.0 - index * 0.1
         conn.execute("INSERT INTO events(title,category,severity,importance_score,occurred_at,last_seen_at,updated_at,created_at) VALUES(?,?,?,?,?,?,?,?)",
                      (f"Capped candidate {severity}", "cap_followup", severity, 80, stamp, stamp, stamp, stamp))
-    client.post("/api/alert-rules", json={"name": "Cap followup", "category": "cap_followup"})
+    create_shared_alert_rule(client, {"name": "Cap followup", "category": "cap_followup"})
     counts = [evaluate_all_rules(now=base + timedelta(minutes=10 * step)) for step in range(4)]
     alerts = [dict(row) for row in conn.execute("SELECT id,event_id,severity FROM alerts ORDER BY id")]
     assert counts == [3, 3, 2, 0]
