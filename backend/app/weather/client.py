@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import httpx
+from app.ingestion.http import async_client, bounded_get
 
 OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
 
@@ -44,8 +45,8 @@ async def fetch_weather_batch(locations: list[dict]) -> list[dict]:
         "precipitation_unit": "mm",
     }
 
-    async with httpx.AsyncClient(timeout=60, follow_redirects=True) as client:
-        response = await client.get(OPEN_METEO_URL, params=params)
+    async with async_client(timeout=60, follow_redirects=True) as client:
+        response = await bounded_get(client, OPEN_METEO_URL, params=params)
         response.raise_for_status()
         data = response.json()
 

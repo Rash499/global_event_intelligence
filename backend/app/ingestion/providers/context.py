@@ -32,7 +32,7 @@ import re
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
-from ..http import async_client, bounded_text
+from ..http import async_client, bounded_get, bounded_text
 from ..normalize import clean_text, parse_timestamp, to_utc_iso
 from .base import SourceProvider
 from .structured import _observation
@@ -131,7 +131,7 @@ class UcdpProvider(SourceProvider):
         async with async_client(
             headers={"x-ucdp-access-token": self.config.ucdp_access_token}
         ) as client:
-            response = await client.get(
+            response = await bounded_get(client,
                 self.config.ucdp_api_url,
                 params={"pagesize": max(1, self.config.ucdp_page_size), "page": 0},
             )
@@ -247,7 +247,7 @@ class UnhcrProvider(SourceProvider):
 
     async def fetch_raw(self) -> list[dict]:
         async with async_client() as client:
-            response = await client.get(
+            response = await bounded_get(client,
                 self.config.unhcr_api_url, params={"limit": 10000}
             )
             response.raise_for_status()
@@ -340,8 +340,7 @@ class OfacSanctionsProvider(SourceProvider):
 
     async def fetch_raw(self) -> list[dict]:
         async with async_client() as client:
-            response = await client.get(self.config.ofac_list_url)
-            response.raise_for_status()
+            response = await bounded_get(client, self.config.ofac_list_url, max_bytes=16_000_000)
             text = bounded_text(response, limit=16_000_000)
         return _parse_ofac_payload(text, self.config.ofac_max_countries)
 
@@ -432,8 +431,7 @@ class StateAdvisoriesProvider(SourceProvider):
 
     async def fetch_raw(self) -> list[dict]:
         async with async_client() as client:
-            response = await client.get(self.config.state_advisories_feed_url)
-            response.raise_for_status()
+            response = await bounded_get(client, self.config.state_advisories_feed_url)
             text = bounded_text(response)
         return _parse_advisories_payload(text)
 
@@ -539,7 +537,7 @@ class PolymarketProvider(SourceProvider):
 
     async def fetch_raw(self) -> list[dict]:
         async with async_client() as client:
-            response = await client.get(
+            response = await bounded_get(client,
                 self.config.polymarket_api_url,
                 params={
                     "active": "true",

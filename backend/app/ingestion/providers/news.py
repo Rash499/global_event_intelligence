@@ -16,7 +16,7 @@ from urllib.parse import quote_plus
 import feedparser
 import httpx
 
-from ..http import async_client, bounded_text
+from ..http import async_client, bounded_get, bounded_text
 from ..normalize import clean_text, parse_timestamp, to_utc_iso
 from .base import SourceProvider
 
@@ -86,7 +86,7 @@ class RssProvider(SourceProvider):
                 async with semaphore:
                     started = datetime.now(timezone.utc)
                     try:
-                        response = await client.get(spec["url"])
+                        response = await bounded_get(client, spec["url"])
                         response.raise_for_status()
                         parsed = feedparser.parse(bounded_text(response))
                         if getattr(parsed, "bozo", 0) and not parsed.entries:
@@ -254,7 +254,7 @@ class GdeltProvider(SourceProvider):
         max_throttle_retries = max(0, int(self.config.gdelt_throttle_max_retries))
         for throttle_attempt in range(max_throttle_retries + 1):
             await self._pace()
-            response = await client.get(self.API_URL, params=params)
+            response = await bounded_get(client, self.API_URL, params=params)
             if response.status_code != 429:
                 response.raise_for_status()
                 return response.json()
@@ -383,7 +383,7 @@ class GoogleNewsProvider(SourceProvider):
             async def fetch_query(label: str, query: str) -> list[dict]:
                 async with semaphore:
                     try:
-                        response = await client.get(
+                        response = await bounded_get(client,
                             GOOGLE_NEWS_URL,
                             params={"q": query, "hl": hl, "gl": gl, "ceid": ceid},
                         )
