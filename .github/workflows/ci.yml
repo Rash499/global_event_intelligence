@@ -63,6 +63,8 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
           python -m pip list
+      - name: Audit backend runtime and development dependencies
+        run: pip-audit -r requirements-dev.txt --strict
       - name: Ruff lint
         run: python -m ruff check app tests scripts
       - name: Application import validation
@@ -129,11 +131,10 @@ jobs:
         # `npm ci` installs exactly the committed lockfile, so CI tests the
         # same dependency tree developers run locally.
         run: npm ci --no-audit --no-fund
-      - name: Dependency audit (production)
-        # QA remediation gate: fail on high/critical advisories in the
-        # shipped (non-dev) dependency tree. Dev-only tooling findings
-        # are tracked in docs/qa/SECURITY_REMEDIATION_REPORT.md.
-        run: npm audit --omit=dev --audit-level=high
+      - name: Audit full frontend dependency tree
+        # Include test/build tooling; CI installs devDependencies and is
+        # part of the project's security boundary too.
+        run: npm audit --audit-level=moderate
       - name: Generate API types
         run: npm run types:api
       - name: Verify generated types are committed
