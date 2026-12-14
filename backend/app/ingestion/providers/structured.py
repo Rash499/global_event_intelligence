@@ -20,7 +20,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 
-from ..http import async_client, bounded_text
+from ..http import async_client, bounded_get, bounded_text
 from ..normalize import clean_text, parse_timestamp, to_utc_iso
 from .base import SourceProvider
 
@@ -70,7 +70,7 @@ class UsgsEarthquakeProvider(SourceProvider):
 
     async def fetch_raw(self) -> list[dict]:
         async with async_client() as client:
-            response = await client.get(self.config.usgs_feed_url)
+            response = await bounded_get(client, self.config.usgs_feed_url)
             response.raise_for_status()
             payload = response.json()
 
@@ -262,7 +262,7 @@ class EonetProvider(SourceProvider):
 
     async def fetch_raw(self) -> list[dict]:
         async with async_client() as client:
-            response = await client.get(
+            response = await bounded_get(client,
                 f"{self.config.eonet_base_url.rstrip('/')}/events",
                 params={
                     "status": "all",
@@ -426,7 +426,7 @@ class GdacsProvider(SourceProvider):
 
     async def fetch_raw(self) -> list[dict]:
         async with async_client() as client:
-            response = await client.get(self.config.gdacs_api_url)
+            response = await bounded_get(client, self.config.gdacs_api_url)
             response.raise_for_status()
             payload = response.json()
         return _parse_gdacs_payload(payload, self.config.gdacs_max_events)
@@ -704,7 +704,7 @@ class WhoOutbreakProvider(SourceProvider):
 
     async def fetch_raw(self) -> list[dict]:
         async with async_client() as client:
-            response = await client.get(
+            response = await bounded_get(client,
                 self.config.who_api_url,
                 params={
                     "$top": max(1, self.config.who_max_entries),
@@ -795,8 +795,7 @@ class FirmsWildfireProvider(SourceProvider):
             f"{max(1, self.config.firms_day_range)}"
         )
         async with async_client() as client:
-            response = await client.get(url)
-            response.raise_for_status()
+            response = await bounded_get(client, url, max_bytes=8_000_000)
             text = bounded_text(response, limit=8_000_000)
 
         lines = [line for line in text.strip().splitlines() if line.strip()]
@@ -905,8 +904,7 @@ class CapAlertProvider(SourceProvider):
         async with async_client() as client:
             for url in self.config.cap_feed_url_list:
                 try:
-                    response = await client.get(url)
-                    response.raise_for_status()
+                    response = await bounded_get(client, url, max_bytes=4_000_000)
                     root = ET.fromstring(bounded_text(response, limit=4_000_000))
                 except (Exception,) as exc:  # noqa: BLE001 - per-feed isolation
                     errors.append(f"{url}: {type(exc).__name__}: {exc}")
@@ -1086,7 +1084,7 @@ class AcledProvider(SourceProvider):
             "event_date_where": ">=",
         }
         async with async_client() as client:
-            response = await client.get(self.config.acled_base_url, params=params)
+            response = await bounded_get(client, self.config.acled_base_url, params=params)
             response.raise_for_status()
             payload = response.json()
         return (payload.get("data") or [])[:200]

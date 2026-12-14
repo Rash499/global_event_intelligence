@@ -1,5 +1,6 @@
 import feedparser
 import httpx
+from app.ingestion.http import async_client, bounded_get
 
 DEFAULT_FEEDS = {
     "BBC": "https://feeds.bbci.co.uk/news/world/rss.xml",
@@ -12,10 +13,10 @@ DEFAULT_FEEDS = {
 
 async def fetch_rss():
     results = []
-    async with httpx.AsyncClient(timeout=20, follow_redirects=True) as client:
+    async with async_client(timeout=20, follow_redirects=True) as client:
         for source, url in DEFAULT_FEEDS.items():
             try:
-                response = await client.get(
+                response = await bounded_get(client,
                     url,
                     headers={"User-Agent": "GlobalEventIntelligence/1.0"},
                 )

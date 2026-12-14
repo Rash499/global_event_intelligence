@@ -1,5 +1,6 @@
 import feedparser
 import httpx
+from app.ingestion.http import async_client, bounded_get
 from urllib.parse import quote_plus
 
 GOOGLE_NEWS_QUERIES = {
@@ -16,10 +17,10 @@ GOOGLE_NEWS_URL = "https://news.google.com/rss/search"
 
 async def fetch_google_news(max_per_query: int = 20):
     results = []
-    async with httpx.AsyncClient(timeout=20, follow_redirects=True) as client:
+    async with async_client(timeout=20, follow_redirects=True) as client:
         for label, query in GOOGLE_NEWS_QUERIES.items():
             try:
-                response = await client.get(
+                response = await bounded_get(client,
                     GOOGLE_NEWS_URL,
                     params={
                         "q": query,

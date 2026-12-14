@@ -1,4 +1,5 @@
 import httpx
+from app.ingestion.http import async_client, bounded_get
 from datetime import datetime, timezone
 
 async def fetch_gdelt(max_records: int = 50):
@@ -10,8 +11,8 @@ async def fetch_gdelt(max_records: int = 50):
         "maxrecords": min(max_records, 250),
         "sort": "datedesc",
     }
-    async with httpx.AsyncClient(timeout=30, follow_redirects=True) as client:
-        r = await client.get(url, params=params)
+    async with async_client(timeout=30, follow_redirects=True) as client:
+        r = await bounded_get(client, url, params=params)
         r.raise_for_status()
         data = r.json()
     results = []
