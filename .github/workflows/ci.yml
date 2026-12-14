@@ -17,6 +17,34 @@ permissions:
   contents: read
 
 jobs:
+  production-container-smoke:
+    name: Production container profile smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check Docker Compose availability
+        run: docker compose version
+      - name: Validate production Compose configuration
+        run: |
+          printf 'PUBLIC_ORIGIN=https://example.invalid\nGEI_HTTP_BIND=127.0.0.1\nGEI_HTTP_PORT=18080\nSCHEDULER_ENABLED=false\n' > /tmp/gei-compose.env
+          docker compose --env-file /tmp/gei-compose.env -f docker-compose.production.yml config --quiet
+      - name: Build production images
+        run: docker compose --env-file /tmp/gei-compose.env -f docker-compose.production.yml build
+      - name: Start stack and smoke test frontend/API proxy
+        run: |
+          docker compose --env-file /tmp/gei-compose.env -f docker-compose.production.yml up -d
+          curl --fail --retry 30 --retry-connrefused --retry-delay 2 http://127.0.0.1:18080/
+          curl --fail --retry 30 --retry-connrefused --retry-delay 2 http://127.0.0.1:18080/api/health
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/api/system/status)" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/docs)" = 404
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/openapi.json)" = 404
+      - name: Collect container logs on failure
+        if: failure()
+        run: docker compose --env-file /tmp/gei-compose.env -f docker-compose.production.yml logs
+      - name: Stop stack and remove disposable volume
+        if: always()
+        run: docker compose --env-file /tmp/gei-compose.env -f docker-compose.production.yml down --volumes --remove-orphans
+
   windows-database:
     name: Windows SQLite migration and retention tests
     runs-on: windows-latest

@@ -12,17 +12,18 @@
 | Backend test suite | 548 passed; one Starlette/httpx TestClient deprecation warning. | Test suite evidence; not production traffic or provider integration. |
 | Frontend production build and bundle budget | PASS: 578 modules; eager JS 128.6 kB gzip (250 kB budget); lazy Globe 489.9 kB gzip (550 kB budget). The Globe chunk is 1,758.37 kB raw and Vite still emits its size warning. | Budget checks confirm lazy loading and compressed-size guardrails, not serving, ingress, or browser performance under deployment conditions. |
 | Docker / Compose | NOT RUN: neither `docker` nor `docker-compose` is installed in this environment. | No image build, Compose schema check, container healthcheck, restart, volume, or cross-service test. |
-| Compose topology inspection | Confirms Compose starts Vite with `npm run dev`, bind-mounts source, and publishes port 5173. | This is a development/demo stack, not a production frontend artifact or TLS/reverse-proxy topology. |
+| Compose topology inspection | Existing root `docker-compose.yml` starts Vite with `npm run dev`, bind-mounts source, and publishes port 5173. A separate reference production profile now builds a static Nginx frontend, keeps backend un-published, uses a named DB volume, and binds web traffic to loopback by default. | Production profile is only statically reviewed; not validated by `docker compose config`, image build, or runtime. TLS/reverse proxy remains host-managed and unverified. |
 
 The older security report's SEC-003 reproduction describes the older audited target (`dc11ca43...`), not this current baseline: `/api/system/status` is now admin-protected, with authorization regression coverage. The historical report remains unchanged to preserve what was observed on its exact target.
 
-## Still required before production sign-off
+## Follow-up work and current limits
 
-1. Select and document the actual deployment topology, hostnames, ingress/reverse proxy, TLS issuer, allowed origins, trusted proxy addresses, and secret-management mechanism.
-2. In a Docker-capable environment, run `docker compose config`, build images, start the production-intended artifact, and record health/readiness and service-to-service smoke results. Do not treat the current development Compose frontend as production.
-3. Verify persistent database storage through container recreation and restart; run and record an off-host backup/restore drill against a representative non-production database, including RPO/RTO and retention.
-4. Validate external TLS, browser CORS/auth flows, logging/monitoring, restart/upgrade/rollback, and operational alerting in staging.
-5. Review the separate open token-storage/threat-model concern (localStorage bearer token) against the selected deployment and client threat model.
-6. Resolve the Globe chunk warning based on measured deployed performance (or document an accepted budget); the current build remains functional but emits the warning.
+A reference single-host production profile is now included in [`docker-compose.production.yml`](../../docker-compose.production.yml), with a static frontend image and host-TLS-proxy pattern documented in [`production-deployment.md`](../runbooks/production-deployment.md). It is a template rather than an environment-approved topology; operator-specific hostname, TLS issuer, host firewall, secret management, and trusted proxy details still require deployment-owner decisions.
+
+1. CI now has a production-container job intended to run `docker compose config`, build both images, start the stack, and smoke-test the frontend/API proxy. Its result is pending on this PR; this sandbox still cannot run Docker. A passing CI job is still not a substitute for a staging deployment on the target host.
+2. Verify persistent database storage through container recreation/restart; run and record an off-host backup/restore drill against representative non-production data, including RPO/RTO and retention.
+3. Validate external TLS, browser auth and realtime flows, host firewall, logging/monitoring, restart/upgrade/rollback, and operational alerting in staging.
+4. Review the separate open token-storage/threat-model concern (localStorage bearer token) against the deployment and client threat model.
+5. The bundle guard passes with the lazy Globe chunk at 489.9 kB gzip under its 550 kB budget; Vite's raw-size warning remains. Reassess on deployed performance evidence rather than treating the raw warning alone as a release blocker.
 
 Until those environment-dependent checks are evidenced, status remains **not production-verified**. This report makes no claim of production approval.

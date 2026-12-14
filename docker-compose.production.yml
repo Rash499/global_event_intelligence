@@ -1,0 +1,45 @@
+# Reference single-host production topology. TLS is intentionally terminated
+# by a separately managed host reverse proxy; bind the web container to loopback.
+services:
+  backend:
+    build:
+      context: ./backend
+    environment:
+      ENVIRONMENT: production
+      DATABASE_URL: sqlite:////app/data/events.db
+      CORS_ORIGINS: ${PUBLIC_ORIGIN:?Set PUBLIC_ORIGIN to the browser-visible HTTPS origin}
+      DEMO_DATA_ENABLED: "false"
+      SCHEDULER_ENABLED: ${SCHEDULER_ENABLED:-false}
+      LOG_JSON: "true"
+      TRUSTED_PROXY_IPS: ${GEI_FRONTEND_IP:-172.30.240.3}/32
+    volumes:
+      - gei_data:/app/data
+    expose:
+      - "8000"
+    restart: unless-stopped
+    networks:
+      app_network:
+        ipv4_address: ${GEI_BACKEND_IP:-172.30.240.2}
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "${GEI_HTTP_BIND:-127.0.0.1}:${GEI_HTTP_PORT:-8080}:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      app_network:
+        ipv4_address: ${GEI_FRONTEND_IP:-172.30.240.3}
+
+networks:
+  app_network:
+    ipam:
+      config:
+        - subnet: ${GEI_DOCKER_SUBNET:-172.30.240.0/24}
+
+volumes:
+  gei_data:
