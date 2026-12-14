@@ -9,12 +9,14 @@ here were verified against the running API before being pinned.
 
 from __future__ import annotations
 
+from tests.factories import authenticated_headers
+
 
 def test_malformed_json_body_is_rejected_not_500(client):
     response = client.post(
         "/api/alert-rules",
         content="{not json",
-        headers={"content-type": "application/json"},
+        headers={**authenticated_headers(client), "content-type": "application/json"},
     )
     assert response.status_code == 422
 
@@ -23,6 +25,7 @@ def test_wrong_field_types_are_rejected(client):
     response = client.post(
         "/api/alert-rules",
         json={"name": "Watch", "min_severity": "high"},
+        headers=authenticated_headers(client),
     )
     assert response.status_code == 422
 
@@ -32,6 +35,7 @@ def test_oversized_string_fields_are_rejected(client):
     response = client.post(
         "/api/alert-rules",
         json={"name": "x" * 5000, "country_code": "JP"},
+        headers=authenticated_headers(client),
     )
     assert response.status_code == 422
 
@@ -84,7 +88,10 @@ def test_missing_event_returns_404_not_500(client):
 
 
 def test_validation_errors_do_not_leak_internals(client):
-    response = client.post("/api/alert-rules", json={"min_severity": "high"})
+    response = client.post(
+        "/api/alert-rules", json={"min_severity": "high"},
+        headers=authenticated_headers(client),
+    )
     assert response.status_code == 422
     text = response.text.lower()
     # No tracebacks, file paths or SQL in the error surface.

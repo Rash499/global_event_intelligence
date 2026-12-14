@@ -48,18 +48,31 @@ def test_alert_rules_and_saved_searches_are_owner_scoped(client, db_path):
     assert all(item["id"] != search_id for item in bob_searches)
     assert client.delete(f"/api/saved-searches/{search_id}", headers=bob).status_code == 404
 
-    # Anonymous callers cannot see or delete them either.
+    # Anonymous callers cannot see or mutate private records; mutations require sign-in.
     anon_rules = client.get("/api/alert-rules").json()["items"]
     assert all(item["id"] != rule_id for item in anon_rules)
-    assert client.delete(f"/api/alert-rules/{rule_id}").status_code == 404
+    assert client.delete(f"/api/alert-rules/{rule_id}").status_code == 401
+    assert client.patch(f"/api/alert-rules/{rule_id}", json={"enabled": False}).status_code == 401
 
-    # Shared (signed-out, user_id NULL) rows remain visible to everyone.
-    shared = client.post("/api/alert-rules", json={"name": "Shared rule"})
+    # Shared rows remain readable to everyone but can only be created and
+    # changed by an administrator.
+    admin = _register(client, "shared-admin@example.com")
+    from app.database.db import get_connection
+
+    conn = get_connection()
+    try:
+        conn.execute("UPDATE users SET role='admin' WHERE email=?", ("shared-admin@example.com",))
+        conn.commit()
+    finally:
+        conn.close()
+    shared = client.post("/api/alert-rules?shared=true", headers=admin, json={"name": "Shared rule"})
     assert shared.status_code == 201
-    assert any(
-        item["id"] == shared.json()["id"]
-        for item in client.get("/api/alert-rules", headers=bob).json()["items"]
-    )
+    shared_id = shared.json()["id"]
+    assert any(item["id"] == shared_id for item in client.get("/api/alert-rules").json()["items"])
+    assert client.patch(f"/api/alert-rules/{shared_id}", headers=bob, json={"enabled": False}).status_code == 403
+    assert client.delete(f"/api/alert-rules/{shared_id}", headers=bob).status_code == 403
+    assert client.delete(f"/api/alert-rules/{shared_id}").status_code == 401
+    assert client.delete(f"/api/alert-rules/{shared_id}", headers=admin).status_code == 204
 
     # The owner can still delete her own records.
     assert client.delete(f"/api/alert-rules/{rule_id}", headers=alice).status_code == 204
@@ -90,7 +103,7 @@ def test_alerts_inherit_rule_ownership(client, conn):
     ).status_code == 404
     assert client.post(
         f"/api/alerts/{alert_id}/status", json={"status": "acknowledged"}
-    ).status_code == 404
+    ).status_code == 401
 
     # The owner sees it and can transition it.
     items = client.get("/api/alerts", headers=alice).json()["items"]

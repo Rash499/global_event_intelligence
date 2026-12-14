@@ -15,6 +15,7 @@ handle honestly.
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+import uuid
 
 # (category, subcategory) pairs drawn from the platform taxonomy.
 CATEGORIES = [
@@ -132,3 +133,45 @@ def insert_events(conn, count: int, *, located_ratio: float = 0.8) -> list[int]:
     return [row[0] for row in conn.execute(
         "SELECT id FROM events ORDER BY id DESC LIMIT ?", (count,)
     ).fetchall()][::-1]
+
+
+def authenticated_headers(client, *, admin: bool = False) -> dict[str, str]:
+    """Create a disposable account (optionally admin) for API tests."""
+    from app.database.db import get_connection
+
+    email = f"test-{uuid.uuid4().hex}@example.com"
+    response = client.post(
+        "/api/auth/register",
+        json={"email": email, "password": "password123", "display_name": "Test User"},
+    )
+    assert response.status_code == 201
+    if admin:
+        conn = get_connection()
+        try:
+            conn.execute("UPDATE users SET role='admin' WHERE email=?", (email,))
+            conn.commit()
+        finally:
+            conn.close()
+        login = client.post(
+            "/api/auth/login", json={"email": email, "password": "password123"}
+        )
+        assert login.status_code == 200
+        response = login
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+
+def admin_headers_for_test(client) -> dict[str, str]:
+    """Return one reusable synthetic admin session for the current test."""
+    headers = getattr(client, "_test_admin_headers", None)
+    if headers is None:
+        headers = authenticated_headers(client, admin=True)
+        client._test_admin_headers = headers
+    return headers
+
+
+def create_shared_alert_rule(client, payload: dict):
+    """Create a global rule as a synthetic admin for evaluator/API tests."""
+    headers = admin_headers_for_test(client)
+    response = client.post("/api/alert-rules?shared=true", json=payload, headers=headers)
+    assert response.status_code == 201, response.text
+    return response

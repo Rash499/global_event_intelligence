@@ -5,12 +5,17 @@ from __future__ import annotations
 import json
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Body, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from pydantic import ValidationError
 
 from ....database.db import get_connection, write_connection
-from ...auth import get_optional_user
-from .common import AlertRuleRequest, _iso
+from ...auth import get_optional_user, require_user
+from .common import (
+    AlertRuleRequest,
+    _iso,
+    require_admin_role,
+    require_resource_mutation,
+)
 
 router = APIRouter(tags=["intelligence"])
 
@@ -81,8 +86,14 @@ def alert_rules(user=Depends(get_optional_user)):
 
 
 @router.post("/alert-rules", status_code=201)
-def create_alert_rule(payload: AlertRuleRequest, user=Depends(get_optional_user)):
+def create_alert_rule(
+    payload: AlertRuleRequest,
+    shared: bool = Query(default=False),
+    user=Depends(require_user),
+):
     with write_connection() as conn:
+        if shared:
+            require_admin_role(conn, user)
         rule_id = conn.execute(
             """
             INSERT INTO alert_rules (
@@ -94,7 +105,7 @@ def create_alert_rule(payload: AlertRuleRequest, user=Depends(get_optional_user)
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
-                user["id"] if user else None,
+                None if shared else user["id"],
                 payload.name,
                 1 if payload.enabled else 0,
                 payload.country_code.upper() if payload.country_code else None,
@@ -126,14 +137,11 @@ def create_alert_rule(payload: AlertRuleRequest, user=Depends(get_optional_user)
 
 @router.patch("/alert-rules/{rule_id}")
 def patch_alert_rule(rule_id: int, payload: dict = Body(...), user=Depends(get_optional_user)):
-    owner_id = user["id"] if user else -1
     with write_connection() as conn:
-        row = conn.execute(
-            "SELECT * FROM alert_rules WHERE id=? AND (user_id IS NULL OR user_id=?)",
-            (rule_id, owner_id),
-        ).fetchone()
+        row = conn.execute("SELECT * FROM alert_rules WHERE id=?", (rule_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Alert rule not found")
+        require_resource_mutation(conn, row, user, "Alert rule")
         existing = dict(row)
         if existing.get("country_codes"):
             try:
@@ -242,12 +250,11 @@ def preview_alert_rule(payload: AlertRuleRequest, user=Depends(get_optional_user
 
 @router.delete("/alert-rules/{rule_id}", status_code=204)
 def delete_alert_rule(rule_id: int, user=Depends(get_optional_user)):
-    owner_id = user["id"] if user else -1
     with write_connection() as conn:
-        cursor = conn.execute(
-            "DELETE FROM alert_rules WHERE id = ? AND (user_id IS NULL OR user_id = ?)",
-            (rule_id, owner_id),
-        )
+        row = conn.execute("SELECT * FROM alert_rules WHERE id = ?", (rule_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Alert rule not found")
+        require_resource_mutation(conn, row, user, "Alert rule")
+        cursor = conn.execute("DELETE FROM alert_rules WHERE id = ?", (rule_id,))
     if not cursor.rowcount:
-        # 404 for both missing and not-owned rows: no existence leak.
         raise HTTPException(status_code=404, detail="Alert rule not found")

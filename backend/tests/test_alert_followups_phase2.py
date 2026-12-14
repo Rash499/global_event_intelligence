@@ -1,5 +1,7 @@
 from datetime import datetime, timezone
 
+from tests.factories import create_shared_alert_rule, authenticated_headers
+
 
 def _event_and_entity(conn, canonical, aliases, category):
     stamp = datetime.now(timezone.utc).isoformat()
@@ -14,8 +16,8 @@ def _event_and_entity(conn, canonical, aliases, category):
 
 def test_entity_rule_matches_canonical_and_alias_names(client, conn):
     _event_and_entity(conn, "Hamas", ["Islamic Resistance Movement"], "entity_followup")
-    client.post("/api/alert-rules", json={"name": "Canonical", "category": "entity_followup", "entity": "Hamas"})
-    client.post("/api/alert-rules", json={"name": "Alias", "category": "entity_followup", "entity": "Islamic Resistance Movement"})
+    create_shared_alert_rule(client, {"name": "Canonical", "category": "entity_followup", "entity": "Hamas"})
+    create_shared_alert_rule(client, {"name": "Alias", "category": "entity_followup", "entity": "Islamic Resistance Movement"})
     from app.alerts.evaluator import evaluate_all_rules
     assert evaluate_all_rules(now=datetime.now(timezone.utc)) == 1
     alert = client.get("/api/alerts?limit=10").json()["items"][0]
@@ -28,13 +30,16 @@ def test_entity_rule_does_not_join_names_from_distinct_entities(client, conn):
     for name in ("Saudi", "Arabia"):
         entity_id = conn.execute("INSERT INTO entities(name,normalized_name,entity_type) VALUES(?,?, 'LOC')", (name, name.casefold())).lastrowid
         conn.execute("INSERT INTO event_entity_mentions(event_id,entity_id) VALUES(?,?)", (event_id, entity_id))
-    client.post("/api/alert-rules", json={"name": "False combination", "category": "entity_join_followup", "entity": "Saudi Arabia"})
+    create_shared_alert_rule(client, {"name": "False combination", "category": "entity_join_followup", "entity": "Saudi Arabia"})
     from app.alerts.evaluator import evaluate_all_rules
     assert evaluate_all_rules(now=datetime.now(timezone.utc)) == 0
 
 
 def test_alert_rule_api_rejects_unpopulated_region_matching(client):
-    response = client.post("/api/alert-rules", json={"name": "Region rule", "region": "Texas"})
+    response = client.post(
+        "/api/alert-rules", json={"name": "Region rule", "region": "Texas"},
+        headers=authenticated_headers(client),
+    )
     assert response.status_code == 422
 
 
@@ -47,7 +52,7 @@ def test_convergence_alert_does_not_become_normal_rule_escalation(client, conn):
     stamp = now.isoformat()
     event_id = conn.execute("INSERT INTO events(title,category,severity,importance_score,event_state,occurred_at,last_seen_at,updated_at,created_at) VALUES('Shared signal','source_type_followup',8,90,'escalating',?,?,?,?)", (stamp, stamp, stamp, stamp)).lastrowid
     conn.execute("INSERT INTO alerts(rule_id,event_id,triggered_at,status,severity,title,evidence,peak_severity) VALUES(NULL,?,?,'new',9,'Spatial convergence','{}',9)", (event_id, stamp))
-    client.post("/api/alert-rules", json={"name": "Normal event rule", "category": "source_type_followup"})
+    create_shared_alert_rule(client, {"name": "Normal event rule", "category": "source_type_followup"})
     from app.alerts.evaluator import evaluate_all_rules
     assert evaluate_all_rules(now=now) == 1
     rows = conn.execute("SELECT rule_id,title FROM alerts WHERE event_id=?", (event_id,)).fetchall()
