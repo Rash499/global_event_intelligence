@@ -245,6 +245,16 @@ def test_syndicated_publishers_do_not_raise_confidence():
     assert strong["score"] > weak["score"]
 
 
+def test_location_evidence_confidence_respects_precision_order():
+    scores = {}
+    for precision in ("unknown", "approximate", "country", "admin_region", "city", "exact"):
+        result = assess_confidence(location_precision=precision)
+        location = next(item for item in result["components"] if item["factor"] == "location_precision")
+        scores[precision] = location["value"]
+    assert scores["unknown"] < scores["approximate"] < scores["country"]
+    assert scores["country"] < scores["admin_region"] < scores["city"] <= scores["exact"]
+
+
 def test_confidence_improves_with_independent_publishers():
     one = assess_confidence(independent_publishers=1, total_articles=1, reporting_types=["direct"],
                             location_precision="country", time_precision="timestamp")
