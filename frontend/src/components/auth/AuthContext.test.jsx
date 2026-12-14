@@ -25,6 +25,7 @@ function Probe() {
 describe("AuthProvider session expiry", () => {
   beforeEach(() => {
     window.localStorage.clear();
+    window.sessionStorage.clear();
   });
 
   it("restores the session from the stored token", async () => {

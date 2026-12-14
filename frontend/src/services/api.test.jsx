@@ -15,6 +15,7 @@ function failingAdapter(status, url) {
 describe("api session-expiry interceptor", () => {
   beforeEach(() => {
     window.localStorage.clear();
+    window.sessionStorage.clear();
     setAuthToken("session-token");
   });
 

@@ -20,7 +20,7 @@ test("login, map loads, alerts view is accessible", async ({ page, request }) =>
   const session = await login.json();
 
   await page.addInitScript((token) => {
-    window.localStorage.setItem("gei.auth.access_token", token);
+    window.sessionStorage.setItem("gei.auth.access_token", token);
   }, session.access_token);
   await page.goto("/");
   const navigation = page.getByRole("navigation", { name: "Workspace" });
@@ -64,7 +64,7 @@ async function loginAndOpen(page, request) {
   expect(login.ok()).toBeTruthy();
   const session = await login.json();
   await page.addInitScript((token) => {
-    window.localStorage.setItem("gei.auth.access_token", token);
+    window.sessionStorage.setItem("gei.auth.access_token", token);
   }, session.access_token);
   await page.goto("/");
 }
@@ -367,7 +367,7 @@ test("realtime: live status and notifications", async ({ page, request }) => {
   const session = await login.json();
 
   await page.addInitScript((token) => {
-    window.localStorage.setItem("gei.auth.access_token", token);
+    window.sessionStorage.setItem("gei.auth.access_token", token);
   }, session.access_token);
   await page.goto("/");
 
@@ -503,7 +503,7 @@ test("AI Assistant is hash-routable, grounded in stored-source UI, and honest wh
   });
   expect(login.ok()).toBeTruthy();
   const session = await login.json();
-  await page.addInitScript((token) => window.localStorage.setItem("gei.auth.access_token", token), session.access_token);
+  await page.addInitScript((token) => window.sessionStorage.setItem("gei.auth.access_token", token), session.access_token);
 
   let modelUnavailable = false;
   const submitted = [];
