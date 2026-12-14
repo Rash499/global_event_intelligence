@@ -146,6 +146,12 @@ def test_manual_and_scheduled_cannot_overlap_either_direction(db_path, monkeypat
     from app.ingestion.registry import PROVIDERS
     from app.scheduler import runner
 
+    # Other tests can successfully run this provider in the same process.
+    # Seed a prior value so the skip assertion verifies we preserve history,
+    # rather than relying on an empty module-global dict from test order.
+    prior_last_run = "2026-01-02T03:04:05+00:00"
+    monkeypatch.setattr(runner, "_last_run", {"rss": prior_last_run})
+
     async def scenario():
         provider = BlockingProvider(
             "rss", [_article(QUAKE, "https://x.example/ms-quake")]
@@ -158,7 +164,7 @@ def test_manual_and_scheduled_cannot_overlap_either_direction(db_path, monkeypat
         manual = asyncio.create_task(service.ingest(providers=["rss"]))
         await asyncio.wait_for(provider.entered.wait(), timeout=5)
         await runner._run_job("rss")
-        assert "rss" not in runner._last_run  # skipped jobs do not claim a run
+        assert runner._last_run["rss"] == prior_last_run  # a skip preserves the previous successful run
         provider.release.set()
         await manual
 
@@ -171,6 +177,7 @@ def test_manual_and_scheduled_cannot_overlap_either_direction(db_path, monkeypat
         assert manual_result["providers_skipped"] == ["rss"]
         provider.release.set()
         await scheduled
+        assert runner._last_run["rss"] != prior_last_run
 
     asyncio.run(scenario())
     statuses = [run["status"] for run in _runs()]
