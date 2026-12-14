@@ -30,17 +30,22 @@ jobs:
           docker compose --env-file /tmp/gei-compose.env -f docker-compose.production.yml config --quiet
       - name: Build production images
         run: docker compose --env-file /tmp/gei-compose.env -f docker-compose.production.yml build
-      - name: Start stack and smoke test frontend/API proxy
+      - name: Start stack and wait for container health
+        run: docker compose --env-file /tmp/gei-compose.env -f docker-compose.production.yml up -d --wait --wait-timeout 120
+      - name: Verify static frontend
+        run: curl --fail --show-error --retry 10 --retry-connrefused --retry-delay 2 http://127.0.0.1:18080/ | grep -q 'Global Event Intelligence'
+      - name: Verify API reverse proxy
+        run: curl --fail --show-error --retry 10 --retry-connrefused --retry-delay 2 http://127.0.0.1:18080/api/health
+      - name: Verify protected and disabled endpoints
         run: |
-          docker compose --env-file /tmp/gei-compose.env -f docker-compose.production.yml up -d
-          curl --fail --retry 30 --retry-connrefused --retry-delay 2 http://127.0.0.1:18080/
-          curl --fail --retry 30 --retry-connrefused --retry-delay 2 http://127.0.0.1:18080/api/health
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/api/system/status)" = 401
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/docs)" = 404
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/openapi.json)" = 404
-      - name: Collect container logs on failure
+          test "$(curl --silent --show-error -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/api/system/status)" = 401
+          test "$(curl --silent --show-error -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/docs)" = 404
+          test "$(curl --silent --show-error -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/openapi.json)" = 404
+      - name: Collect container state and logs on failure
         if: failure()
-        run: docker compose --env-file /tmp/gei-compose.env -f docker-compose.production.yml logs
+        run: |
+          docker compose --env-file /tmp/gei-compose.env -f docker-compose.production.yml ps
+          docker compose --env-file /tmp/gei-compose.env -f docker-compose.production.yml logs
       - name: Stop stack and remove disposable volume
         if: always()
         run: docker compose --env-file /tmp/gei-compose.env -f docker-compose.production.yml down --volumes --remove-orphans
