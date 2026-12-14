@@ -147,6 +147,25 @@ def test_demonym_headlines_geolocate_to_their_country():
         assert result.latitude is None and result.longitude is None
 
 
+def test_pacific_island_names_resolve_to_country_and_named_city():
+    vanuatu = extract_location("Magnitude 6.8 earthquake recorded near Port Vila, Vanuatu")
+    assert vanuatu.country_code == "VU"
+    assert vanuatu.precision == "approximate"
+    assert vanuatu.latitude == pytest.approx(-17.7333)
+    assert vanuatu.longitude == pytest.approx(168.3273)
+
+    fiji = extract_location("Flooding reported across Fiji")
+    assert fiji.country_code == "FJ"
+    assert fiji.precision == "country"
+    assert fiji.latitude is None and fiji.longitude is None
+
+    suva = extract_location("Cyclone damage reported in Suva, Fiji")
+    assert suva.country_code == "FJ"
+    assert suva.precision == "city"
+    assert suva.latitude == pytest.approx(-18.1416)
+    assert suva.longitude == pytest.approx(178.4419)
+
+
 def test_aliased_countries_missing_from_registry_still_resolve():
     """Ivory Coast / Gambia / Cabo Verde / Eswatini / Vatican aliases used
     to resolve to None (codes absent from the registry), silently
@@ -224,6 +243,16 @@ def test_syndicated_publishers_do_not_raise_confidence():
         time_precision="timestamp", classification_confidence=0.8,
     )
     assert strong["score"] > weak["score"]
+
+
+def test_location_evidence_confidence_respects_precision_order():
+    scores = {}
+    for precision in ("unknown", "approximate", "country", "admin_region", "city", "exact"):
+        result = assess_confidence(location_precision=precision)
+        location = next(item for item in result["components"] if item["factor"] == "location_precision")
+        scores[precision] = location["value"]
+    assert scores["unknown"] < scores["approximate"] < scores["country"]
+    assert scores["country"] < scores["admin_region"] < scores["city"] <= scores["exact"]
 
 
 def test_confidence_improves_with_independent_publishers():

@@ -25,13 +25,16 @@ COMPONENT_WEIGHTS = {
     "official_confirmation": 0.10,
 }
 
+# Evidence reliability levels for the location dimension. Country-level
+# mentions provide strong country evidence without implying a precise point;
+# approximate references and missing locations remain lower than named cities.
 LOCATION_PRECISION_SCORE = {
     "exact": 1.0,
-    "city": 0.85,
-    "admin_region": 0.7,
-    "country": 0.45,
-    "approximate": 0.3,
-    "unknown": 0.15,
+    "city": 1.0,
+    "admin_region": 0.95,
+    "country": 0.7,
+    "approximate": 0.55,
+    "unknown": 0.4,
 }
 
 TIME_PRECISION_SCORE = {
