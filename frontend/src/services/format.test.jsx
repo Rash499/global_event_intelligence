@@ -1,8 +1,10 @@
+import { renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { PALETTE } from "./palette.jsx";
 
 import {
+  breakdownRows,
   confidenceBand,
   eventState,
   formatCount,
@@ -13,6 +15,7 @@ import {
   priorityMeta,
   severityBand,
   severityColour,
+  useGroupedSections,
 } from "./format.jsx";
 
 describe("format helpers", () => {
@@ -49,6 +52,7 @@ describe("severity banding", () => {
     expect(severityBand(4.5).key).toBe("moderate");
     expect(severityBand(2.5).key).toBe("low");
     expect(severityBand(0).key).toBe("minimal");
+    expect(severityBand(-1).key).toBe("minimal");
   });
 
   it("returns null rather than 'minimal' for an unassessed event", () => {
@@ -66,6 +70,7 @@ describe("confidence is separate from severity", () => {
     expect(confidenceBand(0.45).label).toBe("Low confidence");
     expect(confidenceBand(0.2).label).toBe("Very low confidence");
     expect(confidenceBand(null)).toBeNull();
+    expect(confidenceBand("not-a-number")).toBeNull();
   });
 
   it("does not reuse severity colours for confidence", () => {
@@ -101,6 +106,28 @@ describe("location honesty", () => {
     expect(isPlottable({ latitude: 5, longitude: 5, location: { precision: "country" } })).toBe(false);
     expect(locationPrecision("country").plottable).toBe(false);
     expect(locationPrecision(undefined).label).toBe("Unknown location");
+    expect(locationPrecision("unlisted_precision").label).toBe("Unknown location");
+  });
+});
+
+describe("breakdown rows", () => {
+  it("filters non-numeric values, applies labels, and sorts descending", () => {
+    expect(breakdownRows({ alpha: 2, beta_value: 5, ignored: "3", nan: Number.NaN }, { alpha: "Alpha label" })).toEqual([
+      { key: "beta_value", label: "Beta Value", value: 5 },
+      { key: "alpha", label: "Alpha label", value: 2 },
+    ]);
+    expect(breakdownRows(null)).toEqual([]);
+  });
+});
+
+describe("grouped navigation sections", () => {
+  it("groups by name, uses the default group, and preserves section order", () => {
+    const sections = [{ id: 1 }, { id: 2, group: "Intel" }, { id: 3, group: "Intel" }];
+    const { result } = renderHook(() => useGroupedSections(sections));
+    expect(result.current).toEqual([
+      { name: "Workspace", items: [sections[0]] },
+      { name: "Intel", items: [sections[1], sections[2]] },
+    ]);
   });
 });
 

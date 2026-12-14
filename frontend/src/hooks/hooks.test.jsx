@@ -32,5 +32,6 @@ describe("useCountUp", () => {
 describe("useScrolled", () => {
   const setScroll=(y)=>{Object.defineProperty(window,"scrollY",{value:y,configurable:true});window.dispatchEvent(new Event("scroll"));};
   it("flips after the threshold",()=>{setScroll(0);const {result}=renderHook(()=>useScrolled(20));expect(result.current).toBe(false);act(()=>setScroll(21));expect(result.current).toBe(true);});
+  it("initializes from the current scroll position and updates at the exact threshold",()=>{Object.defineProperty(window,"scrollY",{value:21,configurable:true});const {result}=renderHook(()=>useScrolled(20));expect(result.current).toBe(true);act(()=>setScroll(20));expect(result.current).toBe(false);});
   it("removes its listener on unmount",()=>{const remove=vi.spyOn(window,"removeEventListener");const {unmount}=renderHook(()=>useScrolled());unmount();expect(remove).toHaveBeenCalledWith("scroll",expect.any(Function));});
 });

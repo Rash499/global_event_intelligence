@@ -233,6 +233,26 @@ describe("MapView", () => {
     expect(globeProps.mock.calls.at(-1)[0].events).toHaveLength(2);
   });
 
+  it("clears scope, precision and category filters and opens the explorer with current category", async () => {
+    const onNavigate = vi.fn();
+    render(<MapView mode="events" onNavigate={onNavigate} />);
+    await waitFor(() => expect(floodTitleVisible()).toBe(true));
+    fireEvent.click(screen.getByRole("button", { name: "Major events" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mapped locations only" }));
+    fireEvent.change(screen.getByLabelText("Category"), { target: { value: "natural_disaster" } });
+    expect(screen.getByRole("button", { name: /Major events only/ })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /Mapped locations only/ })).toHaveLength(2);
+    expect(screen.getByRole("button", { name: /Category: natural_disaster/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Open in Event Explorer" }));
+    expect(onNavigate).toHaveBeenCalledWith("events", { category: "natural_disaster" });
+    fireEvent.click(screen.getByRole("button", { name: "Clear all filters" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Category: natural_disaster/ })).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Everything" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Major events" }));
+    fireEvent.click(screen.getByRole("button", { name: /Major events only/ }));
+    expect(screen.queryByRole("button", { name: /Major events only/ })).not.toBeInTheDocument();
+  });
+
   it("map hint says mouse scroll zooms without a modifier key", async () => {
     render(<MapView mode="events" />);
     await waitFor(() => expect(floodTitleVisible()).toBe(true));
