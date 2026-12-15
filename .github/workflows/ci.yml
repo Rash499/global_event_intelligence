@@ -93,6 +93,12 @@ jobs:
                   assert not restored.execute('PRAGMA foreign_key_check').fetchall()
           PY
           curl --fail --show-error http://127.0.0.1:18080/api/health
+      - name: Verify host off-site backup helper with disposable local destination
+        run: |
+          mkdir -p "$RUNNER_TEMP/gei-backup-test"
+          BACKUP_DESTINATION="$RUNNER_TEMP/gei-backup-test/" ENV_FILE=/tmp/gei-compose.env scripts/backup-production-db.sh
+          (cd "$RUNNER_TEMP/gei-backup-test" && sha256sum -c ./*.sha256)
+          test -n "$(find "$RUNNER_TEMP/gei-backup-test" -maxdepth 1 -name '*.bak' -print -quit)"
       - name: Collect container state and logs on failure
         if: failure()
         run: |

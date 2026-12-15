@@ -11,7 +11,16 @@ Scope: SQLite store of record configured by `DATABASE_URL` (default `backend/dat
 
 ## Create a consistent manual backup while the service is running
 
-Use the same Python environment and configuration as the backend. The application helper resolves the configured database path and performs the safe online snapshot:
+For the production Compose profile, use the host helper to create a consistent application snapshot, copy it from the backend container, validate integrity/schema/foreign keys on the host, write a SHA-256 sidecar, then transfer both files via rsync:
+
+```bash
+BACKUP_DESTINATION=backupuser@backup.example.org:/srv/backups/gei/ \
+  ENV_FILE=.env.production scripts/backup-production-db.sh
+```
+
+`BACKUP_DESTINATION` may also be a protected local mount. For a remote target, configure SSH keys and known hosts for the account running the script; do not put credentials in the command or repository. The helper removes its temporary in-volume snapshot only after validation and a successful rsync. On failure, it leaves that snapshot in the container volume and prints its path so the operator can retry or investigate. Remote retention, access control, encryption at rest, scheduling, alerting, and restore drills must be configured separately; this helper is not a managed backup service.
+
+For local development or a manual in-container snapshot, use the same Python environment and configuration as the backend. The application helper resolves the configured database path and performs the safe online snapshot:
 
 ```bash
 cd backend

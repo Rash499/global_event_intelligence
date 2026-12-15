@@ -48,7 +48,7 @@ curl --fail https://gei.example.org/api/health
 
 Use a browser to verify login, an authenticated application workflow, and the realtime connection. Confirm `/docs` and `/openapi.json` are not served by the API. Inspect `docker compose ... ps` and container health before considering the service ready.
 
-For persistence, create a disposable test account or non-sensitive test record, recreate containers without deleting volumes, and confirm it remains. Never run `down -v` against the production data volume. Before upgrades or maintenance, use the application's SQLite Online Backup API via its documented runbook, transfer a copy off-host, and periodically restore into a separate disposable volume. Follow [`database-recovery.md`](database-recovery.md); define and record retention, RPO, and RTO with the service owner.
+For persistence, create a disposable test account or non-sensitive test record, recreate containers without deleting volumes, and confirm it remains. Never run `down -v` against the production data volume. Before upgrades or maintenance, use [`scripts/backup-production-db.sh`](../../scripts/backup-production-db.sh) with an approved `BACKUP_DESTINATION` to create, validate, and transfer a snapshot; periodically restore it into a separate disposable volume. Follow [`database-recovery.md`](database-recovery.md); define and record remote retention, RPO, and RTO with the service owner. CI exercises the helper against a disposable local destination, not a real off-host store.
 
 ## Upgrade, rollback, and operations
 
