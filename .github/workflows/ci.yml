@@ -36,6 +36,15 @@ jobs:
         run: curl --fail --show-error --retry 10 --retry-connrefused --retry-delay 2 http://127.0.0.1:18080/ | grep -q 'Global Event Intelligence'
       - name: Verify API reverse proxy
         run: curl --fail --show-error --retry 10 --retry-connrefused --retry-delay 2 http://127.0.0.1:18080/api/health
+      - name: Verify realtime WebSocket proxy upgrade
+        run: |
+          response="$(curl --silent --show-error --include --max-time 2 \
+            -H 'Connection: Upgrade' \
+            -H 'Upgrade: websocket' \
+            -H 'Sec-WebSocket-Version: 13' \
+            -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' \
+            http://127.0.0.1:18080/api/realtime/ws || true)"
+          printf '%s\n' "$response" | head -n 1 | grep -E '^HTTP/1\.[01] 101 '
       - name: Verify protected and disabled endpoints
         run: |
           test "$(curl --silent --show-error -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/api/system/status)" = 401
