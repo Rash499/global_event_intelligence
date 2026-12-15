@@ -30,6 +30,15 @@ jobs:
           docker compose --env-file /tmp/gei-compose.env -f docker-compose.production.yml config --quiet
       - name: Build production images
         run: docker compose --env-file /tmp/gei-compose.env -f docker-compose.production.yml build
+      - name: Validate host Nginx proxy sample syntax
+        run: |
+          cert_dir=/tmp/gei-nginx-cert
+          mkdir -p "$cert_dir"
+          openssl req -x509 -newkey rsa:2048 -nodes -keyout "$cert_dir/privkey.pem" -out "$cert_dir/fullchain.pem" -days 1 -subj /CN=gei.example.org
+          docker run --rm \
+            -v "$PWD/docs/runbooks/examples/gei-host-nginx.conf:/etc/nginx/conf.d/default.conf:ro" \
+            -v "$cert_dir:/etc/letsencrypt/live/gei.example.org:ro" \
+            nginx:stable-alpine nginx -t
       - name: Start stack and wait for container health
         run: docker compose --env-file /tmp/gei-compose.env -f docker-compose.production.yml up -d --wait --wait-timeout 120
       - name: Verify static frontend
