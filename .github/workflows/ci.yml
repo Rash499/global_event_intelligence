@@ -36,11 +36,54 @@ jobs:
         run: curl --fail --show-error --retry 10 --retry-connrefused --retry-delay 2 http://127.0.0.1:18080/ | grep -q 'Global Event Intelligence'
       - name: Verify API reverse proxy
         run: curl --fail --show-error --retry 10 --retry-connrefused --retry-delay 2 http://127.0.0.1:18080/api/health
+      - name: Verify realtime WebSocket proxy upgrade
+        run: |
+          response="$(curl --silent --show-error --include --max-time 2 \
+            -H 'Connection: Upgrade' \
+            -H 'Upgrade: websocket' \
+            -H 'Sec-WebSocket-Version: 13' \
+            -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' \
+            http://127.0.0.1:18080/api/realtime/ws || true)"
+          printf '%s\n' "$response" | head -n 1 | grep -E '^HTTP/1\.[01] 101 '
       - name: Verify protected and disabled endpoints
         run: |
           test "$(curl --silent --show-error -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/api/system/status)" = 401
           test "$(curl --silent --show-error -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/docs)" = 404
           test "$(curl --silent --show-error -o /dev/null -w '%{http_code}' http://127.0.0.1:18080/openapi.json)" = 404
+      - name: Seed disposable SQLite volume marker
+        run: |
+          docker compose --env-file /tmp/gei-compose.env -f docker-compose.production.yml exec -T backend python - <<'PY'
+          import sqlite3
+          conn = sqlite3.connect('/app/data/events.db')
+          conn.execute('CREATE TABLE IF NOT EXISTS ci_volume_probe (id INTEGER PRIMARY KEY, value TEXT NOT NULL)')
+          conn.execute("INSERT OR REPLACE INTO ci_volume_probe (id, value) VALUES (1, 'survives-container-recreation')")
+          conn.commit()
+          conn.close()
+          PY
+      - name: Recreate backend and verify volume plus backup restore
+        run: |
+          docker compose --env-file /tmp/gei-compose.env -f docker-compose.production.yml up -d --force-recreate --wait --wait-timeout 120 backend
+          docker compose --env-file /tmp/gei-compose.env -f docker-compose.production.yml exec -T backend python - <<'PY'
+          import sqlite3
+          import tempfile
+          from pathlib import Path
+          from app.database.db import backup_database
+
+          database_path = Path('/app/data/events.db')
+          with sqlite3.connect(database_path) as conn:
+              assert conn.execute('SELECT value FROM ci_volume_probe WHERE id = 1').fetchone()[0] == 'survives-container-recreation'
+              assert conn.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'
+          backup = backup_database('ci-restore-probe')
+          assert backup['created']
+          with tempfile.TemporaryDirectory() as directory:
+              restored_path = Path(directory) / 'restored.db'
+              with sqlite3.connect(backup['path']) as source, sqlite3.connect(restored_path) as restored:
+                  source.backup(restored)
+                  assert restored.execute('SELECT value FROM ci_volume_probe WHERE id = 1').fetchone()[0] == 'survives-container-recreation'
+                  assert restored.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'
+                  assert not restored.execute('PRAGMA foreign_key_check').fetchall()
+          PY
+          curl --fail --show-error http://127.0.0.1:18080/api/health
       - name: Collect container state and logs on failure
         if: failure()
         run: |
