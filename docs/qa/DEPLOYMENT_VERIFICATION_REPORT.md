@@ -1,5 +1,7 @@
 # Deployment verification report
 
+> Historical target-specific assessment. See the [2026-12-14 deployment-readiness update](DEPLOYMENT_READINESS_UPDATE_2026-12-14.md) for current-baseline checks and remaining production blockers.
+
 **Target:** `dc11ca43ae71dfcf13aee8d9f291759ec974b9ce`. **Disposition: FAIL for production deployment sign-off; CONDITIONAL for local development/demo.** Static configuration and isolated DB exercises were reviewed, but Docker/Compose are unavailable in the audit environment, the Compose frontend is explicitly a Vite development server, and no production artifact was built or started.
 
 ## Static deployment configuration review

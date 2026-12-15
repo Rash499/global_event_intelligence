@@ -12,7 +12,9 @@ Verified against `README.md`, `frontend/package.json`,
 - Docker is optional: `backend/Dockerfile` builds the API image and
   the root `docker-compose.yml` runs the backend plus a Vite
   development frontend (development only — do not expose the Vite
-  dev server to untrusted networks).
+  dev server to untrusted networks). For the separately reviewed production
+  container template, see [production-deployment.md](production-deployment.md);
+  it still requires staging validation and operator-specific TLS/host setup.
 
 ## First run
 
