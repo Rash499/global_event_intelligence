@@ -57,6 +57,10 @@ For persistence, create a disposable test account or non-sensitive test record, 
 - The Compose profile enables `no-new-privileges` and caps each container's local JSON log at three 10 MB files. This is bounded local retention, not centralized logging or alerting. Configure host-level monitoring for disk space, database-volume capacity, container restarts, health failures, and TLS certificate expiry. Route logs to the approved protected log sink; establish alert ownership and an incident runbook.
 - Test restart, host reboot, backup restoration, and the rollback path in staging before production. This repository template does not itself schedule or verify backups, provide monitoring, or automate rollback.
 
+## Staging acceptance
+
+Before treating a staging deployment as release evidence, complete [`staging-acceptance-checklist.md`](staging-acceptance-checklist.md) on the intended host and retain the evidence in the approved access-controlled location. A blank or blocked checklist is not a pass; CI validation is not a substitute for staging sign-off.
+
 ## Validation status
 
 The production Compose profile and both images were built and started in GitHub Actions run [49480081902](https://github.com/Rash499/global_event_intelligence/actions/runs/49480081902). CI checked frontend/API health, WebSocket upgrade, hidden/protected endpoints, SQLite persistence across backend recreation, and a local backup/restore integrity probe. Docker/Compose/Nginx are unavailable in the local development environment, and the CI runner is disposable. Host TLS, the actual external reverse proxy, off-host backup/restore, monitoring, and a real staging deployment remain unverified and are required before production sign-off. See the [current deployment-readiness update](../qa/DEPLOYMENT_READINESS_UPDATE_2026-12-14.md).
