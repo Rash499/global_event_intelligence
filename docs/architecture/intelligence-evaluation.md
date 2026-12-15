@@ -35,8 +35,8 @@ pipeline — pinned by
 
 | File | Split | Cases | Purpose |
 | --- | --- | --- | --- |
-| `datasets/golden_dev.json` | development | 24 articles, 6 duplicate pairs, 5 source scenarios | ordinary development + CI regression gate |
-| `datasets/golden_holdout.json` | held_out | 8 articles, 1 pair, 1 scenario | measurement only — **never tune against it** |
+| `datasets/golden_dev.json` | development v1.1.0 | 42 articles, 10 duplicate pairs, 5 source scenarios (41 reviewed; 1 unreviewed) | ordinary development + CI regression gate |
+| `datasets/golden_holdout.json` | held_out v1.0.0 | 8 articles, 1 negative pair, 1 source scenario | measurement only — **never tune against it** |
 
 Case fields: `id`, `difficulty` (easy/medium/hard), article
 (title/description/publisher/domain/published_at/url), `expected`
@@ -157,7 +157,9 @@ approval under the change-management gates.
   configured workflow; ordinary PRs must never depend on a running
   local model.
 
-## Baseline results (measured 2026-11-29, dataset v1.0.0)
+## Historical baseline results (measured 2026-11-29, dataset v1.0.0)
+
+These values refer only to the earlier 24-case development dataset and are retained as history; they are not current results for v1.1.0.
 
 Development (24 cases): classification accuracy **0.833**, macro F1
 **0.672**; dedup precision 1.00 / recall 0.333 / F1 0.50; clustering

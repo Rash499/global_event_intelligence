@@ -27,7 +27,7 @@ Produced per §22 of the master plan: **audit first, Phase 1 only after**.
 | Investigation cases, evidence boards, report generation | ❌ New (Phase 9) | saved searches/alerts exist |
 | Alerts: rules, saved searches, ownership scoping (SEC-01), explainable triggers | ✅ Exists; watchlist areas/infra, quiet periods, assignment ❌ | `api/intelligence.py`, PR #70 |
 | Knowledge graph store | ⚠️ Partial — relationships in SQLite tables, no graph explorer | Phase 11 builds UI on existing tables |
-| AI/RAG (Ollama, evidence-grounded retrieval, admin indexing) | ✅ Exists; user assistant removed deliberately (PR #59) — Phase 12 needs a fresh product decision, cite-or-abstain safeguards | `app/rag/` |
+| AI/RAG (Ollama, evidence-grounded retrieval, admin indexing) | ✅ Optional grounded assistant and evidence lookup are implemented through authenticated `/api/ai/*` routes; cite-or-abstain safeguards and read-only boundaries are documented. Paid external LLM integrations are not implemented. | `app/rag/`, `app/api/ai.py`, `docs/features/ai-assistant.md` |
 | Map-first workspace (globe + flat, layers, clustering, timeline modes, country focus) | ✅ Exists | `MapView`, `globe/` |
 | Scheduler lifecycle, credential redaction, CSP, retention floors | ✅ Exists | PR #70 |
 | Multilingual pipeline (language stored; classification/extraction EN-centric) | ⚠️ Partial (Phase 8) | measured by new dev cases |

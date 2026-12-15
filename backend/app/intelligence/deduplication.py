@@ -44,6 +44,17 @@ STOPWORDS = {
 TITLE_JACCARD_NEAR_DUPLICATE = 0.72
 TITLE_CONTAINMENT_NEAR_DUPLICATE = 0.80
 DESCRIPTION_OVERLAP_NEAR_DUPLICATE = 0.82
+# Tokens too generic to identify one incident when comparing rewritten reports.
+INCIDENT_GENERIC_TOKENS = STOPWORDS | {
+    "earthquake", "quake", "magnitude", "strong", "hits", "hit", "strikes", "strike",
+    "attack", "missile", "flood", "floods", "flooding", "villages", "village",
+    "officials", "reported", "reports", "said", "after", "overnight", "people",
+    "injured", "killed", "storm", "fire", "crew", "rescue", "residents",
+    "tsunami", "advisory", "issued", "northern", "early", "strong",
+    "country", "province", "region", "city", "capital", "coast", "river",
+    "united", "states", "kingdom", "republic", "japan", "ukraine", "pakistan",
+    "china", "india", "france", "spain", "germany", "italy", "russia",
+}
 # Near-duplicate matching only applies within this window; the same words a week
 # apart are usually a follow-up story, not a duplicate.
 NEAR_DUPLICATE_WINDOW_HOURS = 48
@@ -142,6 +153,19 @@ class DuplicateVerdict:
         }
 
 
+def _conflicting_casualty_claims(left: dict, right: dict) -> bool:
+    """Keep materially contradictory casualty updates distinct for review."""
+    def claims(article: dict) -> tuple[bool, bool]:
+        text = normalize_text(f"{article.get('title') or ''} {article.get('description') or article.get('summary') or ''}")
+        denies_deaths = bool(re.search(r"\bno (?:deaths|fatalities|casualties)\b", text))
+        reports_deaths = bool(re.search(r"\b(?:killed|deaths|fatalities)\b", text)) and not denies_deaths
+        return denies_deaths, reports_deaths
+
+    left_denial, left_report = claims(left)
+    right_denial, right_report = claims(right)
+    return (left_denial and right_report) or (right_denial and left_report)
+
+
 def compare_articles(left: dict, right: dict) -> DuplicateVerdict:
     """Classify one candidate pair. Order-independent."""
     if left is None or right is None:
@@ -176,6 +200,8 @@ def compare_articles(left: dict, right: dict) -> DuplicateVerdict:
 
     if not _within_window(left, right):
         return DuplicateVerdict(False)
+    if _conflicting_casualty_claims(left, right):
+        return DuplicateVerdict(False)
 
     jaccard = _jaccard_similarity(left_title, right_title)
     containment = _containment(left_title, right_title)
@@ -208,6 +234,18 @@ def compare_articles(left: dict, right: dict) -> DuplicateVerdict:
         overlap = _token_overlap(left_desc, right_desc)
         if overlap >= DESCRIPTION_OVERLAP_NEAR_DUPLICATE and jaccard >= 0.35:
             return DuplicateVerdict(True, "description", right, overlap)
+
+    # Rewritten wire reports can share little wording while retaining the same
+    # incident anchors (e.g. a named locality plus a river/region). Require two
+    # non-generic shared terms and the narrow time window; a single shared
+    # country or event type is never enough to merge.
+    left_text = normalize_text(f"{left.get('title') or ''} {left_desc}")
+    right_text = normalize_text(f"{right.get('title') or ''} {right_desc}")
+    left_anchors = {token for token in _tokens(left_text) if len(token) >= 4 and token not in INCIDENT_GENERIC_TOKENS}
+    right_anchors = {token for token in _tokens(right_text) if len(token) >= 4 and token not in INCIDENT_GENERIC_TOKENS}
+    shared_anchors = left_anchors & right_anchors
+    if len(shared_anchors) >= 2:
+        return DuplicateVerdict(True, "incident_anchors", right, min(1.0, len(shared_anchors) / 4))
 
     return DuplicateVerdict(False)
 
@@ -292,7 +330,11 @@ def assess_independence(articles: list[dict], aggregator_domains: set[str] | Non
 
         duplicate_of = None
         for accepted_article in families.values():
-            if compare_articles(article, accepted_article).is_duplicate:
+            verdict = compare_articles(article, accepted_article)
+            # Incident anchors identify that reports concern the same event,
+            # not that one newsroom copied another. Do not suppress independent
+            # corroboration on that evidence alone.
+            if verdict.is_duplicate and verdict.kind != "incident_anchors":
                 duplicate_of = accepted_article
                 break
 

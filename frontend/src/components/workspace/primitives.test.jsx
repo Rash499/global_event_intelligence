@@ -1,7 +1,32 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { DataTable } from "./primitives.jsx";
+import { DataTable, Empty } from "./primitives.jsx";
+
+describe("Empty state markup", () => {
+  it("supports text, icons, block content, and action buttons without invalid nesting", () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { container } = render(
+      <Empty title="No results" icon="◎">
+        <span>Try another query.</span>
+        <div><button type="button">Clear filters</button></div>
+      </Empty>,
+    );
+
+    expect(screen.getByText("Try another query.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Clear filters" })).toBeInTheDocument();
+    expect(container.querySelector(".ws-empty-content > div")).toBeInTheDocument();
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+  });
+
+  it("renders plain text and an icon when no actions are supplied", () => {
+    render(<Empty title="Nothing here" icon="✦">A short explanation.</Empty>);
+    expect(screen.getByText("Nothing here")).toBeInTheDocument();
+    expect(screen.getByText("A short explanation.")).toBeInTheDocument();
+    expect(screen.getByText("✦")).toHaveAttribute("aria-hidden", "true");
+  });
+});
 
 describe("DataTable pagination", () => {
   it("paginates long tables and shows row ranges", () => {

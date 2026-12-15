@@ -52,8 +52,12 @@ def _normalise_text(value: str | None) -> str:
 
 
 def _term_weight(term: str) -> float:
-    """Multi-word phrases are stronger evidence than single tokens."""
+    """Multi-word phrases and incident-defining terms carry more evidence."""
     words = term.split()
+    if term in {"piracy", "pirate", "pirates"}:
+        return 3.0
+    if term in {"flood", "flooding", "floodwaters", "inundated"}:
+        return 2.5
     if len(words) >= 3:
         return 1.6
     if len(words) == 2:

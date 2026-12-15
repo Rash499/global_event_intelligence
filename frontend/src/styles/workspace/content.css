@@ -381,7 +381,8 @@
 .ws-error strong { color: var(--danger); font-size: 13px; }
 .ws-empty span { font-size: 20px; opacity: 0.5; }
 .ws-empty h3 { margin: 0; font-size: 13px; color: var(--text); }
-.ws-empty p { margin: 0; line-height: 1.55; max-width: 60ch; }
+.ws-empty-content { line-height: 1.55; max-width: 60ch; }
+.ws-empty-content p { margin: 0; }
 .ws-loading { flex-direction: row; align-items: center; }
 .ws-spinner {
   width: 13px; height: 13px;

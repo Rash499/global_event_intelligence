@@ -134,7 +134,7 @@ export function Empty({ title = "Nothing to show", children, icon = "◎" }) {
     <div className="ws-empty">
       <span aria-hidden="true">{icon}</span>
       <h3>{title}</h3>
-      {children && <p>{children}</p>}
+      {children && <div className="ws-empty-content">{children}</div>}
     </div>
   );
 }
