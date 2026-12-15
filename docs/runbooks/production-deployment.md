@@ -54,7 +54,7 @@ For persistence, create a disposable test account or non-sensitive test record, 
 
 - Pin and review image base versions/digests through the normal update process; rebuild and scan images before release.
 - Back up the database off-host before schema-changing upgrades. Verify the backup, deploy the candidate, inspect health and logs, and retain the prior image for rollback. A code rollback may not reverse a schema migration; restore only under the recovery procedure.
-- Configure host-level monitoring for disk space, database-volume capacity, container restarts, health failures, and TLS certificate expiry. Route logs to the approved protected log sink; establish alert ownership and an incident runbook.
+- The Compose profile enables `no-new-privileges` and caps each container's local JSON log at three 10 MB files. This is bounded local retention, not centralized logging or alerting. Configure host-level monitoring for disk space, database-volume capacity, container restarts, health failures, and TLS certificate expiry. Route logs to the approved protected log sink; establish alert ownership and an incident runbook.
 - Test restart, host reboot, backup restoration, and the rollback path in staging before production. This repository template does not itself schedule or verify backups, provide monitoring, or automate rollback.
 
 ## Validation status
