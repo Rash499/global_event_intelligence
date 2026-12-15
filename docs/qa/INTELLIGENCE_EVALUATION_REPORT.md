@@ -1,5 +1,46 @@
 # Intelligence evaluation report
 
+## Current remediation candidate — 2026-12-07
+
+**Audited application commit:** `b76566c` (`fix: remediate intelligence, empty markup, and architecture docs`), based on active-branch baseline `642cec4` (latest master merge `fc5aeca`). The execution environment generated run IDs dated `2026-12-15`, eight days later than the session date supplied for this audit; the discrepancy is recorded rather than silently treating either clock as authoritative.
+
+**Integrity:** No dataset, label, split, baseline, or holdout content was changed. The development run used `golden_dev` v1.1.0 (42 cases; 41 reviewed, 1 unreviewed; SHA-256 `3a4e90aa183741b67925fa18cb4827ec91ad6d607a02545e7fbf94e46af01e37`). The separate measurement-only holdout used `golden_holdout` v1.0.0 (8 reviewed cases; SHA-256 `a3fab697bdd1742b428267fa7ea58d6994dd84824020eb05c3d0aa9f07cb351c`). No thresholds, labels, or datasets were changed to fit holdout results. The holdout was measured before and after the candidate during remediation; its tiny sample does not support generalization claims.
+
+| Metric | Dev before (run `eval-20261215T081401Z-bf09a5b3`) | Dev candidate (run `eval-20261215T082303Z-4927804b`) | Holdout before (run `eval-20261215T081401Z-0305e5c5`) | Holdout candidate (run `eval-20261215T082303Z-e59fd9c3`) |
+|---|---:|---:|---:|---:|
+| Overall cases passed | 31/42 | 40/42 | 4/8 | 4/8 |
+| Classification accuracy / macro-F1 | 0.7857 / 0.5820 | 0.9524 / 0.8698 | 0.6250 / 0.4545 | 0.6250 / 0.4545 |
+| Dedup precision / recall / F1 | 1.000 / 0.200 / 0.3333 | 1.000 / 1.000 / 1.000 | no positive pairs; one negative | unchanged |
+| Clustering pairwise-F1 / ARI | 0.3636 / 0.3604 | 0.5000 / 0.4969 | 0.0000 / 1.0000 | unchanged |
+| Geography country / unresolved accuracy | 0.9412 / 0.8750 | 1.000 / 1.000 | 0.8333 / 1.000 | unchanged |
+| Importance MAE / Spearman | 1.5714 / 0.5192 | 1.4524 / 0.6105 | 2.2500 / −0.1494 | unchanged |
+| Confidence ECE | 0.1516 | **0.3367** | 0.4471 | 0.4471 |
+| Source-verification accuracy | 1.000 | 1.000 | 1.000 | 1.000 |
+
+### Development per-class precision / recall / F1 (candidate)
+
+| Class | Precision | Recall | F1 | Support |
+|---|---:|---:|---:|---:|
+| armed_conflict | 1.000 | 1.000 | 1.000 | 3 |
+| crime_public_safety | 1.000 | 1.000 | 1.000 | 2 |
+| cyber_technology | 1.000 | 0.667 | 0.800 | 3 |
+| economic_financial | 1.000 | 1.000 | 1.000 | 4 |
+| environmental | 0.000 | 0.000 | 0.000 | 0 |
+| international_relations | 1.000 | 1.000 | 1.000 | 1 |
+| natural_disaster | 0.944 | 1.000 | 0.971 | 17 |
+| other | 1.000 | 0.500 | 0.667 | 2 |
+| political_development | 1.000 | 1.000 | 1.000 | 1 |
+| protest_unrest | 1.000 | 1.000 | 1.000 | 4 |
+| public_health | 1.000 | 1.000 | 1.000 | 2 |
+| severe_weather | 0.000 | 0.000 | 0.000 | 0 |
+| transportation | 1.000 | 1.000 | 1.000 | 3 |
+
+Empty-support classes have no meaningful per-class estimate. The candidate fixes reviewed development examples involving rewritten duplicate reports, incident geography ordering, flood wording, maritime piracy, bridge collapse, treaty classification and investment classification. Two development cases remain mismatched: `dev-021` (unreviewed) and `dev-038` (historical-reference); neither was removed or relabelled. The holdout still misses `hold-003` and `hold-005`, with no measured aggregate improvement.
+
+**Disposition: PARTIALLY FIXED / BLOCKED.** The dev quality metrics improved materially and the holdout did not regress, but the dev confidence ECE worsened from 0.1516 to 0.3367; the existing backend CI evaluation gate therefore fails. The stored baseline was not edited and the regression tolerance was not weakened. Do not merge this candidate until confidence calibration is investigated using an independent calibration sample or an approved methodology change. The eight-case holdout is too small for production-quality claims, and this report is not production sign-off.
+
+The remainder of this file preserves the prior exact-SHA audit as historical evidence.
+
 **Release disposition: FAIL for public/production release, unattended automation, or consequential decision use; CONDITIONAL PASS only for isolated local/demo use with human review.** The deterministic runs completed without processing errors, but these results do not establish fitness for unattended or consequential decision use. In particular, the eight-case holdout is too small to support a production-quality claim.
 
 ## Scope and provenance
