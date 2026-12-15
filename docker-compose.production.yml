@@ -17,6 +17,13 @@ services:
     expose:
       - "8000"
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
     networks:
       app_network:
         ipv4_address: ${GEI_BACKEND_IP:-172.30.240.2}
@@ -31,6 +38,13 @@ services:
       backend:
         condition: service_healthy
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
     networks:
       app_network:
         ipv4_address: ${GEI_FRONTEND_IP:-172.30.240.3}
