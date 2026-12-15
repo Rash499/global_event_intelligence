@@ -1,5 +1,7 @@
 # Security verification report
 
+> Historical target-specific findings. See [the 2026-12-15 security update](SECURITY_VERIFICATION_UPDATE_2026-12-15.md) for current status of SEC-003 and SEC-004.
+
 **Target:** `dc11ca43ae71dfcf13aee8d9f291759ec974b9ce` (exact extracted `origin/master` baseline, merge PR #84). **Disposition: FAIL for public production security sign-off until the open P2 information disclosure is addressed or risk-accepted.** No application or dependency changes were made.
 
 ## Scope and method
