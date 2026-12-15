@@ -23,7 +23,7 @@ A reference single-host production profile is now included in [`docker-compose.p
 1. CI run [49480081902](https://github.com/Rash499/global_event_intelligence/actions/runs/49480081902) passed container recreation, volume-persistence, WebSocket proxy, and application backup/restore checks. Repeat them on the actual staging host; CI's disposable runner is not the deployment environment.
 2. Run and record an off-host backup/restore drill against representative non-production data, including RPO/RTO and retention.
 3. Validate external TLS, browser auth and realtime flows, host firewall, logging/monitoring, restart/upgrade/rollback, and operational alerting in staging.
-4. Review the separate open token-storage/threat-model concern (localStorage bearer token) against the deployment and client threat model.
+4. Review the residual JavaScript-readable `sessionStorage` bearer-token risk and 30-day server session lifetime against the XSS/CSP threat model; see the [current security update](SECURITY_VERIFICATION_UPDATE_2026-12-15.md). The prior localStorage persistence has been mitigated, but XSS token theft is not solved.
 5. The bundle guard passes with the lazy Globe chunk at 489.9 kB gzip under its 550 kB budget; Vite's raw-size warning remains. Reassess on deployed performance evidence rather than treating the raw warning alone as a release blocker.
 
 Until those environment-dependent checks are evidenced, status remains **not production-verified**. This report makes no claim of production approval.
