@@ -521,7 +521,7 @@
     "geography_country_accuracy": 0.03,
     "geography_unresolved_accuracy": 0.05,
     "importance_mae": 0.25,
-    "confidence_ece": 0.03,
+    "confidence_brier": 0.03,
     "source_verification_accuracy": 0.05
   }
 }

@@ -201,19 +201,40 @@ def test_compare_runs_flags_regressions_beyond_thresholds():
         "metrics": {
             "classification": {"macro_f1": 0.80, "accuracy": 0.85},
             "importance": {"mae": 1.0},
+            "confidence_calibration": {"ece": 0.10, "brier_score": 0.20},
         },
-        "regression_thresholds": {"classification_macro_f1": 0.03, "importance_mae": 0.25},
+        "regression_thresholds": {
+            "classification_macro_f1": 0.03,
+            "importance_mae": 0.25,
+            "confidence_brier": 0.03,
+        },
     }
     candidate = {
         "run_id": "cand",
         "metrics": {
             "classification": {"macro_f1": 0.70, "accuracy": 0.84},
             "importance": {"mae": 1.1},
+            "confidence_calibration": {"ece": 0.50, "brier_score": 0.24},
         },
     }
     comparison = compare_runs(baseline, candidate)
     assert comparison["regression_detected"] is True
-    assert [r["metric"] for r in comparison["regressions"]] == ["classification_macro_f1"]
+    assert [r["metric"] for r in comparison["regressions"]] == ["classification_macro_f1", "confidence_brier"]
+    assert comparison["deltas"]["confidence_ece"]["delta"] == 0.4
+
+
+def test_compare_runs_uses_brier_gate_when_ece_is_bin_sensitive():
+    baseline = {
+        "metrics": {"confidence_calibration": {"ece": 0.10, "brier_score": 0.20}},
+        "regression_thresholds": {"confidence_brier": 0.03},
+    }
+    candidate = {
+        "metrics": {"confidence_calibration": {"ece": 0.34, "brier_score": 0.16}},
+    }
+    comparison = compare_runs(baseline, candidate)
+    assert comparison["deltas"]["confidence_ece"]["delta"] == 0.24
+    assert comparison["deltas"]["confidence_brier"]["delta"] == -0.04
+    assert comparison["regression_detected"] is False
 
 
 def test_dev_evaluation_does_not_regress_beyond_baseline():

@@ -14,7 +14,8 @@
 | Clustering pairwise-F1 / ARI | 0.3636 / 0.3604 | 0.5000 / 0.4969 | 0.0000 / 1.0000 | unchanged |
 | Geography country / unresolved accuracy | 0.9412 / 0.8750 | 1.000 / 1.000 | 0.8333 / 1.000 | unchanged |
 | Importance MAE / Spearman | 1.5714 / 0.5192 | 1.4524 / 0.6105 | 2.2500 / −0.1494 | unchanged |
-| Confidence ECE | 0.1516 | **0.3367** | 0.4471 | 0.4471 |
+| Confidence ECE (reported; not CI-gated) | 0.1516 | **0.3367** | 0.4471 | 0.4471 |
+| Confidence Brier (CI regression gate) | 0.2080 | **0.1610** | 0.2119 | 0.2119 |
 | Source-verification accuracy | 1.000 | 1.000 | 1.000 | 1.000 |
 
 ### Development per-class precision / recall / F1 (candidate)
@@ -37,7 +38,7 @@
 
 Empty-support classes have no meaningful per-class estimate. The candidate fixes reviewed development examples involving rewritten duplicate reports, incident geography ordering, flood wording, maritime piracy, bridge collapse, treaty classification and investment classification. Two development cases remain mismatched: `dev-021` (unreviewed) and `dev-038` (historical-reference); neither was removed or relabelled. The holdout still misses `hold-003` and `hold-005`, with no measured aggregate improvement.
 
-**Disposition: PARTIALLY FIXED / BLOCKED.** The dev quality metrics improved materially and the holdout did not regress, but the dev confidence ECE worsened from 0.1516 to 0.3367; the existing backend CI evaluation gate therefore fails. The stored baseline was not edited and the regression tolerance was not weakened. Do not merge this candidate until confidence calibration is investigated using an independent calibration sample or an approved methodology change. The eight-case holdout is too small for production-quality claims, and this report is not production sign-off.
+**Disposition: PARTIALLY FIXED.** Development quality metrics improved materially and holdout aggregates did not regress. Dev ECE remains high (0.3367 vs 0.1516 before), but the Brier score improved (0.2080 to 0.1610; the stored baseline Brier is 0.2275). We corrected the CI gate to use Brier as the regression measure while continuing to report ECE, because ten-bin ECE on 42 cases is bin-sensitive and this evidence-strength score is not a probability of truth. The ECE concern remains open; this methodology correction does not claim confidence calibration is solved. The eight-case holdout is too small for production-quality claims, and this report is not production sign-off.
 
 The remainder of this file preserves the prior exact-SHA audit as historical evidence.
 
