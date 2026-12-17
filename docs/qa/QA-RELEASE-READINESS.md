@@ -4,11 +4,11 @@
 
 This block supersedes the historical snapshot below for the current source. Audited application commit: `b76566c` (active branch); `origin/master` was `fc5aeca` at inspection. The test runner's displayed clock/run IDs were dated 2026-12-15, later than this session date; see the linked evaluation record for exact run IDs and dataset hashes.
 
-**Disposition: no production sign-off.** The candidate makes measurable development-set improvements. Dev ECE remains high, but the CI regression gate now uses Brier score (which improved) rather than ten-bin ECE for this small dataset; ECE is still reported and confidence calibration remains an open limitation. No labels or measured baseline metrics were changed. The complete current results, per-class metrics, dataset provenance, and remaining intelligence misses are in [INTELLIGENCE_EVALUATION_REPORT.md](INTELLIGENCE_EVALUATION_REPORT.md).
+**Disposition: no production sign-off.** The candidate makes measurable development-set improvements. Confidence calibration remains unvalidated: the evidence-strength index is not a forecast probability, so ECE/Brier are descriptive score-vs-outcome metrics, not calibration sign-off. The CI Brier gate is only a non-regression proxy. No labels or measured baseline metrics were changed. The independent-sample study requirements are in [CONFIDENCE_CALIBRATION_STUDY.md](CONFIDENCE_CALIBRATION_STUDY.md); current evaluation evidence is in [INTELLIGENCE_EVALUATION_REPORT.md](INTELLIGENCE_EVALUATION_REPORT.md).
 
 | Validation | Result on candidate `b76566c` | Limitation |
 |---|---|---|
-| Backend suite | 554 passed | The evaluation gate now uses Brier score (candidate 0.1610 vs stored baseline 0.2275; 0.03 worsening tolerance). ECE remains reported at 0.3367 and is an open quality concern, not a hidden pass. |
+| Backend suite | 554 passed on merged PR #160; follow-up calibration-tool tests run separately | The CI Brier metric is only a non-regression proxy, not calibration sign-off. Dev ECE remains 0.3367; see the calibration study for the unresolved construct/sample requirements. |
 | Frontend suite | 375 passed across 53 files | Vitest reports the expected mocked `Error: down` from an existing error/retry test; suite exit code 0. |
 | Frontend typecheck + production build | PASS; 578 modules transformed | Existing Vite raw chunk-size warning remains for the lazy Globe bundle. |
 | Empty-state markup tests | PASS, including block children/action button and historical no-results state | No browser-based visual regression screenshot was run. |

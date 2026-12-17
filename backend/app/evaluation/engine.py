@@ -462,7 +462,8 @@ def compare_runs(baseline: dict, candidate: dict) -> dict:
     # Metrics where lower is better. ECE remains reported, but is not a CI
     # gate for this 42-case set: ten-bin ECE is highly sensitive to binning
     # and the confidence score is explicitly an evidence score, not a truth
-    # probability. Brier remains the calibrated-score regression gate.
+    # probability. Brier is currently only a non-regression proxy, not a valid
+    # probability-calibration gate until score semantics and labels are approved.
     lower_is_better = {"importance_mae", "confidence_brier"}
 
     deltas: dict[str, dict] = {}
