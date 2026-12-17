@@ -97,10 +97,14 @@ notes}). Version history and every label correction:
   both correct"; the score is `assess_confidence` using the cluster's real
   independent-publisher count. Reports ECE, Brier score, and 10 reliability
   bins. The score is evidence/corroboration strength, **not** a calibrated
-  probability of truth. ECE is retained for transparency but is not a standalone
-  regression gate: with 42 examples and 10 bins, it is highly sensitive to
-  bin occupancy and accuracy shifts. CI gates the proper Brier score instead,
-  with the same 0.03 maximum-worsening budget; both metrics remain reported.
+  probability of truth. ECE and Brier are descriptive comparisons to the
+  evaluator's joint correctness outcome, not evidence of probability calibration;
+  in particular, Brier's proper-scoring interpretation requires forecast
+  probabilities. Neither metric is an absolute calibration acceptance test.
+  The CI currently uses Brier as a non-regression proxy with the stored 0.03
+  tolerance, but that does not resolve this construct mismatch. See
+  `docs/qa/CONFIDENCE_CALIBRATION_STUDY.md` for the required independent study
+  and the decision needed before any score remapping.
 - **Source verification**: exact-match rate on scenarios (single
   publisher, independent publishers, aggregator copies — excluded
   from both counts by design, true republication = syndicated,

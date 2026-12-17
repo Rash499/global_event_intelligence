@@ -1,0 +1,9 @@
+{
+  "dataset": "golden_calibration",
+  "version": "0.1.0-template",
+  "collection_status": "planned",
+  "sampling_frame": "REQUIRED: describe source population and date range",
+  "protocol_version": "REQUIRED: link/version of approved adjudication protocol",
+  "created_at": null,
+  "records": []
+}
