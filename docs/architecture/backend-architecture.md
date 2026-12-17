@@ -36,7 +36,13 @@ router is included separately in `main.py`.
 | `api/statistics.py` | `/api` | global + overview statistics |
 | `api/ingestion.py` | `/api` | `POST /ingestion/run` (any signed-in user), `GET /ingestion/status` |
 | `api/interactions.py` | `/api` | interaction summary, event likes/comments (auth required) |
-| `api/ai.py` | `/api/ai` | internal evidence indexing only: `POST /index` (admin). Chat endpoints removed 2026-11-29 (product decision — no conversational assistant) |
+| `api/ai.py` | `/api/ai` | authenticated grounded assistant (`POST /query`, `GET /status`, `GET /suggestions`), deterministic evidence lookup (`POST /evidence`), admin-only indexing (`POST /index`) |
+| `api/evaluation.py` | `/api/evaluation` | admin-only offline evaluation runs, comparisons, failures, exports, dataset inventory |
+| `api/realtime.py` | `/api/realtime` | event updates, statistics, heatmap, notifications, health, authenticated WebSocket feed and sequence replay |
+| `api/situations.py` | `/api/situations` | situation discovery, listing, details, analyst notes, merge/split and lifecycle actions |
+| `api/cases.py` | `/api/cases` | analyst case records and polymorphic evidence items |
+| `api/claims.py` | `/api` | event claim listing/extraction and claim review updates |
+| `api/platform.py` | `/api` | GEOINT GeoJSON, early warning, country impact, graph exploration and pipeline stages |
 | `api/health.py` | `/api` | `GET /health` |
 | `weather/routes.py` | `/api/weather` | global weather brief, health |
 

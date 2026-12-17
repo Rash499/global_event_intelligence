@@ -376,27 +376,29 @@ class LocationResult:
 
 
 def _find_country(text: str) -> dict | None:
+    matches: list[tuple[int, int, dict]] = []
     for name, entry in COUNTRY_BY_NAME.items():
-        if re.search(rf"(?<![a-z]){re.escape(name)}(?![a-z])", text):
-            return entry
+        match = re.search(rf"(?<![a-z]){re.escape(name)}(?![a-z])", text)
+        if match:
+            matches.append((match.start(), -len(name), entry))
     for alias, code in NAME_ALIASES.items():
-        if re.search(rf"(?<![a-z]){re.escape(alias)}(?![a-z])", text):
-            entry = COUNTRY_BY_CODE.get(code)
-            if entry is not None:
-                return entry
-            # An alias pointing at a country missing from the registry
-            # must degrade to "no match", never to a None entry.
-            continue
-    return None
+        match = re.search(rf"(?<![a-z]){re.escape(alias)}(?![a-z])", text)
+        entry = COUNTRY_BY_CODE.get(code)
+        if match and entry is not None:
+            matches.append((match.start(), -len(alias), entry))
+    return min(matches, default=(0, 0, None), key=lambda item: (item[0], item[1]))[2]
 
 
 def _find_city(text: str) -> tuple[str, tuple[float, float, str, str]] | None:
-    best = None
+    matches: list[tuple[int, int, str, tuple[float, float, str, str]]] = []
     for city, data in CITIES.items():
-        if re.search(rf"(?<![a-z]){re.escape(city)}(?![a-z])", text):
-            if best is None or len(city) > len(best[0]):
-                best = (city, data)
-    return best
+        match = re.search(rf"(?<![a-z]){re.escape(city)}(?![a-z])", text)
+        if match:
+            matches.append((match.start(), -len(city), city, data))
+    if not matches:
+        return None
+    _, _, city, data = min(matches)
+    return city, data
 
 
 def is_approximate_context(text: str, index: int) -> bool:
@@ -412,6 +414,11 @@ def extract_location(
 ) -> LocationResult:
     """Infer location and, crucially, its precision from free text."""
     haystack = " " + re.sub(r"\s+", " ", (text or "").lower()) + " "
+
+    # A nearby named port or coastal city is not the incident location when
+    # reporting explicitly places it in international/open waters.
+    if any(marker in haystack for marker in ("international waters", "open waters", "open sea")):
+        return LocationResult(precision="unknown", source="none", confidence=0.0)
 
     city_match = _find_city(haystack)
     country_entry = _find_country(haystack)

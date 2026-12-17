@@ -173,8 +173,10 @@ describe("HistoricalIntelligenceDashboard", () => {
     api.getHistoricalExplore.mockResolvedValue(
       exploreResponse({ total: 0, total_pages: 0, items: [], trend: [] }),
     );
-    const { unmount } = render(<HistoricalIntelligenceDashboard onBack={() => {}} onOpenEvent={() => {}} />);
+    const { container, unmount } = render(<HistoricalIntelligenceDashboard onBack={() => {}} onOpenEvent={() => {}} />);
     expect(await screen.findByText("No events match this scope")).toBeInTheDocument();
+    expect(container.querySelector(".ws-empty-content > p > div")).toBeNull();
+    expect(container.querySelector(".ws-empty-content > div > button")).toHaveTextContent("Clear all filters");
     unmount();
 
     api.getHistoricalExplore.mockRejectedValueOnce(new Error("down"));

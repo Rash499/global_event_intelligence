@@ -94,6 +94,7 @@ TAXONOMY: dict[str, dict] = {
             "earthquake", "flood", "cyclone", "hurricane", "typhoon", "tsunami",
             "landslide", "wildfire", "volcano", "eruption", "drought",
             "disaster", "evacuation", "magnitude", "evacuated", "tremor",
+            "inundated", "embankment breach", "river breach", "floodwaters",
         ),
         "subcategories": {
             "earthquake": _sub("earthquake", "Earthquake", ("earthquake", "magnitude", "seismic", "tremor", "quake")),
@@ -156,7 +157,7 @@ TAXONOMY: dict[str, dict] = {
         "keywords": (
             "economy", "inflation", "interest rate", "gdp", "recession", "currency",
             "central bank", "stock market", "tariff", "trade deal", "default",
-            "imf", "debt",
+            "imf", "debt", "investment package", "investment", "financial package",
         ),
         "subcategories": {
             "economic_policy": _sub("economic_policy", "Economic policy", ("interest rate", "central bank", "budget", "fiscal", "monetary")),
@@ -184,13 +185,13 @@ TAXONOMY: dict[str, dict] = {
         "label": "Transportation and Logistics",
         "description": "Aviation, maritime, rail and road incidents and logistics disruption.",
         "keywords": (
-            "plane crash", "derailment", "train crash", "ship", "vessel", "port",
+            "plane crash", "derailment", "train crash", "bridge collapse", "ship", "vessel", "port",
             "airport", "flight", "shipping", "road accident", "ferry", "cargo",
         ),
         "subcategories": {
             "aviation_incident": _sub("aviation_incident", "Aviation incident", ("plane crash", "flight", "aviation", "airport", "airliner")),
             "maritime_incident": _sub("maritime_incident", "Maritime incident", ("ship", "vessel", "ferry", "port", "shipping")),
-            "rail_road_incident": _sub("rail_road_incident", "Rail or road incident", ("derail", "train crash", "road accident", "bus crash")),
+            "rail_road_incident": _sub("rail_road_incident", "Rail or road incident", ("derail", "bridge collapse", "road accident", "bus crash")),
             "logistics_disruption": _sub("logistics_disruption", "Logistics disruption", ("logistics", "supply chain", "cargo", "container", "freight")),
         },
     },
@@ -214,7 +215,7 @@ TAXONOMY: dict[str, dict] = {
         "description": "Serious crime, accidents and public safety incidents.",
         "keywords": (
             "murder", "shooting", "gunman", "robbery", "trafficking", "arrest",
-            "police", "crime", "accident", "stampede", "building fire", "fire broke out", "collapse",
+            "police", "crime", "accident", "stampede", "building fire", "fire broke out", "collapse", "piracy", "pirates",
         ),
         "subcategories": {
             "violent_crime": _sub("violent_crime", "Violent crime", ("murder", "shooting", "stabbing", "gunman")),
@@ -228,7 +229,8 @@ TAXONOMY: dict[str, dict] = {
         "keywords": (
             "bilateral", "united nations", "nato", "eu ", "g7", "g20", "summit",
             "foreign minister", "state visit", "agreement signed", "talks",
-            "negotiations", "peace talks",
+            "negotiations", "peace talks", "defence cooperation", "defense cooperation",
+            "cooperation treaty", "defence cooperation treaty", "defense cooperation treaty",
         ),
         "subcategories": {
             "diplomatic_engagement": _sub("diplomatic_engagement", "Diplomatic engagement", ("state visit", "bilateral", "talks", "negotiations", "summit")),

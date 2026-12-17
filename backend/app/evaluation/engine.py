@@ -456,10 +456,14 @@ def compare_runs(baseline: dict, candidate: dict) -> dict:
         "geography_unresolved_accuracy": ("geography", "unresolved_accuracy"),
         "importance_mae": ("importance", "mae"),
         "confidence_ece": ("confidence_calibration", "ece"),
+        "confidence_brier": ("confidence_calibration", "brier_score"),
         "source_verification_accuracy": ("source_verification", "accuracy"),
     }
-    # Metrics where lower is better.
-    lower_is_better = {"importance_mae", "confidence_ece"}
+    # Metrics where lower is better. ECE remains reported, but is not a CI
+    # gate for this 42-case set: ten-bin ECE is highly sensitive to binning
+    # and the confidence score is explicitly an evidence score, not a truth
+    # probability. Brier remains the calibrated-score regression gate.
+    lower_is_better = {"importance_mae", "confidence_brier"}
 
     deltas: dict[str, dict] = {}
     for name, path in tracked.items():

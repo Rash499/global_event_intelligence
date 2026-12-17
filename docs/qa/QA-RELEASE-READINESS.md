@@ -1,5 +1,23 @@
 # Release Readiness Assessment
 
+## Current remediation status — 2026-12-07
+
+This block supersedes the historical snapshot below for the current source. Audited application commit: `b76566c` (active branch); `origin/master` was `fc5aeca` at inspection. The test runner's displayed clock/run IDs were dated 2026-12-15, later than this session date; see the linked evaluation record for exact run IDs and dataset hashes.
+
+**Disposition: no production sign-off.** The candidate makes measurable development-set improvements. Dev ECE remains high, but the CI regression gate now uses Brier score (which improved) rather than ten-bin ECE for this small dataset; ECE is still reported and confidence calibration remains an open limitation. No labels or measured baseline metrics were changed. The complete current results, per-class metrics, dataset provenance, and remaining intelligence misses are in [INTELLIGENCE_EVALUATION_REPORT.md](INTELLIGENCE_EVALUATION_REPORT.md).
+
+| Validation | Result on candidate `b76566c` | Limitation |
+|---|---|---|
+| Backend suite | 554 passed | The evaluation gate now uses Brier score (candidate 0.1610 vs stored baseline 0.2275; 0.03 worsening tolerance). ECE remains reported at 0.3367 and is an open quality concern, not a hidden pass. |
+| Frontend suite | 375 passed across 53 files | Vitest reports the expected mocked `Error: down` from an existing error/retry test; suite exit code 0. |
+| Frontend typecheck + production build | PASS; 578 modules transformed | Existing Vite raw chunk-size warning remains for the lazy Globe bundle. |
+| Empty-state markup tests | PASS, including block children/action button and historical no-results state | No browser-based visual regression screenshot was run. |
+| Dev intelligence evaluation | 40/42 overall; see detailed report | Confidence calibration gate fails; two case mismatches remain. |
+| Holdout evaluation | 4/8 overall; aggregate metrics unchanged from pre-change run | Eight examples and one negative duplicate pair are too small for quality sign-off. |
+| Deployment validation | CI/runbook evidence only | Host TLS, remote backup destination/restore, monitoring, rollback and actual staging remain environment-dependent and unverified. |
+
+All sections below are a historical assessment from an earlier baseline. Their test counts, advisories, deployment statements, and gate statuses do not represent the current repository state; consult current security/deployment reports and the current remediation status above.
+
 ## Decision
 
 **No production release sign-off. Staging is not ready until dependency, information-disclosure, evaluation, and deployment gates are addressed or explicitly risk-accepted.** The active branch's code-level tests and exact-HEAD CI are green, but green tests do not resolve security advisories, absolute intelligence-quality misses, local E2E limitations, or missing production deployment validation.

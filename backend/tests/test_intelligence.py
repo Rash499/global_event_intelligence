@@ -4,7 +4,8 @@ from fastapi.testclient import TestClient
 
 from app.intelligence.classification import normalize_category, classify_article
 from app.intelligence.confidence import score_event_confidence
-from app.intelligence.deduplication import is_duplicate
+from app.intelligence.deduplication import assess_independence, is_duplicate
+from app.intelligence.geolocation import extract_location
 from app.intelligence.importance import score_event_importance
 from app.main import app
 from app.intelligence.verification import determine_corroboration_level
@@ -28,6 +29,80 @@ def test_different_event_is_not_duplicate():
     a = {"url": "https://example.com/flood", "title": "Flooding in Japan", "source": "Reuters"}
     b = {"url": "https://example.com/election", "title": "Election results announced in Japan", "source": "AP"}
     assert is_duplicate(a, b) is False
+
+
+def test_rewritten_reports_match_on_multiple_incident_anchors():
+    left = {
+        "title": "Magnitude 7.2 earthquake strikes off Sendai, Japan",
+        "description": "The quake shook Miyagi and triggered a tsunami advisory.",
+        "published_at": "2026-11-20T06:12:00Z",
+        "url": "https://example.com/quake-a",
+    }
+    right = {
+        "title": "Strong quake hits northern Japan; tsunami advisory issued",
+        "description": "Shaking was felt in Sendai and the Miyagi coast.",
+        "published_at": "2026-11-20T06:40:00Z",
+        "url": "https://example.net/quake-b",
+    }
+    assert is_duplicate(left, right) is True
+
+
+def test_shared_incident_anchors_do_not_suppress_independent_publishers():
+    reports = [
+        {
+            "title": "Two trains collide near Cairo, killing at least 12 passengers",
+            "publisher_domain": "examplewire.example",
+            "url": "https://examplewire.example/t1",
+            "published_at": "2026-11-13T09:45:00Z",
+        },
+        {
+            "title": "At least 12 dead in train collision outside Cairo",
+            "publisher_domain": "globalnews.example",
+            "url": "https://globalnews.example/t2",
+            "published_at": "2026-11-13T10:10:00Z",
+        },
+    ]
+    result = assess_independence(reports)
+    assert result.independent_publishers == 2
+    assert result.syndicated_publishers == 0
+
+
+def test_incident_anchor_match_does_not_merge_different_places_or_dates():
+
+    left = {
+        "title": "Magnitude 7.2 earthquake near Sendai, Japan",
+        "description": "Sendai and Miyagi reported shaking.",
+        "published_at": "2026-11-20T06:12:00Z",
+        "url": "https://example.com/quake-a",
+    }
+    different_place = {
+        "title": "Strong earthquake in Kumamoto",
+        "description": "Japan reported tremors near Kumamoto.",
+        "published_at": "2026-11-20T06:40:00Z",
+        "url": "https://example.net/quake-b",
+    }
+    later_followup = {
+        **different_place,
+        "title": "Sendai and Miyagi earthquake anniversary",
+        "description": "The Sendai quake's anniversary was marked.",
+        "published_at": "2026-11-25T06:12:00Z",
+    }
+    assert is_duplicate(left, different_place) is False
+    assert is_duplicate(left, later_followup) is False
+
+
+def test_location_uses_earliest_named_place_and_respects_maritime_uncertainty():
+    package = extract_location(
+        "Japan announces an investment package for Sri Lanka ports; signed in Tokyo, upgrades Colombo harbour."
+    )
+    assert package.country_code == "JP"
+    assert package.city == "Tokyo"
+
+    offshore = extract_location(
+        "Cargo ship collides with tanker in international waters off Singapore."
+    )
+    assert offshore.country_code is None
+    assert offshore.precision == "unknown"
 
 
 # ---------------------------------------------------------------------------
@@ -167,6 +242,17 @@ def test_normalize_category_handles_known_name():
 def test_classification_uses_fallback_for_unrecognized_value():
     result = classify_article({"title": "Flooding causes major disruption in Japan", "description": "Flood waters forced evacuations"})
     assert result["category"] == "natural_disaster"
+
+
+def test_classification_prefers_incident_defining_transport_and_disaster_evidence():
+    cases = [
+        ({"title": "Kenya floods displace thousands after days of heavy rain", "description": "Floods inundated Nairobi after heavy rain."}, "natural_disaster"),
+        ({"title": "Bridge collapse in Genoa kills at least 12", "description": "A motorway bridge collapsed in Italy."}, "transportation"),
+        ({"title": "Pirates board cargo vessel and take crew hostage", "description": "Armed pirates took crew members hostage."}, "crime_public_safety"),
+        ({"title": "Germany and France sign a defence cooperation treaty", "description": "The treaty deepens European military coordination."}, "international_relations"),
+    ]
+    for article, expected in cases:
+        assert classify_article(article)["category"] == expected
 
 
 def test_higher_impact_event_scores_higher():
